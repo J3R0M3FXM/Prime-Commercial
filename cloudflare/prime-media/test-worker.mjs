@@ -25,6 +25,18 @@ const bucket = {
   resumeMultipartUpload(key) { return { async complete() { objects.set(key, Buffer.alloc(1024, 1)); }, async abort() {} }; },
 };
 const env = { MEDIA_BUCKET: bucket, TELEGRAM_BOT_TOKEN: 'test:bot-token', ADMIN_TELEGRAM_IDS: '123', ALLOWED_ORIGINS: 'https://app.example', STREAM_SIGNING_KEY: 'test-signing-key', CLOUDFLARE_ACCOUNT_ID: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', R2_ACCESS_KEY_ID: 'test-access', R2_SECRET_ACCESS_KEY: 'test-secret' };
+const savedFetch = globalThis.fetch;
+globalThis.fetch = async () => Response.json({ authenticated: true, identity: { id: '123', role: 'admin' } });
+try {
+  const preflight = await worker.fetch(new Request('https://worker.example/sms/devices', { method: 'OPTIONS', headers: { Origin: 'https://localhost' } }), env);
+  assert.equal(preflight.status, 204);
+  assert.match(preflight.headers.get('Access-Control-Allow-Headers'), /Authorization/);
+  const native = await worker.fetch(new Request('https://worker.example/sms/devices', { headers: { Origin: 'https://localhost', Authorization: 'Bearer native-admin' } }), env);
+  assert.equal(native.status, 200);
+  globalThis.fetch = async () => Response.json({ authenticated: true, identity: { id: '999', role: 'admin' } });
+  const outsider = await worker.fetch(new Request('https://worker.example/sms/devices', { headers: { Origin: 'https://localhost', Authorization: 'Bearer outsider' } }), env);
+  assert.equal(outsider.status, 403);
+} finally { globalThis.fetch = savedFetch; }
 function initData(id, age = 0) {
   const fields = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000) - age), query_id: 'AAE', user: JSON.stringify({ id }) });
   const check = [...fields.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => `${key}=${value}`).join('\n');

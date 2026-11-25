@@ -886,6 +886,47 @@ body .prime-order-history .font-lato-regular { font-family: 'Lato', sans-serif !
   border-radius: 18px !important;
 }
 
+/* Native APK WebView renders the same mobile CSS slightly smaller than Telegram.
+   Keep this adjustment scoped to the native Admin document only. */
+html[data-native-admin="true"] .admin-shell {
+  font-size: 15px;
+}
+
+html[data-native-admin="true"] #mobile-portrait-viewport.admin-viewport .admin-shell :is(p, label, small, summary, td, th, button, input, select, textarea, .font-mono) {
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+}
+
+html[data-native-admin="true"] #mobile-portrait-viewport.admin-viewport .admin-shell :is(h1, h2, h3) {
+  font-family: 'Roboto Condensed', sans-serif !important;
+  font-size: 19px !important;
+  font-weight: 400 !important;
+}
+
+html[data-native-admin="true"] #mobile-portrait-viewport.admin-viewport .admin-shell :is([class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"], [class~="text-xs"], [class~="text-sm"]) {
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+}
+
+html[data-native-admin="true"] .admin-shell [class*="text-xs"] {
+  font-size: 13px !important;
+}
+
+html[data-native-admin="true"] .admin-shell [class*="text-sm"] {
+  font-size: 15px !important;
+}
+
+html[data-native-admin="true"] .admin-shell small,
+html[data-native-admin="true"] .admin-shell .admin-eyebrow {
+  font-size: 12px !important;
+}
+
+html[data-native-admin="true"] .admin-shell input,
+html[data-native-admin="true"] .admin-shell select,
+html[data-native-admin="true"] .admin-shell textarea {
+  font-size: 15px;
+}
+
 @media (max-width: 639px) {
   .admin-shell {
     font-size: 14px;

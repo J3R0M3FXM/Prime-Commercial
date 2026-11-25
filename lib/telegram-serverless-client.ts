@@ -2,6 +2,8 @@
 import { setMediaOwner } from '@/lib/media-library';
 import { isSessionConnectionError } from '@/lib/session-connection';
 import { startStartupCapture, getStartupSnapshot } from '@/lib/startup-capture';
+import { Capacitor } from '@capacitor/core';
+import { readNativeAdminSession } from '@/lib/secure-admin-auth';
 
 type ServerlessError = Error & { type?: string; parameters?: Record<string, unknown> };
 type ServerlessBridge = {
@@ -19,6 +21,58 @@ declare global {
 const mediaUrlCache = new Map<string, Promise<string>>();
 let mediaCacheOwner = "";
 const isVisualPreview = import.meta.env.VITE_UI_PREVIEW === '1';
+const NATIVE_ADMIN_GATEWAY = 'https://prime-admin-gateway.jerome-businessplatform.workers.dev';
+
+type NativeRead = { name: string; input: Record<string, unknown>; resolve: (value: any) => void; reject: (error: Error) => void };
+let nativeReadQueue: NativeRead[] = [];
+let nativeReadTimer: ReturnType<typeof setTimeout> | undefined;
+
+async function flushNativeReads() {
+  const calls = nativeReadQueue;
+  nativeReadQueue = [];
+  nativeReadTimer = undefined;
+  try {
+    const session = await readNativeAdminSession();
+    if (!session) throw new Error('Native Admin session is missing. Sign in again.');
+    const unique = [...new Map(calls.map(call => [JSON.stringify([call.name,call.input]), {name:call.name,input:call.input}])).values()];
+    const response = await fetch(new URL('/v1/rpc-batch', NATIVE_ADMIN_GATEWAY), {
+      method: 'POST', headers: {Authorization:`Bearer ${session}`,'Content-Type':'application/json'},
+      body: JSON.stringify({calls:unique}), cache:'no-store', signal:AbortSignal.timeout(60_000),
+    });
+    const body = await response.json();
+    if (!response.ok || !Array.isArray(body.data) || body.data.length !== unique.length) throw new Error(String(body.error || 'Admin reads failed.'));
+    calls.forEach(call => {
+      const index = unique.findIndex(item => JSON.stringify([item.name,item.input]) === JSON.stringify([call.name,call.input]));
+      const result = body.data[index];
+      if (result.error) call.reject(new Error(result.error)); else call.resolve(result.data);
+    });
+  } catch(error) { calls.forEach(call=>call.reject(error instanceof Error?error:new Error('Admin reads failed.'))); }
+}
+
+function queueNativeRead<T>(name: string, input: Record<string, unknown>): Promise<T> {
+  return new Promise((resolve,reject)=>{
+    nativeReadQueue.push({name,input,resolve,reject});
+    if(nativeReadQueue.length>=24){if(nativeReadTimer)clearTimeout(nativeReadTimer);void flushNativeReads();}
+    else if(!nativeReadTimer)nativeReadTimer=setTimeout(()=>void flushNativeReads(),40);
+  });
+}
+
+async function callNativeAdminGateway<T>(name: string, input: Record<string, unknown>): Promise<T> {
+  if (!['geoapifyAddress','createPosOrder','getTelegramSession','getPosBootstrap'].includes(name)
+    && (['list','get','status','posList'].includes(String(input.action || '')) || ['getCatalog','getPublicOrderQueue','getPublicPaymentMethods','getPublicCharges','getPublicSupportFaqs','getPublicVideos'].includes(name))) return queueNativeRead<T>(name,input);
+  const session = await readNativeAdminSession();
+  if (!session) throw new Error('Native Admin session is missing. Sign in again.');
+  const response = await fetch(new URL('/v1/rpc', NATIVE_ADMIN_GATEWAY), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, input }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(60_000),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(String(body?.error || `Admin request failed (${response.status}).`));
+  return body.data as T;
+}
 
 function visualPreviewResponse(name: string, input: Record<string, unknown>): unknown {
   const action = String(input.action || '');
@@ -83,6 +137,9 @@ export function callServerless<T>(
 ): Promise<T> {
   if (isVisualPreview) return Promise.resolve(visualPreviewResponse(name, input) as T);
   if (typeof window === 'undefined') return Promise.reject(new Error('Telegram Mini App is not available.'));
+  if (Capacitor.isNativePlatform()) {
+    return callNativeAdminGateway<T>(name, input);
+  }
   const bridge = window.Telegram?.WebApp?.Serverless;
   if (!bridge?.call) return Promise.reject(new Error('Open PRIME from Telegram to use this feature.'));
 
@@ -442,6 +499,7 @@ export function recordCurrentDeviceSession(options: { force?: boolean; userId?: 
 }
 
 export async function getTelegramServerlessSession(options: { heartbeat?: boolean } = {}): Promise<TelegramServerlessSession> {
+  if (Capacitor.isNativePlatform()) return callNativeAdminGateway<TelegramServerlessSession>('getTelegramSession', {});
   if (isVisualPreview) return { authenticated: true, sessionReady: true, isAdmin: true, tgUserId: '999000001', tgName: 'Preview Admin', tgUsername: 'prime_preview', primeMemberId: 'PM-PREVIEW', user: { id: 'preview-admin', name: 'Preview Admin', role: 'admin' } };
   // Serverless can be injected later than initData after Android resumes.
   for (let attempt = 0; attempt < 150 && !hasTelegramServerlessBridge(); attempt++) {

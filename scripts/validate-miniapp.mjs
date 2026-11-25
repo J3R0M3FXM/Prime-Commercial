@@ -63,6 +63,16 @@ run('node', ['scripts/test-storefront-cart-startup.mjs'], 'product and cart flow
 run('node', ['scripts/test-pos-ui.mjs'], 'rendered POS register controls');
 run('node', ['scripts/test-checkout-idempotency.mjs'], 'checkout and POS collision/retry hardening');
 run('node', ['scripts/test-credit-operations.mjs'], 'points conversion and Store Credit transfer safety');
+run('node', ['scripts/test-admin-auth.mjs'], 'Telegram and native Admin authorization');
+run('node', ['scripts/test-admin-compensation.mjs'], 'audited atomic compensation credits');
+run('node', ['scripts/test-native-read-batching.mjs'], 'native authenticated read batching');
+run('node', ['scripts/test-admin-monitor-controls.mjs'], 'native background monitor and wakelock controls');
+run('node', ['scripts/test-pos-bill-retry.mjs'], 'recoverable POS bill requests');
+run('node', ['scripts/test-pos-delivery-routing.mjs'], 'authoritative POS delivery routing');
+run('node', ['scripts/test-pos-quote-queue.mjs'], 'serialized POS quote requests');
+run('node', ['scripts/test-admin-order-filters.mjs'], 'Admin order filter preservation');
+run('node', ['scripts/test-native-admin-gateway.mjs'], 'native gateway contracts');
+run('node', ['scripts/test-native-gateway-async-lifecycle.mjs'], 'native gateway asynchronous lifecycle');
 run('node', ['scripts/test-account-staff-view.mjs'], 'staff account view authorization and customer parity');
 run('node', ['scripts/test-customers-profiles.mjs'], 'compact Customer profile queries');
 run('node', ['scripts/test-customers-ui.mjs'], 'rendered Customer profiles and refresh recovery');

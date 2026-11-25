@@ -6,7 +6,7 @@ const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.Comm
 const bytes=Buffer.alloc(192*1024*2+31);for(let i=0;i<bytes.length;i++)bytes[i]=i%251;
 let calls=0,broken=false;
 const browser={setTimeout,clearTimeout,Telegram:{WebApp:{Serverless:{call(name,input,callback){assert.equal(name,'getMediaContent');calls++;const start=input.chunkIndex*192*1024;callback(null,{contentType:'image/jpeg',size:bytes.length,chunkIndex:input.chunkIndex,chunkCount:3,base64:(broken?bytes.subarray(start,start+10):bytes.subarray(start,start+192*1024)).toString('base64')});}}}}};
-const client={};new Function('exports','require','window',code)(client,()=>({}),browser);
+const client={};new Function('exports','require','window',code)(client,name=>name==='@capacitor/core'?{Capacitor:{isNativePlatform:()=>false}}:{},browser);
 const first=await client.resolveTelegramMedia('tgmedia:proof');assert.match(first,/^data:image\/jpeg;base64,/);assert.deepEqual(Buffer.from(first.split(',')[1],'base64'),bytes);assert.equal(calls,3);
 URL.revokeObjectURL(first);assert.equal(await client.resolveTelegramMedia('tgmedia:proof'),first);assert.equal(calls,3,'Reopening a receipt uses a stable URL after another consumer releases it');
 await client.resolveTelegramMedia('tgmedia:proof',{fresh:true});assert.equal(calls,6,'Explicit retry performs a fresh authorized transfer');

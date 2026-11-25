@@ -140,9 +140,11 @@ export async function expireReceiptResubmissions({customerId='',limit=20}={}) {
 }
 export function workflowStage(order) {
   const status=String(order.status||'').toLowerCase(),control=String(order.controlState||'').toLowerCase();
+  if(status==='cancellation requested')return 'Cancellation Requested';
   return status==='pending'?(control==='held'?'Held':control==='failed'?'Failed':'Pending'):status?status[0].toUpperCase()+status.slice(1):'Pending';
 }
 export function workflowActions(order) {
+  if(workflowStage(order)==='Cancellation Requested')return ['cancel'];
   return ({Pending:['review','modify','cancel'],Confirmed:['processing','modify','cancel'],Failed:['hold','cancel'],Held:['resubmit','review','cancel'],Processing:['ready','cancel'],Ready:['dispatch','cancel'],Packed:['dispatch','cancel'],Dispatched:['complete'],Cancelled:['revalidate']}[workflowStage(order)]||[]);
 }
 export async function attachWorkflow(order,staff=false) {

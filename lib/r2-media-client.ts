@@ -1,4 +1,7 @@
 "use client";
+import { Capacitor } from '@capacitor/core';
+import { readNativeAdminSession } from './secure-admin-auth';
+import { callServerless } from './telegram-serverless-client';
 
 export type R2Video = {
   id: string;
@@ -51,11 +54,12 @@ async function request<T>(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20_000);
   try {
+    const session = Capacitor.isNativePlatform() ? await readNativeAdminSession() : '';
     const response = await fetch(origin + path, {
       signal: controller.signal,
       method,
       headers: {
-        "X-Telegram-Init-Data": initData(),
+        ...(session ? { Authorization: `Bearer ${session}` } : { "X-Telegram-Init-Data": initData() }),
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -138,9 +142,9 @@ export async function uploadR2Video(
   const marker = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   if (String.fromCharCode(...Array.from(marker.subarray(4, 8))) !== "ftyp")
     throw new Error("The selected file is not a valid MP4.");
-  const account = String(
-    (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.id || "",
-  );
+  const account = Capacitor.isNativePlatform()
+    ? String((await callServerless<{ tgUserId: string }>('getTelegramSession', {})).tgUserId || '')
+    : String((window as any).Telegram?.WebApp?.initDataUnsafe?.user?.id || '');
   if (!/^\d+$/.test(account))
     throw new Error("A Telegram account is required for resumable uploads.");
   const cacheKey =

@@ -14,6 +14,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import com.getcapacitor.PluginMethod;
 
 import java.nio.charset.StandardCharsets;
@@ -28,12 +30,32 @@ import ph.primenetwork.prime.smsbridge.BridgeStore;
 import ph.primenetwork.prime.smsbridge.ListenerService;
 import ph.primenetwork.prime.smsbridge.SyncJob;
 
-@CapacitorPlugin(name = "SecureAdminAuth")
+@CapacitorPlugin(name = "SecureAdminAuth", permissions = {
+    @Permission(alias = "sms", strings = {android.Manifest.permission.RECEIVE_SMS})
+})
 public class SecureAdminAuthPlugin extends Plugin {
     private static final String KEY_ALIAS = "prime_admin_session_v1";
     private static final String PREFS = "prime_secure_admin";
     private static final String CIPHERTEXT = "ciphertext";
     private static final String IV = "iv";
+
+    /** Used only by the user-enabled native foreground service while the UI is closed. */
+    public static String readStoredSession(Context context) throws Exception {
+        android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String ciphertext = prefs.getString(CIPHERTEXT, "");
+        String iv = prefs.getString(IV, "");
+        if (ciphertext.isEmpty() || iv.isEmpty()) return "";
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, getKeyForContext(context), new GCMParameterSpec(128, android.util.Base64.decode(iv, android.util.Base64.NO_WRAP)));
+        return new String(cipher.doFinal(android.util.Base64.decode(ciphertext, android.util.Base64.NO_WRAP)), StandardCharsets.UTF_8);
+    }
+
+    private static SecretKey getKeyForContext(Context context) throws Exception {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        if (store.containsAlias(KEY_ALIAS)) return ((KeyStore.SecretKeyEntry) store.getEntry(KEY_ALIAS, null)).getSecretKey();
+        throw new IllegalStateException("Admin session key is unavailable");
+    }
 
     @PluginMethod
     public void store(PluginCall call) {
@@ -65,8 +87,21 @@ public class SecureAdminAuthPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void startAdminAlerts(PluginCall call) {
+        try (BridgeStore store = new BridgeStore(getContext())) {
+            if (readStoredSession(getContext()).isEmpty()) throw new Exception("Sign in before enabling Admin alerts.");
+            store.prefs().edit().putBoolean("adminAlertsEnabled", true).commit();
+            ListenerService.start(getContext());
+            call.resolve();
+        } catch (Exception error) { call.reject(error.getMessage(), error); }
+    }
+
+    @PluginMethod
     public void clear(PluginCall call) {
         getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+        try (BridgeStore store = new BridgeStore(getContext())) {
+            store.prefs().edit().putBoolean("adminAlertsEnabled", false).commit();
+        }
         call.resolve();
     }
 
@@ -97,20 +132,28 @@ public class SecureAdminAuthPlugin extends Plugin {
 
     @PluginMethod
     public void pauseSms(PluginCall call) {
-        try (BridgeStore store = new BridgeStore(getContext())) { store.prefs().edit().putBoolean("enabled", false).commit(); ListenerService.stop(getContext()); store.status("Forwarding paused."); call.resolve(); }
+        try (BridgeStore store = new BridgeStore(getContext())) { store.prefs().edit().putBoolean("enabled", false).commit(); ListenerService.start(getContext()); store.status("Forwarding paused."); call.resolve(); }
         catch (Exception error) { call.reject("Could not pause SMS forwarding.", error); }
     }
 
     @PluginMethod
     public void enableSms(PluginCall call) {
         if (getContext().checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            call.reject("Grant SMS permission in Android before enabling forwarding."); return;
+            requestPermissionForAlias("sms", call, "smsPermissionResult"); return;
         }
         try (BridgeStore store = new BridgeStore(getContext())) {
             if (!store.paired()) throw new Exception("Pair this payment phone first.");
             store.prefs().edit().putBoolean("enabled", true).commit(); ListenerService.start(getContext()); SyncJob.schedule(getContext());
             store.status("Enabled. Only new matching MayaBiz confirmations are forwarded."); call.resolve();
         } catch (Exception error) { call.reject(error.getMessage(), error); }
+    }
+
+    @PermissionCallback
+    private void smsPermissionResult(PluginCall call) {
+        if (getContext().checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            call.reject("SMS permission is required to receive payment confirmations."); return;
+        }
+        enableSms(call);
     }
 
     @PluginMethod

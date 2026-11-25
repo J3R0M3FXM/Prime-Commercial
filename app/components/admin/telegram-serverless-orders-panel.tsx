@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy, Clock3, Download, ExternalLink, Loader2, Minus, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { formatPHP, formatPHPWhole } from "@/lib/currency";
+import { matchesAdminOrderFilter } from '@/lib/admin-order-filters';
 import { callServerless, getTelegramServerlessSession, resolveTelegramMedia } from "@/lib/telegram-serverless-client";
 import { ReceiptSmsEvidence } from "./sms-bridge-panel";
 import SnapshotLocationMap from "./snapshot-location-map";
@@ -260,9 +261,11 @@ function lifecycleInfo(order: ServerlessOrder) {
 export default function TelegramServerlessOrdersPanel({
   onBack,
   initialOrderId,
+  initialFilter = 'all',
 }: {
   onBack: () => void;
   initialOrderId?: string | null;
+  initialFilter?: string;
 }) {
   const [authorized, setAuthorized] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
@@ -280,7 +283,7 @@ export default function TelegramServerlessOrdersPanel({
   const [error, setError] = useState("");
   const [reconciliationWarning, setReconciliationWarning] = useState("");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(initialFilter);
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(initialOrderId || null);
   const [orderDetailTab, setOrderDetailTab] = useState<OrderDetailTab>("items");
@@ -358,7 +361,7 @@ export default function TelegramServerlessOrdersPanel({
 
   useEffect(() => {
     if (!authorized || selectedId || busyAction) return;
-    const timer = window.setInterval(() => { void loadOrders(); }, 15_000);
+    const timer = window.setInterval(() => { if (document.visibilityState !== 'hidden') void loadOrders(); }, 30_000);
     return () => window.clearInterval(timer);
   }, [authorized, loadOrders, selectedId, busyAction]);
 
@@ -378,7 +381,7 @@ export default function TelegramServerlessOrdersPanel({
     let active=true;
     setDetailLoading(true);setDetailError('');
     callServerless<unknown>('manageOrders',{action:'get',orderId:selectedId},30_000)
-      .then(response=>{const unpacked=unpackOrderList(response);if(!unpacked || unpacked.rows.length!==1)throw new Error('The order details could not be read.');if(active)setDetailOrder(normalizeOrder(unpacked.rows[0]));})
+      .then(response=>{const unpacked=unpackOrderList(response);if(unpacked?.rows.length===1){if(active)setDetailOrder(normalizeOrder(unpacked.rows[0]));return;}throw new Error('The order details could not be read.');})
       .catch((err:any)=>{if(active)setDetailError(err?.message || 'Could not load this order.');})
       .finally(()=>{if(active)setDetailLoading(false);});
     return ()=>{active=false;};
@@ -429,7 +432,7 @@ export default function TelegramServerlessOrdersPanel({
   const filteredOrders = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return orders.filter((order) => {
-      const matchesStatus = statusFilter === "all" || (order.workflow?.stage||order.status).toLowerCase() === statusFilter;
+      const matchesStatus = matchesAdminOrderFilter(order, statusFilter);
       const status = order.status.toLowerCase();
       const payment = order.paymentStatus.toLowerCase();
       const matchesSearch = !needle || [order.orderNumber, order.telegramName, order.telegramUsername, order.customerName, order.customerPhone,
@@ -855,6 +858,7 @@ export default function TelegramServerlessOrdersPanel({
             <div className="serverless-panel-toolbar grid grid-cols-2 gap-1.5">
               <label className="serverless-search min-w-0"><Search aria-hidden="true" className="w-4 h-4 shrink-0" /><input aria-label="Search orders" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search" /></label>
               <select aria-label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="w-full min-w-0 border border-slate-200 px-2 py-2 text-xs font-mono">
+                <option value="payment-review">Payment Review</option><option value="ready-dispatch">Ready to Dispatch</option>
                 <option value="all">All Statuses</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="failed">Failed</option><option value="held">Held</option><option value="processing">Processing</option><option value="ready">Ready</option><option value="packed">Packed</option><option value="dispatched">Dispatched</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="expired">Expired</option>
               </select>
             </div>

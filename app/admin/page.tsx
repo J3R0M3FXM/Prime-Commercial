@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { matchesAdminOrderFilter } from "@/lib/admin-order-filters";
 import { FolderOpen, Boxes, ChevronRight, CreditCard, Film, Layers, Package, Receipt, Send, ShoppingBag, Sliders, Tag, Truck, User, Users, ClipboardList } from "lucide-react";
 import AssetLibraryPanel from "@/app/components/admin/asset-library-panel";
 import TelegramServerlessCatalogPanel from "@/app/components/admin/telegram-serverless-catalog-panel";
@@ -22,11 +23,12 @@ import PrimeIdentityHeader from "@/app/components/prime-identity-header";
 import PrimeOrderQueue, { type PublicOrderQueue } from "@/app/components/prime-order-queue";
 import SupportTickets from '@/app/components/support-tickets';
 import { callServerless, getTelegramServerlessSession } from "@/lib/telegram-serverless-client";
-import { readNativeAdminSession, resumeNativeAdminLogin, startNativeAdminLogin } from "@/lib/secure-admin-auth";
+import { clearNativeAdminSession, readNativeAdminSession, resumeNativeAdminLogin, startNativeAdminLogin } from "@/lib/secure-admin-auth";
 import { Capacitor } from "@capacitor/core";
+import { initializeAdminPushNotifications } from "@/lib/admin-push-notifications";
 
 type ModuleId = "assets" | "orders" | "pos" | "customers" | "visitors" | "inventory" | "products" | "warehouse" | "couriers" | "payments" | "charges" | "promos" | "media" | "broadcast" | "system" | "support";
-type Screen = { module: ModuleId; orderId?: string } | null;
+type Screen = { module: ModuleId; orderId?: string; filter?: string } | null;
 const modules: Array<{ id: ModuleId; name: string; icon: any; accent: string; description: string }> = [
   {id:"assets",name:"Assets",icon:FolderOpen,accent:"#357c9d",description:"Reusable images, videos and files"},
   {id:'support',name:'Support',icon:Users,accent:'#357c9d',description:'Customer Tickets and FAQs'},
@@ -42,7 +44,14 @@ export default function AdminPage() {
   const [publicOrderQueue, setPublicOrderQueue] = useState<PublicOrderQueue | null>(null);
   const [dashboardOrders, setDashboardOrders] = useState<any[] | null>(null);
   const [lowStockCount, setLowStockCount] = useState<number | null>(null);
-  useEffect(() => { let cancelled = false; void (async () => { setChecking(true); setConnectionFailed(false); setBootProgress(45); try { if (Capacitor.isNativePlatform()) { await resumeNativeAdminLogin("https://auth.codespacelabs.online"); const nativeSession = await readNativeAdminSession(); if (nativeSession) { const response = await fetch("https://auth.codespacelabs.online/session", { headers: { Authorization: `Bearer ${nativeSession}` }, cache: "no-store" }); const body = await response.json().catch(() => ({})); if (body?.authenticated === true && body.identity?.role === "admin") { if (!cancelled) { setBootProgress(78); setAuthorized(true); } return; } } } const session = await getTelegramServerlessSession(); if (cancelled) return; if (session?.authenticated && session.isAdmin) { setBootProgress(78); setAuthorized(true); void callServerless("setShopMenuButton").catch(() => undefined); } } catch (error) { if (!cancelled) setConnectionFailed(isSessionConnectionError(error)); } finally { if (!cancelled) { setBootProgress(100); await new Promise<void>(resolve => requestAnimationFrame(() => resolve())); if (!cancelled) setChecking(false); } } })(); return () => { cancelled = true; }; }, [authAttempt]);
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    document.documentElement.dataset.nativeAdmin = "true";
+
+    return () => { delete document.documentElement.dataset.nativeAdmin; };
+  }, []);
+  useEffect(() => { if (authorized && Capacitor.isNativePlatform()) void initializeAdminPushNotifications().catch(() => undefined); }, [authorized]);
+  useEffect(() => { let cancelled = false; void (async () => { setChecking(true); setConnectionFailed(false); setBootProgress(45); try { if (Capacitor.isNativePlatform()) { await resumeNativeAdminLogin("https://auth.codespacelabs.online"); let nativeSession = await readNativeAdminSession(); const verifyNativeSession = async (session: string) => { const response = await fetch("https://auth.codespacelabs.online/session", { headers: { Authorization: `Bearer ${session}` }, cache: "no-store" }); const body = await response.json().catch(() => ({})); return body?.authenticated === true && body.identity?.role === "admin"; }; if (!nativeSession || !(await verifyNativeSession(nativeSession))) { await clearNativeAdminSession(); await startNativeAdminLogin("https://auth.codespacelabs.online"); nativeSession = await readNativeAdminSession(); } if (nativeSession && await verifyNativeSession(nativeSession)) { if (!cancelled) { setBootProgress(78); setAuthorized(true); } return; } } const session = await getTelegramServerlessSession(); if (cancelled) return; if (session?.authenticated && session.isAdmin) { setBootProgress(78); setAuthorized(true); void callServerless("setShopMenuButton").catch(() => undefined); } } catch (error) { if (!cancelled) setConnectionFailed(isSessionConnectionError(error)); } finally { if (!cancelled) { setBootProgress(100); await new Promise<void>(resolve => requestAnimationFrame(() => resolve())); if (!cancelled) setChecking(false); } } })(); return () => { cancelled = true; }; }, [authAttempt]);
   useEffect(() => {
     if (!authorized) return;
     let cancelled = false;
@@ -62,9 +71,9 @@ export default function AdminPage() {
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [authorized]);
   useEffect(() => {
-    if (!authorized) return;
+    if (!authorized || screen) return;
     let cancelled = false;
-    void Promise.all([
+    const refreshDashboard = () => Promise.all([
       callServerless<{ orders?: any[] }>("manageOrders", { action: "list" }, 20_000),
       callServerless<any[]>("manageProducts", { action: "list" }, 20_000),
     ]).then(([orderResult, products]) => {
@@ -76,14 +85,16 @@ export default function AdminPage() {
     }).catch(() => {
       if (!cancelled) { setDashboardOrders(null); setLowStockCount(null); }
     });
-    return () => { cancelled = true; };
-  }, [authorized]);
+    void refreshDashboard();
+    const dashboardTimer = window.setInterval(() => void refreshDashboard(), 30_000);
+    return () => { cancelled = true; window.clearInterval(dashboardTimer); };
+  }, [authorized, screen]);
   const pathOrder = useMemo(() => { const params = new URLSearchParams(window.location.search); return params.get("view") === "order-detail" ? params.get("order") || undefined : undefined; }, []);
   useEffect(() => { if (authorized && pathOrder) setScreen({ module: "orders", orderId: pathOrder }); }, [authorized, pathOrder]);
   if (checking) return <SplashScreen title="ADMIN ACCESS" subtitle="VERIFYING TELEGRAM ADMIN SESSION..." progress={bootProgress} />; if (!authorized && connectionFailed) return <SessionConnectionError onRetry={() => { setChecking(true); setAuthAttempt(attempt => attempt + 1); }} />; if (!authorized) return <AdminGate onNativeLogin={Capacitor.isNativePlatform() ? () => { void startNativeAdminLogin("https://auth.codespacelabs.online").then(() => setAuthAttempt(attempt => attempt + 1)).catch(() => undefined); } : undefined} />;
   const back = () => setScreen(null); const open = (id: ModuleId) => { if (id === "warehouse" || id === "couriers") setLogisticsSection(id === "warehouse" ? "warehouse" : "courier"); setScreen({ module: id }); };
   const withAdminShell = (content: ReactNode) => <div className="prime-admin-app"><header className="prime-admin-global-header"><PrimeIdentityHeader accessLabel="CORE ADMIN ACCESS" /><PrimeOrderQueue queue={publicOrderQueue} /></header>{content}</div>;
-  if (screen?.module === "orders") return withAdminShell(<TelegramServerlessOrdersPanel initialOrderId={screen.orderId || null} onBack={back} />);
+  if (screen?.module === "orders") return withAdminShell(<TelegramServerlessOrdersPanel initialOrderId={screen.orderId || null} initialFilter={screen.filter || "all"} onBack={back} />);
   if (screen?.module === "products") return withAdminShell(<TelegramServerlessCatalogPanel inventoryMode={false} onBack={back} />);
   if (screen?.module === "inventory") return withAdminShell(<TelegramServerlessCatalogPanel inventoryMode onBack={back} />);
   if (screen?.module === "customers") return withAdminShell(<TelegramServerlessCustomersPanel onBack={back} />);
@@ -99,14 +110,14 @@ export default function AdminPage() {
   if (screen?.module === "pos") return withAdminShell(<TelegramServerlessPosPanel onBack={back} />);
 
   const activeOrders = (dashboardOrders || []).filter((order) => !["completed", "cancelled", "expired"].includes(String(order.status || "").toLowerCase()));
-  const paymentReviewCount = activeOrders.filter((order) => ["pending review", "pending_review", "payment review"].includes(String(order.paymentStatus || "").toLowerCase())).length;
-  const readyCount = activeOrders.filter((order) => String(order.status || "").toLowerCase() === "ready").length;
+  const paymentReviewCount = (dashboardOrders || []).filter((order) => matchesAdminOrderFilter(order, "payment-review")).length;
+  const readyCount = (dashboardOrders || []).filter((order) => matchesAdminOrderFilter(order, "ready-dispatch")).length;
   const moduleGroups: Array<{ title: string; ids: ModuleId[] }> = [
     { title: "Commerce", ids: ["orders", "pos", "products", "inventory"] },
     { title: "Fulfillment", ids: ["warehouse", "couriers"] },
     { title: "Customers & Content", ids: ["customers", "visitors", "assets", "media", "broadcast", "support"] },
     { title: "Rules & System", ids: ["payments", "charges", "promos", "system"] },
   ];
-  const dashboard = <main className="admin-shell mx-auto flex min-h-screen w-full max-w-[430px] flex-col bg-slate-50 text-slate-900"><section className="admin-content admin-command-home flex-1"><div className="admin-module-launcher__heading"><div><div className="admin-eyebrow">Command Center</div><h1>Admin Operations</h1><p>Live operational signals and workspaces.</p></div><span className="admin-module-launcher__count">Live</span></div><div className="prime-admin-kpis" aria-label="Live operations"><button type="button" onClick={() => open("orders")}><span>Payment Review</span><strong>{dashboardOrders === null ? "—" : paymentReviewCount}</strong><small>Open orders · server data</small></button><button type="button" onClick={() => open("orders")}><span>Ready to Dispatch</span><strong>{dashboardOrders === null ? "—" : readyCount}</strong><small>Open orders · server data</small></button><button type="button" onClick={() => open("inventory")}><span>Low stock ≤5</span><strong>{lowStockCount ?? "—"}</strong><small>Active products · server data</small></button></div>{moduleGroups.map((group) => <section className="prime-admin-tool-group" key={group.title}><h2>{group.title}</h2><div className="prime-admin-tool-list">{group.ids.map((id) => { const item = modules.find((module) => module.id === id); if (!item) return null; const Icon = item.icon; return <button key={id} type="button" onClick={() => open(id)}><span className="prime-admin-tool-icon" style={{ color: item.accent }}><Icon aria-hidden="true" /></span><span><strong>{item.name}</strong><small>{item.description}</small></span><ChevronRight aria-hidden="true" /></button>; })}</div></section>)}</section></main>;
+  const dashboard = <main className="admin-shell mx-auto flex min-h-screen w-full max-w-[430px] flex-col bg-slate-50 text-slate-900"><section className="admin-content admin-command-home flex-1"><div className="admin-module-launcher__heading"><div><div className="admin-eyebrow">Command Center</div><h1>Admin Operations</h1><p>Live operational signals and workspaces.</p></div><span className="admin-module-launcher__count">Live</span></div><div className="prime-admin-kpis" aria-label="Live operations"><button type="button" onClick={() => setScreen({ module: "orders", filter: "payment-review" })}><span>Payment Review</span><strong>{dashboardOrders === null ? "—" : paymentReviewCount}</strong><small>Open orders · server data</small></button><button type="button" onClick={() => setScreen({ module: "orders", filter: "ready-dispatch" })}><span>Ready to Dispatch</span><strong>{dashboardOrders === null ? "—" : readyCount}</strong><small>Open orders · server data</small></button><button type="button" onClick={() => open("inventory")}><span>Low stock ≤5</span><strong>{lowStockCount ?? "—"}</strong><small>Active products · server data</small></button></div>{moduleGroups.map((group) => <section className="prime-admin-tool-group" key={group.title}><h2>{group.title}</h2><div className="prime-admin-tool-list">{group.ids.map((id) => { const item = modules.find((module) => module.id === id); if (!item) return null; const Icon = item.icon; return <button key={id} type="button" onClick={() => open(id)}><span className="prime-admin-tool-icon" style={{ color: item.accent }}><Icon aria-hidden="true" /></span><span><strong>{item.name}</strong><small>{item.description}</small></span><ChevronRight aria-hidden="true" /></button>; })}</div></section>)}</section></main>;
   return withAdminShell(dashboard);
 }

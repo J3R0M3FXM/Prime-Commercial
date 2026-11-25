@@ -41,7 +41,7 @@ await act(async()=>recoveryRoot.unmount());
 // and no photo endpoint is called when resolveMedia is false.
 let catalogCalls=0;const callbacks=[];const browser={setTimeout,clearTimeout,Telegram:{WebApp:{Serverless:{call(name,input,callback){assert.equal(name,'getCatalog');catalogCalls++;callbacks.push(callback);}}}}};
 const compile=path=>ts.transpileModule(readFileSync(path,'utf8').replaceAll('import.meta.env','({})'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-const exports={};new Function('exports','require','window',compile('lib/telegram-serverless-client.ts'))(exports,name=>name.includes('session-connection')?{isSessionConnectionError:()=>true}:{},browser);
+const exports={};new Function('exports','require','window',compile('lib/telegram-serverless-client.ts'))(exports,name=>name==='@capacitor/core'?{Capacitor:{isNativePlatform:()=>false}}:name.includes('session-connection')?{isSessionConnectionError:()=>true}:{},browser);
 const one=exports.getServerlessCatalog({resolveMedia:false}),two=exports.getServerlessCatalog({resolveMedia:false});assert.equal(catalogCalls,1);callbacks.shift()(null,[product]);await Promise.all([one,two]);
 const retry=exports.getServerlessCatalog({resolveMedia:false});callbacks.shift()(Error('Failed to fetch'));await new Promise(resolve=>setTimeout(resolve,370));assert.equal(catalogCalls,3);callbacks.shift()(null,[product]);await retry;
 console.log('PASS: stalled-photo product listing/detail, option selection, add-to-cart, retained cart on network error, retry-to-checkout, shared catalog read and transient read retry.');

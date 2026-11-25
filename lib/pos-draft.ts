@@ -8,6 +8,7 @@ export type PosDraft = {
   customerName: string;
   customerPhone: string;
   deliveryAddress: string;
+  destination?: {lat:number;lon:number} | null;
   courierId: string;
   deliveryFee: string;
   paymentMethodName: string;

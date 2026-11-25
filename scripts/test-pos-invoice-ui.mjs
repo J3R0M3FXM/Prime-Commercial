@@ -22,7 +22,7 @@ await act(async()=>button('Drinks').click());await act(async()=>button('Coffee')
 await act(async()=>button('Ticket').click());await act(async()=>button('Existing Customer').click());
 await select(document.querySelector('[aria-label="POS customer"] select'),'c');await wait(250);
 await act(async()=>button('Continue to payment').click());
-await select(document.querySelector('[aria-label="Payment collection"] select'),'gcash');
+await select(document.querySelector('[aria-label="Payment collection"] select'),'gcash');await wait(600);
 assert.equal(button('Save unpaid invoice').disabled,false);
 await act(async()=>button('Save unpaid invoice').click());await wait(20);
 const saved=globalThis.__invoiceCalls.find(call=>call.name==='createPosOrder'&&!call.input.action);

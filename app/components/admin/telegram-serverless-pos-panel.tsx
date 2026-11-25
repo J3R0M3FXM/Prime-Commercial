@@ -9,7 +9,9 @@ import PosHomeShortcut from './pos-home-shortcut';
 import PosInvoiceDialog from "./pos-invoice-dialog";
 import { formatPHP } from "@/lib/currency";
 import { beginPosCheckoutAttempt, readPosCheckoutAttempt, finishPosCheckoutAttempt, type PosCheckoutAttempt } from '@/lib/pos-checkout-attempt';
-import { clearPosDraft, readPosDraft, writePosDraft } from '@/lib/pos-draft';
+import { clearPosDraft, readPosDraft, writePosDraft, type PosDraft } from '@/lib/pos-draft';
+import { createPosQuoteQueue } from '@/lib/pos-quote-queue';
+import { Capacitor } from '@capacitor/core';
 
 type Product = { id: string; name: string; price: number; stock: number; category?: string; imageUrl?: string; isActive?: boolean; variants?: Array<Record<string, any>>; bundleConfig?: { variants?: Array<Record<string, any>> } };
 type CartLine = { key: string; productId: string; variantId: string; name: string; price: number; quantity: number; stock: number };
@@ -61,9 +63,14 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
   const [unpaidInvoices,setUnpaidInvoices]=useState<Array<{orderNumber:string;customerName:string;amountDue:number;paymentMethodId:string;deadline:number}>>([]);
   const [invoiceOrder, setInvoiceOrder] = useState<{orderNumber:string;paymentMethodId:string}|null>(null);
   const [quoteResult, setQuoteResult] = useState<{ key: string; total: number }>({ key: "", total: 0 });
+  const [billLoading,setBillLoading] = useState(false);
+  const [billError,setBillError] = useState('');
+  const [billRetry,setBillRetry] = useState(0);
   const [destination, setDestination] = useState<{lat:number;lon:number}|null>(null);
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [addressBusy, setAddressBusy] = useState(false);
+  const [addressError, setAddressError] = useState('');
+  const [addressSearched, setAddressSearched] = useState(false);
   const [deliveryQuote, setDeliveryQuote] = useState<any>(null);
   const [deliveryBusy, setDeliveryBusy] = useState(false);
   const [deliveryPaymentMethod, setDeliveryPaymentMethod] = useState('upon_checkout');
@@ -80,10 +87,46 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
   const [retryKey, setRetryKey] = useState("");
   const [lastSale, setLastSale] = useState<{ orderNumber: string; totalAmount: number; mode: string; paymentMethodId: string } | null>(null);
   const draftRestored = useRef(false);
+  const [draftChoice,setDraftChoice] = useState<PosDraft|null>(null);
+  const skipCustomerReset = useRef(false);
+  const restoreDraft = (draft:PosDraft) => {
+    skipCustomerReset.current = draft.customerType !== customerType || draft.selectedCustomerId !== selectedCustomerId;
+    setMode(draft.mode);setCustomerType(draft.customerType);setSelectedCustomerId(draft.selectedCustomerId);setTelegramId(draft.telegramId);
+    setCart(draft.cart);setCustomerName(draft.customerName);setCustomerPhone(draft.customerPhone);setDeliveryAddress(draft.deliveryAddress);
+    setCourierId(draft.courierId);setDeliveryFee(draft.deliveryFee);setPaymentMethodName(draft.paymentMethodName);setPaymentMethodId(draft.paymentMethodId);
+    setDeliveryPaymentMethod(draft.deliveryPaymentMethod);setChargeIds(draft.chargeIds);setManualCharges(draft.manualCharges);setPromoCode(draft.promoCode);
+    setDiscountMode(draft.discountMode);setDiscountValue(draft.discountValue);setStoreCreditsUsed(draft.storeCreditsUsed);setCashReceived(draft.cashReceived);
+    setDestination(draft.destination || null);setWorkspaceTab(draft.mode==='delivery'&&!draft.destination?'sale':draft.workspaceTab);
+    draftRestored.current=true;setDraftChoice(null);setNotice('Unfinished transaction restored. Review the current bill before saving.');
+  };
+  const startNewTransaction = () => {
+    if (saving || pendingSale) return;
+    if (!window.confirm('Discard the unfinished transaction and start a new one? This does not cancel any saved order.')) return;
+    clearPosDraft(staffId);setDraftChoice(null);draftRestored.current=true;
+    setCart([]);setMode('store');setCustomerType('guest');setSelectedCustomerId('');setTelegramId('');setCustomerName('');setCustomerPhone('');
+    setDeliveryAddress('');setDestination(null);setCourierId('');setDeliveryFee('0');setDeliveryQuote(null);setDeliveryPaymentMethod('upon_checkout');
+    setPaymentMethodName('Cash');setPaymentMethodId('');setChargeIds([]);setManualCharges([]);setPromoCode('');setDiscountMode('none');setDiscountValue('0');setStoreCreditsUsed('0');setCashReceived('');
+    setBill(null);setQuoteResult({key:'',total:0});setSearch('');setSelectedCategory(null);setSelectedProductId(null);setWorkspaceTab('catalog');setError('');setNotice('New transaction started.');
+  };
+  const loadingData = useRef(false);
+  const requestQuote = useRef(createPosQuoteQueue<Record<string, unknown>, any>(input => callServerless<any>('createPosOrder', input, 30_000)));
 
   const load = useCallback(async () => {
+    if (loadingData.current) return;
+    loadingData.current = true;
     setLoading(true); setError("");
     try {
+      if (Capacitor.isNativePlatform()) {
+        const data = await callServerless<Record<string, any>>('getPosBootstrap', {}, 60_000);
+        if (Array.isArray(data.products)) setProducts(data.products.filter((row: Product) => row.isActive !== false));
+        if (Array.isArray(data.customers)) setCustomers(data.customers);
+        if (Array.isArray(data.couriers)) setCouriers(data.couriers.filter((row: Courier) => row.isActive !== false));
+        if (Array.isArray(data.tenders)) setTenders(data.tenders.filter((row: Tender) => row.isActive !== false));
+        if (Array.isArray(data.charges)) setChargeOptions(data.charges);
+        if (Array.isArray(data.invoices)) setUnpaidInvoices(data.invoices);
+        if (data.errors?.length) throw new Error(data.errors.join(' ') + ' Use Refresh to retry.');
+        return;
+      }
       const request = async (label: string, name: string, input: Record<string, any>, apply: (rows: any[]) => void) => {
         try {
           const rows = await callServerless<any[]>(name, input, 30_000);
@@ -104,7 +147,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
       const failures = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
       if (failures.length) throw new Error(failures.map(result => result.reason.message).join(' '));
     } catch (err: any) { setError(err?.message || "Could not load the live POS data."); }
-    finally { setLoading(false); }
+    finally { loadingData.current = false; setLoading(false); }
   }, []);
 
   useEffect(() => {
@@ -114,17 +157,11 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
       if (!session?.authenticated || !session?.isAdmin) { setError(session?.error || "Verified Telegram admin access is required to use POS."); return; }
       const id=String(session.tgUserId||'');
       setStaffId(id);
-      setPendingSale(readPosCheckoutAttempt(id));
+      const attempt=readPosCheckoutAttempt(id);
+      setPendingSale(attempt);
       const draft = readPosDraft(id);
-      if (draft) {
-        setMode(draft.mode); setCustomerType(draft.customerType); setSelectedCustomerId(draft.selectedCustomerId); setTelegramId(draft.telegramId);
-        setCart(draft.cart); setCustomerName(draft.customerName); setCustomerPhone(draft.customerPhone); setDeliveryAddress(draft.deliveryAddress);
-        setCourierId(draft.courierId); setDeliveryFee(draft.deliveryFee); setPaymentMethodName(draft.paymentMethodName); setPaymentMethodId(draft.paymentMethodId);
-        setDeliveryPaymentMethod(draft.deliveryPaymentMethod); setChargeIds(draft.chargeIds); setManualCharges(draft.manualCharges); setPromoCode(draft.promoCode);
-        setDiscountMode(draft.discountMode); setDiscountValue(draft.discountValue); setStoreCreditsUsed(draft.storeCreditsUsed); setCashReceived(draft.cashReceived);
-        setWorkspaceTab(draft.workspaceTab); setNotice(`Recovered your POS draft from ${new Date(draft.savedAt).toLocaleTimeString()}.`);
-      }
-      draftRestored.current = true;
+      if (draft?.cart.length && !attempt) setDraftChoice(draft);
+      else {if(draft && attempt)restoreDraft(draft);draftRestored.current = true;}
       setAuthorized(true);
     }).catch((err: any) => { if (current) setError(err?.message || "Open PRIME from Telegram to use POS."); })
       .finally(() => { if (current) setCheckingAuth(false); });
@@ -134,14 +171,14 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
   useEffect(() => { if (authorized) void load(); }, [authorized, load]);
 
   useEffect(() => {
-    if (!authorized || !staffId || !draftRestored.current) return;
+    if (!authorized || !staffId || !draftRestored.current || draftChoice) return;
     const timer = window.setTimeout(() => writePosDraft(staffId, {
       savedAt: Date.now(), mode, customerType, selectedCustomerId, telegramId, cart, customerName, customerPhone,
-      deliveryAddress, courierId, deliveryFee, paymentMethodName, paymentMethodId, deliveryPaymentMethod, chargeIds,
+      deliveryAddress, destination, courierId, deliveryFee, paymentMethodName, paymentMethodId, deliveryPaymentMethod, chargeIds,
       manualCharges, promoCode, discountMode, discountValue, storeCreditsUsed, cashReceived, workspaceTab,
     }), 250);
     return () => window.clearTimeout(timer);
-  }, [authorized, staffId, mode, customerType, selectedCustomerId, telegramId, cart, customerName, customerPhone, deliveryAddress, courierId, deliveryFee, paymentMethodName, paymentMethodId, deliveryPaymentMethod, chargeIds, manualCharges, promoCode, discountMode, discountValue, storeCreditsUsed, cashReceived, workspaceTab]);
+  }, [authorized, staffId, draftChoice, mode, customerType, selectedCustomerId, telegramId, cart, customerName, customerPhone, deliveryAddress, destination, courierId, deliveryFee, paymentMethodName, paymentMethodId, deliveryPaymentMethod, chargeIds, manualCharges, promoCode, discountMode, discountValue, storeCreditsUsed, cashReceived, workspaceTab]);
 
   useEffect(() => {
     if (!selectedProductId) return;
@@ -162,13 +199,14 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
   }, [selectedProductId]);
 
   useEffect(() => {
+    setSuggestions([]);setAddressError('');setAddressSearched(false);
     if (!authorized || mode !== 'delivery' || destination || deliveryAddress.trim().length < 3) {setSuggestions([]);return;}
     let active = true;
     const timer = window.setTimeout(async () => {
       setAddressBusy(true);
       try { const result = await callServerless<any>('geoapifyAddress', {action:'autocomplete',text:deliveryAddress},20000); if(active)setSuggestions(result.results || []); }
-      catch(err:any) {if(active)setError(err.message || 'Address search failed.');}
-      finally {if(active)setAddressBusy(false);}
+      catch(err:any) {if(active)setAddressError(err.message || 'Address search failed.');}
+      finally {if(active){setAddressBusy(false);setAddressSearched(true);}}
     },350);
     return () => {active=false;window.clearTimeout(timer);setAddressBusy(false);};
   }, [authorized, mode, deliveryAddress, destination]);
@@ -177,12 +215,12 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
     if (!destination || mode !== 'delivery') {setDeliveryBusy(false);return;}
     let active=true; setDeliveryBusy(true);
     callServerless<any>('createPosOrder',{action:'deliveryQuote',mode,destination},30000)
-      .then(result=>{if(active){setDeliveryQuote(result);setCourierId(result.courier?.id || '');}})
+      .then(result=>{if(active){setDeliveryQuote(result);setCourierId(current=>result.couriers?.some((courier:any)=>courier.id===current&&courier.coverageAvailable!==false)?current:result.courier?.id || '');}})
       .catch(err=>{if(active)setError(err.message || 'Delivery quote unavailable.');})
       .finally(()=>{if(active)setDeliveryBusy(false);});
     return ()=>{active=false;};
   },[destination,mode]);
-  useEffect(()=>{setStoreCreditsUsed('0');setPromoCode('');},[selectedCustomerId,customerType]);
+  useEffect(()=>{if(skipCustomerReset.current){skipCustomerReset.current=false;return;}setStoreCreditsUsed('0');setPromoCode('');},[selectedCustomerId,customerType]);
   const quoteRequest = useMemo(() => ({
     action: 'quote', mode, deliveryFee: 0, destination, courierId, deliveryPaymentMethod,
     customerId: customerType === 'existing' ? selectedCustomerId : '',
@@ -192,16 +230,17 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
   const quoteKey = JSON.stringify(quoteRequest);
 
   useEffect(() => {
-    if (!authorized || !cart.length || (mode === 'delivery' && (!destination || !courierId))) { setQuoteResult({ key: "", total: 0 }); return; }
+    if (!authorized || workspaceTab !== 'payment' || !cart.length || (mode === 'delivery' && (!destination || !courierId))) { setQuoteResult({ key: "", total: 0 });setBillLoading(false);setBillError(''); return; }
     let active = true;
-    setQuoteResult({ key: "", total: 0 });
+    setQuoteResult({ key: "", total: 0 });setBillLoading(true);setBillError('');
     const timer = window.setTimeout(() => {
-      void callServerless<any>("createPosOrder", quoteRequest, 30_000)
-        .then((quote) => { if (active) {setBill(quote);setQuoteResult({ key: quoteKey, total: Number(quote.totalAmount) || 0 });setError('');} })
-        .catch((err: any) => { if (active) { setBill(null); setQuoteResult({ key: "", total: 0 }); setError(err?.message || "Could not calculate the current POS total."); } });
-    }, 180);
+      void requestQuote.current(quoteRequest)
+        .then((quote) => { if (active && quote) {setBill(quote);setQuoteResult({ key: quoteKey, total: Number(quote.totalAmount) || 0 });setError('');} })
+        .catch((err: any) => { if (active) { setBill(null); setQuoteResult({ key: "", total: 0 }); setBillError(/timed out|timeout/i.test(err?.message||'')?'The bill request timed out. Your transaction is saved. Retry the bill.':err?.message || 'Could not calculate the current POS total.'); } })
+        .finally(()=>{if(active)setBillLoading(false);});
+    }, 500);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [authorized, cart.length, quoteKey, quoteRequest]);
+  }, [authorized, workspaceTab, cart.length, quoteKey, quoteRequest,billRetry]);
 
   const normalizedSearch = search.trim().toLowerCase();
   const categories = useMemo(() => Array.from(new Set(products.map((product) => String(product.category || "General").trim() || "General")))
@@ -331,7 +370,9 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
       <PosHomeShortcut staffId={staffId}/>
       {unpaidInvoices.length>0 && <section className="pos-card" aria-label="Unpaid POS invoices"><div className="pos-card-heading"><h2>Unpaid invoices</h2><small>{unpaidInvoices.length}</small></div><div className="pos-card-body">{unpaidInvoices.map(invoice=><div className="pos-unpaid-invoice" key={invoice.orderNumber}><strong>{invoice.customerName}</strong><small className="font-mono">{invoice.orderNumber} · {formatPHP(invoice.amountDue)}</small><div className="pos-invoice-actions"><button type="button" className="pos-text-action" disabled={saving} onClick={()=>setInvoiceOrder({orderNumber:invoice.orderNumber,paymentMethodId:invoice.paymentMethodId || ''})}>Invoice image</button><button type="button" className="pos-text-action" disabled={saving || invoice.deadline*1000<=Date.now()} onClick={()=>void confirmInvoicePayment(invoice)}>Confirm payment received</button></div>{invoice.deadline*1000<=Date.now()&&<small>Expired — cancel in Orders before creating a new invoice.</small>}</div>)}</div></section>}
       {pendingSale && <section className="pos-message" aria-label="Pending sale"><p>The saved response is pending. Retry this attempt before starting another sale.</p><button type="button" className="pos-primary" disabled={saving} onClick={() => void checkout()}>Retry Pending Sale</button></section>}
-      <fieldset disabled={saving || Boolean(pendingSale)} className="pos-workspace">
+      {draftChoice && <section className="pos-card" aria-label="Unfinished transaction"><div className="pos-card-heading"><h2>Unfinished Transaction</h2></div><div className="pos-card-body"><p>{draftChoice.customerName || 'Guest'} · {draftChoice.cart.reduce((sum,line)=>sum+line.quantity,0)} items</p><p className="pos-hint font-mono">Saved {new Date(draftChoice.savedAt).toLocaleString('en-PH')}</p><div className="grid grid-cols-2 gap-2"><button type="button" className="pos-primary" onClick={()=>restoreDraft(draftChoice)}>Continue Transaction</button><button type="button" className="pos-primary" onClick={startNewTransaction}>Start New Transaction</button></div></div></section>}
+      <fieldset hidden={Boolean(draftChoice)} disabled={saving || Boolean(pendingSale) || Boolean(draftChoice)} className="pos-workspace">
+        {cart.length>0 && <button type="button" className="pos-text-action" onClick={startNewTransaction}>Start New Transaction</button>}
         <nav className="pos-tabs" aria-label="POS workspace">
           <button type="button" aria-current={workspaceTab === 'catalog' ? 'step' : undefined} onClick={() => goTo('catalog')}>Catalog</button>
           <button type="button" aria-current={workspaceTab === 'sale' ? 'step' : undefined} onClick={() => goTo('sale')}>Ticket <span>{itemCount}</span></button>
@@ -390,6 +431,8 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
                     <label className="pos-field" htmlFor="pos-delivery-address">Delivery Address</label>
                     <input id="pos-delivery-address" className="pos-address-input" value={deliveryAddress} onChange={event=>{setDeliveryAddress(event.target.value);setDestination(null);setCourierId('');setDeliveryQuote(null);}} maxLength={240} placeholder="Search street, building or barangay" autoComplete="off" aria-controls="pos-address-results" aria-expanded={suggestions.length>0}/>
                     {addressBusy && <p role="status" className="pos-hint">Searching addresses…</p>}
+                    {addressError && <p role="alert" className="pos-hint">{addressError}</p>}
+                    {addressSearched && !addressBusy && !addressError && !suggestions.length && !destination && <p role="status" className="pos-hint">No matching addresses. Add the city or barangay and try again.</p>}
                     {suggestions.length>0 && <div id="pos-address-results" className="pos-address-results" aria-label="Address suggestions">{suggestions.map((item,index)=><button type="button" className="prime-address-suggestion" key={index} onClick={()=>{setDeliveryAddress(item.formatted);setDestination({lat:Number(item.lat),lon:Number(item.lon)});setSuggestions([]);}}>{item.formatted}<ChevronRight/></button>)}</div>}
                     {destination && <p className="pos-address-selected"><Check/>Address selected</p>}
                   </div>
@@ -397,7 +440,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
                   <div className="pos-field-grid">{deliveryQuote && <><label className="pos-field">Courier<select value={courierId} onChange={event=>setCourierId(event.target.value)}><option value="">Choose Courier</option>{(deliveryQuote.couriers || []).map((courier:Courier)=><option key={courier.id} value={courier.id} disabled={courier.coverageAvailable===false}>{courier.name} · {courier.coverageAvailable===false?'Outside coverage':formatPHP(Number(courier.calculatedFee))}</option>)}</select></label></>}
                   <label className="pos-field">Collect Delivery Fee<select value={deliveryPaymentMethod} onChange={event=>setDeliveryPaymentMethod(event.target.value)}><option value="upon_checkout">At Checkout</option><option value="upon_delivery">On Delivery · Pay Courier</option></select></label>
                   </div>
-                  {deliveryQuote && <p className="pos-hint font-mono">{deliveryQuote.distanceKm} km{deliveryQuote.routeTimeMinutes?` · ${deliveryQuote.routeTimeMinutes} min`:''}{deliveryQuote.estimated?' · Estimated route':''}</p>}
+                  {deliveryQuote && <p className="pos-hint font-mono">From {deliveryQuote.warehouse?.name || 'Configured Warehouse'} · {deliveryQuote.distanceKm} km{deliveryQuote.routeTimeMinutes?` · ${deliveryQuote.routeTimeMinutes} min`:''}{deliveryQuote.routingSource==='geodesic-fallback'?' · Estimated Distance':' · Road Route'}</p>}
                 </div>}
               </div>
             </section>
@@ -417,7 +460,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
                 {currentBill.cart.items.filter((item:any)=>item.isFree).map((item:any)=><div key={item.id} className="pos-totals-row pos-saving"><span>{item.name}</span><span>Free</span></div>)}
                 <div className="pos-due"><span>Due now</span><strong>{formatPHP(currentBill.payableNow)}</strong></div>
                 {currentBill.payableOnDelivery>0 && <div className="pos-courier-due"><span>Pay courier on delivery</span><strong>{formatPHP(currentBill.payableOnDelivery)}</strong></div>}
-              </div>:<p className="pos-card-body pos-hint" role="status">Updating bill…</p>}
+              </div>:<div className="pos-card-body"><p className="pos-hint" role={billError?'alert':'status'}>{billError || (billLoading?'Updating bill…':'Bill unavailable. Select a delivery address and retry.')}</p>{!billLoading&&<button type="button" className="pos-primary" onClick={()=>setBillRetry(value=>value+1)}>Retry Bill</button>}</div>}
             </section>
 
             <div className="pos-adjustments" aria-label="Bill adjustments">

@@ -15,7 +15,7 @@ function amount(value, name, max = 1000000) {
   if (!Number.isFinite(n) || n < 0 || n > max) throw new EndpointError('Invalid ' + name + '.', { code: 'INVALID_POS_AMOUNT' });
   return money(n);
 }
-export async function pricePosSale(input) {
+export async function pricePosSale(input, nativeRoute = null) {
   const cart = await canonicalizeOrderItems(input.items);
   const customer = input.customerId ? await db.select().from(customers).where(eq(customers.id, String(input.customerId))).get() : null;
   if (input.customerId && (!customer || customer.isBanned)) throw new EndpointError('Choose an available customer account.', { code: 'CUSTOMER_UNAVAILABLE' });
@@ -37,7 +37,7 @@ export async function pricePosSale(input) {
     chargeResult.computedCharges.push({ id: 'manual-' + index, name, type: c.type === 'percentage' ? 'percentage' : 'fixed', rate, computedAmount: money(c.type === 'percentage' ? cart.subtotal * rate / 100 : rate) });
   }
   chargeResult.totalChargesAmount = money(chargeResult.computedCharges.reduce((sum, c) => sum + c.computedAmount, 0));
-  const delivery = input.mode === 'delivery' ? await quoteDelivery(input.destination?.lat, input.destination?.lon, input.courierId) : null;
+  const delivery = input.mode === 'delivery' ? await quoteDelivery(input.destination?.lat, input.destination?.lon, input.courierId, nativeRoute) : null;
   const deliveryFee = delivery ? money(delivery.fee) : 0;
   const deliveryPaymentMethod = input.deliveryPaymentMethod || 'upon_checkout';
   if (!['upon_checkout', 'upon_delivery'].includes(deliveryPaymentMethod)) throw new EndpointError('Choose when the delivery fee is paid.');

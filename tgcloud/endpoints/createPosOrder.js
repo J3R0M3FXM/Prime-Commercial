@@ -37,7 +37,7 @@ export default async function handler(input = {}, ctx) {
   if (!['store', 'delivery'].includes(mode)) throw new EndpointError('Choose store pickup or delivery.', { code: 'INVALID_ORDER_TYPE' });
   if (input.action === 'deliveryQuote') return await quoteDelivery(input.destination?.lat,input.destination?.lon);
   if (input.action === 'quote') {
-    const quote = await pricePosSale(input);
+    const quote = await pricePosSale(input, ctx?.nativeRoute);
     return { ...quote, totalAmount: quote.total };
   }
   const paymentState = String(input.paymentState || 'paid');
@@ -118,7 +118,7 @@ export default async function handler(input = {}, ctx) {
   }
 
   const legacy = prior.canonicalSnapshot?.cart && !prior.canonicalSnapshot?.pricing ? prior.canonicalSnapshot : null;
-  let pricing = prior.canonicalSnapshot?.pricing || (legacy ? {...legacy,payableNow:legacy.total,payableOnDelivery:0,deliveryPaymentMethod:'upon_checkout',promo:null,promoDiscount:0,shippingSubsidy:0,staffDiscount:0,discountMode:'none',discountValue:0,creditsUsed:0} : await pricePosSale(request));
+  let pricing = prior.canonicalSnapshot?.pricing || (legacy ? {...legacy,payableNow:legacy.total,payableOnDelivery:0,deliveryPaymentMethod:'upon_checkout',promo:null,promoDiscount:0,shippingSubsidy:0,staffDiscount:0,discountMode:'none',discountValue:0,creditsUsed:0} : await pricePosSale(request, ctx?.nativeRoute));
   let { cart, chargeResult, deliveryFee, total } = pricing;
   if(input.expectedPayableNow!=null && Math.round(Number(input.expectedPayableNow)*100)!==Math.round(pricing.payableNow*100)) throw new EndpointError('Amount due now changed. Review the bill.',{code:'POS_TOTAL_CHANGED'});
   if(input.expectedTotal!=null && (!Number.isFinite(Number(input.expectedTotal)) || Math.round(Number(input.expectedTotal)*100)!==Math.round(total*100)))

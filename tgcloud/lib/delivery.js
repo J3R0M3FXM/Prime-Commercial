@@ -6,7 +6,7 @@ import { calculateDeliveryFee, calculateRoadDistanceFallback } from './delivery-
 import { getCourierTimeRates, ensureCourierTimeRateColumn } from './ensure-courier-time-rate.js';
 import { getCourierPricing } from './courier-pricing.js';
 
-export async function quoteDelivery(destinationLatValue, destinationLonValue, courierId = '') {
+export async function quoteDelivery(destinationLatValue, destinationLonValue, courierId = '', nativeRoute = null) {
   await ensureCourierTimeRateColumn();
   const destinationLat = Number(destinationLatValue);
   const destinationLon = Number(destinationLonValue);
@@ -22,7 +22,8 @@ export async function quoteDelivery(destinationLatValue, destinationLonValue, co
       .orderBy(asc(couriers.sortOrder)).all(),
   ]);
   const warehouse = warehouseRows.find((row) => row.latitude != null && row.longitude != null &&
-    Number.isFinite(Number(row.latitude)) && Number.isFinite(Number(row.longitude)));
+    Number.isFinite(Number(row.latitude)) && Number(row.latitude) >= -90 && Number(row.latitude) <= 90 &&
+    Number.isFinite(Number(row.longitude)) && Number(row.longitude) >= -180 && Number(row.longitude) <= 180);
   if (!warehouse) throw new EndpointError('No active warehouse with valid coordinates is configured.', { code: 'WAREHOUSE_UNCONFIGURED' });
   if (!courierRows.length) throw new EndpointError('No active couriers are configured.', { code: 'COURIERS_UNAVAILABLE' });
   const courierTimeRates = await getCourierTimeRates();
@@ -42,7 +43,20 @@ export async function quoteDelivery(destinationLatValue, destinationLonValue, co
   let baselineTimeMinutes = null;
   let trafficModel = 'unavailable';
   let routingSource = 'geodesic-fallback';
-  if (tomtomApiKey) {
+  let routeTransport = 'sdk';
+  if (nativeRoute && Number.isFinite(nativeRoute.createdAt) && nativeRoute.createdAt >= Date.now()-180000 && nativeRoute.createdAt <= Date.now()+10000 &&
+      Math.abs(nativeRoute.originLat - Number(warehouse.latitude)) <= 0.0000001 && Math.abs(nativeRoute.originLon - Number(warehouse.longitude)) <= 0.0000001 &&
+      Math.abs(nativeRoute.destinationLat - destinationLat) <= 0.0000001 && Math.abs(nativeRoute.destinationLon - destinationLon) <= 0.0000001 &&
+      Number.isFinite(nativeRoute.distanceKm) && nativeRoute.distanceKm >= 0 &&
+      Number.isFinite(nativeRoute.routeTimeMinutes) && nativeRoute.routeTimeMinutes > 0) {
+    distanceKm = nativeRoute.distanceKm;
+    routeTimeMinutes = nativeRoute.routeTimeMinutes;
+    baselineTimeMinutes = nativeRoute.baselineTimeMinutes;
+    trafficModel = nativeRoute.trafficModel;
+    routingSource = 'route-service';
+    routeTransport = 'admin-gateway';
+  }
+  if (distanceKm === null && tomtomApiKey) {
     try {
       const origin = encodeURIComponent(String(Number(warehouse.latitude)) + ',' + String(Number(warehouse.longitude)));
       const destination = encodeURIComponent(String(destinationLat) + ',' + String(destinationLon));
@@ -109,6 +123,7 @@ export async function quoteDelivery(destinationLatValue, destinationLonValue, co
     courier: selectedCourier,
     couriers: computedCouriers,
     routingSource,
+    routeTransport,
     routeTimeMinutes,
     baselineTimeMinutes,
     trafficModel,

@@ -1,5 +1,7 @@
 'use client';
 import { callServerless } from '@/lib/telegram-serverless-client';
+import { Capacitor } from '@capacitor/core';
+import { readNativeAdminSession } from './secure-admin-auth';
 
 export type LibraryAsset = { id: string; name: string; contentType: string; size: number; isPublic: boolean; createdAt: string; storageType: 'r2' | 'telegram'; reference: string };
 // Permanent content URLs are safe for saved product/logo references.
@@ -9,13 +11,18 @@ export function isReusableImageReference(value = ''): boolean {
   return /^tgmedia:[A-Za-z0-9_-]{8,80}$/.test(value) || value.startsWith(ASSET_ORIGIN + '/assets/') && /^\/assets\/[a-f0-9]{32}\/content$/.test(value.slice(ASSET_ORIGIN.length));
 }
 export function isReusableImage(asset: LibraryAsset): boolean { return asset.isPublic && publicImageTypes.has(asset.contentType) && isReusableImageReference(asset.reference); }
-function telegramHeaders(): Record<string, string> {
+async function telegramHeaders(): Promise<Record<string, string>> {
+  if (Capacitor.isNativePlatform()) {
+    const session = await readNativeAdminSession();
+    if (!session) throw new Error('Sign in to Admin to use Assets.');
+    return { Authorization: `Bearer ${session}` };
+  }
   const initData = window.Telegram?.WebApp?.initData;
   if (!initData) throw new Error('Open PRIME from Telegram to use Assets.');
   return { 'X-Telegram-Init-Data': initData };
 }
 async function request<T>(path: string, method = 'GET'): Promise<T> {
-  const response = await fetch(ASSET_ORIGIN + path, { method, headers: telegramHeaders(), cache: 'no-store', signal: AbortSignal.timeout(20_000) });
+  const response = await fetch(ASSET_ORIGIN + path, { method, headers: await telegramHeaders(), cache: 'no-store', signal: AbortSignal.timeout(20_000) });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(String(result.error || 'Asset storage is unavailable.'));
   return result as T;
@@ -48,7 +55,7 @@ export async function uploadLibraryAsset(file: File, onProgress: (percent: numbe
   if (!file.size || file.size > 90 * 1024 * 1024) throw new Error('Choose a file up to 90 MiB.');
   const id = uploadIds.get(file) || crypto.randomUUID().replaceAll('-', ''); uploadIds.set(file, id);
   const url = `${ASSET_ORIGIN}/assets/${id}?name=${encodeURIComponent(file.name)}`;
-  const headers = telegramHeaders();
+  const headers = await telegramHeaders();
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', url); xhr.timeout = 180_000;

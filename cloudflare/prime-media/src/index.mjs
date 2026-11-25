@@ -34,6 +34,15 @@ function equalBytes(a, b) {
   return diff === 0;
 }
 async function identity(request, env) {
+  const authorization = request.headers.get('Authorization') || '';
+  if (authorization.startsWith('Bearer ')) {
+    try {
+      const response = await fetch('https://auth.codespacelabs.online/session', { headers: { Authorization: authorization }, redirect: 'manual' });
+      const session = await response.json();
+      if (response.ok && session?.authenticated === true && session.identity?.role === 'admin' && isAdmin(String(session.identity.id), env)) return String(session.identity.id);
+    } catch {}
+    return null;
+  }
   const initData = request.headers.get('X-Telegram-Init-Data') || '';
   if (!initData || initData.length > 4096 || !env.TELEGRAM_BOT_TOKEN) return null;
   const fields = new URLSearchParams(initData);
@@ -88,8 +97,8 @@ async function validBearer(token, id, env) {
 async function handle(request, env) {
   const url = new URL(request.url);
   const origin = request.headers.get('Origin') || '';
-  const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map(x => x.trim()).includes(origin);
-  const cors = allowed ? { 'Access-Control-Allow-Origin': origin, 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'Content-Type, X-Telegram-Init-Data, Range', 'Access-Control-Allow-Methods': 'GET, HEAD, POST, PATCH, DELETE, OPTIONS', 'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges' } : {};
+  const allowed = ['https://localhost', 'capacitor://localhost', ...String(env.ALLOWED_ORIGINS || '').split(',').map(x => x.trim())].includes(origin);
+  const cors = allowed ? { 'Access-Control-Allow-Origin': origin, 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Telegram-Init-Data, Range', 'Access-Control-Allow-Methods': 'GET, HEAD, POST, PATCH, DELETE, OPTIONS', 'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges' } : {};
   if (request.method === 'OPTIONS') return allowed ? new Response(null, { status: 204, headers: cors }) : fail('Origin not allowed.', 403);
   const respond = (value, status = 200) => json(value, status, cors);
   if (origin && !allowed) return fail('Origin not allowed.', 403);

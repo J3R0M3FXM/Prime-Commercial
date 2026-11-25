@@ -42,6 +42,6 @@ const Page=(await import('data:text/javascript;base64,'+Buffer.from(result.outpu
 const {createElement,act}=await import('react'),{createRoot}=await import('react-dom/client');const root=createRoot(document.getElementById('root'));
 const render=async key=>{await act(async()=>root.render(createElement(Page,{key})));await act(async()=>new Promise(resolve=>setTimeout(resolve,30)));};
 await render('staff');assert.ok(document.querySelector('[data-component="telegram-serverless-pos-panel"]'),'Staff deep link opens directly in POS');
-globalThis.__staffAllowed=false;await render('guest');assert.equal(document.querySelector('[data-component="telegram-serverless-pos-panel"]'),null);assert.match(document.body.textContent,/Verified Telegram staff access is required/);
+globalThis.__staffAllowed=false;await render('guest');assert.equal(document.querySelector('[data-component="telegram-serverless-pos-panel"]'),null);assert.match(document.body.textContent,/Use the verified Admin login to continue/);
 await act(async()=>root.unmount());dom.window.close();
 console.log('PASS: install prompt, direct Telegram launch, scoped public-only worker and authorized/unauthorized POS entry.');

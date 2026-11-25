@@ -21,3 +21,4 @@
 - Preserve unrelated work in an external recovery archive before removing it; do not silently discard useful changes.
 - Remove obsolete scratch scripts and disposable build caches. Retain dependencies, local credentials/configuration, and the exact validated release dist.
 - Validate in Sandbox, promote the validated source and exact dist to Checkout, and deploy only the authorized scope.
+- Existing feature code, custom launcher icons, native services/plugins, routing, request batching, and UI behavior must survive cleanup and releases. Uncommitted status alone never makes a file disposable. Compare against the last working APK and preserved source before replacing a release.

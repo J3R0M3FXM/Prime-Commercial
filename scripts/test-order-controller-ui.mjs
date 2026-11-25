@@ -16,6 +16,7 @@ const workflowSource=readFileSync('tgcloud/lib/order-workflow.js','utf8').replac
 const workflowActions=new Function(workflowSource+'\nreturn workflowActions;')();
 const expected={Pending:['review','modify','cancel'],Confirmed:['processing','modify','cancel'],Failed:['hold','cancel'],Held:['resubmit','review','cancel'],Processing:['ready','cancel'],Ready:['dispatch','cancel'],Dispatched:['complete'],Completed:[],Cancelled:['revalidate']};
 const button=label=>[...document.querySelectorAll('button')].find(node=>node.textContent===label);
+expected['Cancellation Requested']=['cancel'];
 async function render(stage,extra={}) {
   const order={id:'order-'+stage,status:['Failed','Held'].includes(stage)?'Pending':stage,controlState:stage.toLowerCase(),paymentStatus:['Confirmed','Processing','Ready','Dispatched'].includes(stage)?'Paid':'Pending Review',payableNow:100,paymentProofImage:'proof',workflow:{stage,actions:expected[stage],receiptFailures:stage==='Held'?1:0,resubmitExpiresAt:null,editState:'',refundedCredits:0,...extra}};
   assert.deepEqual(workflowActions(order),expected[stage]);
@@ -31,6 +32,12 @@ for(const stage of Object.keys(expected)) {
   assert.equal(Boolean(document.querySelector('input[type="url"]')),stage==='Ready','Tracking is entered only at dispatch');
   assert.equal(document.querySelectorAll('table').length,0);
 }
+await render('Cancellation Requested');
+assert.ok(button('Review Cancellation'));
+assert.equal(button('Decline Request'),undefined,'Legacy requests have no trustworthy prior stage to restore');
+await act(async()=>button('Review Cancellation').click());
+assert.ok(button('Approve Cancellation'));
+assert.equal(button('Approve Cancellation').disabled,true,'Staff must supply a cancellation reason');
 await render('Pending');await act(async()=>button('Validate').click());
 assert.equal(document.querySelector('input[type="number"]'),null,'Exact confirmation requires no amount entry');
 assert.match(document.querySelector('section[aria-label="Order actions"]').textContent,/Verify the transaction with the provider/i);
