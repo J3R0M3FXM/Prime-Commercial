@@ -14,3 +14,10 @@
 - Both the shopfront (`/`) and admin (`/admin`) pages must strictly be locked to a portrait mobile view dimension (`max-w-[430px]` centered horizontally with `mx-auto`).
 - When opened on tablet or desktop screens, the app must never expand into a wide layout; it must continue rendering the portrait mobile view size inside a centered phone container with a dark neutral backdrop (`bg-slate-950`).
 - All interactive sheets, drawers, and modal dialogs across shopfront and admin must also stay locked to this mobile portrait dimension (`max-w-[430px]`).
+
+## Workspace Cleanliness
+- Finish each task with clean Sandbox and Checkout Git working trees. Commit only completed, validated work.
+- Keep temporary experiments, recovery archives, and release worktrees outside both active repositories.
+- Preserve unrelated work in an external recovery archive before removing it; do not silently discard useful changes.
+- Remove obsolete scratch scripts and disposable build caches. Retain dependencies, local credentials/configuration, and the exact validated release dist.
+- Validate in Sandbox, promote the validated source and exact dist to Checkout, and deploy only the authorized scope.
