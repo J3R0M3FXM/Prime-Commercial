@@ -1,14 +1,14 @@
 type Pending = { key: string; signature: string; operationId: string };
 const memory = new Map<string, Pending>();
 
-export function hasPendingCreditOperation(customerId: string, kind: 'conversion' | 'transfer') {
+export function hasPendingCreditOperation(customerId: string, kind: 'conversion' | 'transfer' | 'compensation') {
   const key = `prime_credit_request:${customerId}:${kind}`;
   try { if (/^[a-f0-9]{32}$/.test(JSON.parse(localStorage.getItem(key) || 'null')?.operationId)) return true; } catch { /* Use memory fallback. */ }
   return memory.has(key);
 }
 
 /** Keep an unconfirmed financial request stable across retries and WebView reloads. */
-export function beginCreditOperation(customerId: string, kind: 'conversion' | 'transfer', payload: Record<string, string | number>): Pending {
+export function beginCreditOperation(customerId: string, kind: 'conversion' | 'transfer' | 'compensation', payload: Record<string, string | number>): Pending {
   if (!customerId) throw new Error('Refresh your account before continuing.');
   const key = `prime_credit_request:${customerId}:${kind}`;
   const signature = JSON.stringify(payload);

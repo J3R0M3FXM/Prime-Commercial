@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronDown, Loader2, RefreshCw, Search, ShieldCheck, UserRo
 import { callServerless, getTelegramServerlessSession } from "@/lib/telegram-serverless-client";
 import { formatPHP } from "@/lib/currency";
 import DeviceSecurityDossier from './device-security-dossier';
+import CustomerCompensation from './customer-compensation';
 import AccountModal from '../account-modal';
 
 type Customer = {
@@ -178,6 +179,15 @@ export default function TelegramServerlessCustomersPanel({ onBack }: { onBack: (
         <article><small>Purchasing points</small><strong>{Number(selected.points || 0).toLocaleString()}</strong></article>
         <article><small>Referral points</small><strong>{Number(selected.referralPoints || 0).toLocaleString()}</strong></article>
       </div>
+      <CustomerCompensation key={selected.id} customerId={selected.id} onApplied={(result) => {
+        setSelected((current: any) => current?.id === selected.id ? {
+          ...current, storeCredits: result.balance,
+          storeCreditTransactions: [{ id: result.transactionId, type: "store_credit_compensation", amount: result.amount,
+            description: result.description, createdAt: new Date().toISOString() },
+            ...(current.storeCreditTransactions || []).filter((tx: any) => tx.id !== result.transactionId)],
+        } : current);
+        setCustomers(rows => rows.map(row => row.id === selected.id ? { ...row, storeCredits: result.balance } : row));
+      }} />
       <section className="customer-profiles__contact"><p><span>Phone</span><b>{selected.phoneNumber || "Not provided"}</b></p><p><span>Joined</span><b>{compactDate(selected.createdAt)}</b></p><p><span>Referred by</span><b>{selected.referredByMemberId || "—"}</b></p></section>
       <button type="button" className="serverless-action customer-profiles__account-button" onClick={() => setAccountOpen(value => !value)}>{accountOpen ? "Close account overview" : "View full account overview"}</button>
       {accountOpen && <div className="admin-customer-account"><AccountModal key={selected.id} isOpen onClose={() => setAccountOpen(false)} staffCustomerId={selected.id} /></div>}
@@ -193,7 +203,7 @@ export default function TelegramServerlessCustomersPanel({ onBack }: { onBack: (
       <details className="serverless-disclosure"><summary>Store Credit history ({selected.storeCreditTransactions?.length || 0})</summary><div className="serverless-disclosure__body serverless-record-list">
         {(selected.storeCreditTransactions || []).map((transaction: any) => {
           const amount = Number(transaction.amount || 0);
-          const typeLabel = transaction.type === "store_credit_received" ? "Credit added"
+          const typeLabel = transaction.type === "store_credit_compensation" ? "Compensation credit" : transaction.type === "store_credit_received" ? "Credit added"
             : transaction.type === "store_credit_usage" ? "Credit used"
               : transaction.type === "store_credit_refund" ? "Credit returned" : transaction.type;
           const order = (selected.orders || []).find((item: any) => item.id === transaction.orderId);

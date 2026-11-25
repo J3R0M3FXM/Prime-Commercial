@@ -1,3 +1,4 @@
+import { addCompensation } from '../lib/admin-compensation.js';
 import { db, EndpointError } from 'sdk';
 import { desc, eq, or } from 'sdk/db';
 import { accountHistory, customers, orders, pointTransactions } from '../schema.js';
@@ -156,8 +157,9 @@ function normalizedCustomer(row, customerOrders) {
 }
 
 export default async function (input = {}, ctx) {
-  await requireAdmin(ctx);
+  const admin = await requireAdmin(ctx);
   const action = String(input.action || 'list');
+  if (action === 'addCompensation') return addCompensation(input, admin);
   if (action === 'posList') {
     // POS needs customer identity and credit balance, never order or device payloads.
     return await db.select({
