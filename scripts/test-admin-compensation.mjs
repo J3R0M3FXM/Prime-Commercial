@@ -13,7 +13,7 @@ const db = {
   },
 };
 class EndpointError extends Error { constructor(message, options) { super(message); this.code=options.code; } }
-const source = readFileSync('tgcloud/lib/admin-compensation.js','utf8').replace(/^import.*\n/gm,'').replace('export async function','async function');
+const source = readFileSync('tgcloud/endpoints/manageCustomers.js','utf8').split('// ADMIN_COMPENSATION_START')[1].split('// ADMIN_COMPENSATION_END')[0];
 const add = new Function('db','EndpointError',source+';return addCompensation;')(db,EndpointError);
 const admin={id:123};
 const input={id:'customer',amount:12.34,reason:'Damaged item',operationId:'a'.repeat(32)};
