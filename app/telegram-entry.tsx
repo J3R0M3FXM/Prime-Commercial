@@ -1,3 +1,4 @@
+import NativeRuntimeLink from './components/admin/native-runtime-link';
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/roboto-condensed/600.css";
@@ -74,6 +75,10 @@ function MiniApp() {
     void App.addListener("appUrlOpen", ({ url }) => {
       try {
         const parsed = new URL(url);
+        if (parsed.protocol === 'prime:' && parsed.hostname === 'auth' && parsed.pathname === '/runtime-connected') {
+          window.dispatchEvent(new CustomEvent('prime-native-runtime-check'));
+          return;
+        }
         if (
           parsed.protocol !== "prime:" ||
           parsed.hostname !== "auth" ||
@@ -103,8 +108,9 @@ function MiniApp() {
     return () => window.removeEventListener("popstate", syncPath);
   }, []);
 
-  let screen = <Shopfront />;
-  if (path.startsWith("/admin")) screen = <AdminPage />;
+  const runtimeLink = new URLSearchParams((window as any).Telegram?.WebApp?.initData || '').get('start_param')?.match(/^native_([a-f0-9]{32})$/)?.[1];
+  let screen = runtimeLink ? <NativeRuntimeLink requestId={runtimeLink} /> : <Shopfront />;
+  if (!runtimeLink && path.startsWith("/admin")) screen = <AdminPage />;
   else if (path.startsWith("/payment/maya/result")) screen = <MayaResultPage />;
   // Device-cached media only: no checkout, account, orders or Admin authority.
   if (offlineMedia)

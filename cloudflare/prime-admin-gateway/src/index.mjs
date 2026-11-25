@@ -1,3 +1,5 @@
+import {scheduledSnapshot} from './scheduled-management.mjs';
+import {executeRuntime,runtimeStatus,beginRuntimeLink,completeRuntimeLink} from './runtime.mjs';
 import {calculateDeliveryFee} from './delivery-fee.mjs';
 
 const SESSION_TTL_SECONDS = 86400;
@@ -33,43 +35,75 @@ const SYNC_TABLES = new Set([
   'device_registrations', 'media_assets',
 ]);
 const SYNC_KEYS = { system_settings: 'key' };
+// The APK uses the same deployed endpoints and their authorization as the Mini App.
 const LIVE_ENDPOINTS = new Set([
+  'analyzePaymentReceipt',
+  'confirmOrderReceived',
+  'convertPointsToCredits',
+  'createOrder',
+  'createPaymentSession',
+  'createPosOrder',
   'geoapifyAddress',
+  'getActivePromos',
+  'getCatalog',
+  'getDeliveryQuote',
+  'getMediaContent',
+  'getMyAccount',
+  'getMyOrderQueuePosition',
+  'getMyOrders',
+  'getMyTelegramPhoto',
+  'getMyTier',
+  'getPublicCharges',
+  'getPublicCouriers',
+  'getPublicOrderQueue',
+  'getPublicPaymentMethods',
+  'getPublicSupportFaqs',
+  'getPublicVideos',
+  'getTelegramSession',
+  'manageAutomation',
+  'manageCharges',
+  'manageCouriers',
+  'manageCustomers',
+  'manageDeviceSecurity',
+  'manageIplocateSettings',
+  'manageMediaAssets',
+  'manageMyOrder',
+  'manageNotifications',
+  'manageOcrSettings',
+  'manageOrders',
+  'managePaymentMethods',
+  'manageProducts',
+  'managePromos',
+  'manageSmsEvidence',
+  'manageStoryCampaigns',
+  'manageSupportFaqs',
+  'manageSupportTickets',
+  'manageTomtomSettings',
+  'manageVideos',
+  'manageWarehouses',
+  'mediaEngagement',
+  'mediaTakedownRequests',
+  'sendPosInvoice',
+  'sendSecretaryBroadcast',
+  'sendVoucherToTelegram',
+  'setShopMenuButton',
+  'supportTickets',
+  'transferStoreCredits',
+  'uploadPaymentImage',
+  'uploadPaymentProof',
+  'uploadPaymentReceipt',
+  'validatePromo',
+  'validateReferral',
   'getPosBootstrap',
-  'getTelegramSession', 'manageProducts', 'getCatalog', 'manageCustomers', 'manageOrders',
-  'managePaymentMethods', 'getPublicPaymentMethods', 'managePromos', 'manageWarehouses',
-  'manageCouriers', 'manageSupportTickets', 'manageCharges', 'getPublicCharges',
-  'manageAccountHistory', 'manageMediaAssets', 'getMediaContent', 'manageNotifications',
-  'manageDeviceSecurity', 'manageSmsEvidence', 'manageStoryCampaigns', 'manageVideos',
-  'manageAutomation', 'manageOcrSettings', 'manageIplocateSettings', 'manageTomtomSettings',
-  'sendPosInvoice', 'getPublicOrderQueue', 'createPosOrder', 'setShopMenuButton',
-  'manageSupportFaqs', 'getPublicSupportFaqs', 'getPublicVideos', 'mediaTakedownRequests',
-  'sendSecretaryBroadcast', 'sendVoucherToTelegram', 'uploadPaymentImage',
 ]);
-let liveSources;
-let liveSourcesAt = 0;
+
 const liveReads = new Map();
 let liveReadGeneration = 0;
-let liveRunAfter = 0;
-let liveCooldownUntil = 0;
 let routingConfig;
 const roadRoutes = new Map();
-const ROUTING_CONFIG_SOURCE = `import { db } from 'sdk';
-import { eq } from 'sdk/db';
-import { systemSettings } from '../schema.js';
-import { requireAdmin } from '../lib/auth.js';
-import warehouseList from './manageWarehouses.js';
-import courierList from './manageCouriers.js';
-export default async function(input,ctx) {
-  await requireAdmin(ctx);
-  const row=await db.select({value:systemSettings.value}).from(systemSettings).where(eq(systemSettings.key,'tomtom_api_key')).get();
-  const value=row?.value;
-  const [warehouses,couriers]=await Promise.all([warehouseList({action:'list'},ctx),courierList({action:'list'},ctx)]);
-  return {apiKey:typeof value==='string'?value.trim():String(value?.apiKey||'').trim(),warehouses,couriers};
-}`;
 
 async function refreshRoutingConfig(env,identity) {
-  const value = await executeLiveCall(env,identity,'__nativeRoutingConfig',{},true);
+  const value = await executeRuntime(env,identity,'__nativeRoutingConfig',{});
   if (!value?.apiKey) throw new Error('TomTom is not configured. Check the saved routing settings.');
   routingConfig = {...value,expiresAt:Date.now()+900000,loadedAt:Date.now()};
   if (env.ADMIN_DB) await env.ADMIN_DB.prepare('INSERT OR REPLACE INTO native_runtime_config(id,value) VALUES(?,?)').bind('routing',JSON.stringify(routingConfig)).run();
@@ -156,48 +190,10 @@ async function nativeAddressSearch(env, identity, input) {
   }).filter(Boolean);
   return action === 'validate' ? {results,isValid:results.length>0,status:results.length?'verified':'unverified'} : {results};
 }
-const POS_BOOTSTRAP_SOURCE = `import catalog from './getCatalog.js';
-import customers from './manageCustomers.js';
-import couriers from './manageCouriers.js';
-import methods from './managePaymentMethods.js';
-import charges from './getPublicCharges.js';
-import invoices from './sendPosInvoice.js';
-export default async function(input,ctx) {
-  const names=['products','customers','couriers','tenders','charges','invoices'];
-  const results=await Promise.allSettled([catalog({},ctx),customers({action:'posList'},ctx),couriers({action:'list'},ctx),methods({action:'list'},ctx),charges({},ctx),invoices({action:'list'},ctx)]);
-  const data={},errors=[];
-  results.forEach((result,index)=>{if(result.status==='fulfilled')data[names[index]]=result.value;else errors.push(names[index]+': '+String(result.reason?.message||'Could not load data'));});
-  return {...data,errors};
-}`;
-
 function canBatchRead(call) {
   return call && LIVE_ENDPOINTS.has(call.name) && call.input && typeof call.input === 'object' && !Array.isArray(call.input)
     && !['geoapifyAddress','createPosOrder','getTelegramSession','getPosBootstrap'].includes(call.name)
     && (((call.name.startsWith('manage') || ['sendPosInvoice','mediaTakedownRequests'].includes(call.name)) && ['list','get','status','posList'].includes(String(call.input.action || ''))) || ['getCatalog','getPublicOrderQueue','getPublicPaymentMethods','getPublicCharges','getPublicSupportFaqs','getPublicVideos'].includes(call.name));
-}
-
-function readBatchSource(calls) {
-  if (!Array.isArray(calls) || !calls.length || calls.length > 24 || !calls.every(canBatchRead)) throw new Error('Invalid read batch.');
-  const names = [...new Set(calls.map(call => call.name))];
-  return names.map((name,index) => `import handler${index} from './${name}.js';`).join('\n')
-    + `\nconst handlers={${names.map((name,index)=>`${JSON.stringify(name)}:handler${index}`).join(',')}};\nexport default async function(input,ctx){return await Promise.all(input.calls.map(async call=>{try{return {data:await handlers[call.name](call.input,ctx)};}catch(error){return {error:String(error?.message||'Admin read failed')};}}));}`;
-}
-
-async function runLiveRequest(url, options) {
-  while (true) {
-    const slot = Math.max(Date.now(), liveRunAfter, liveCooldownUntil);
-    liveRunAfter = slot + 350;
-    const wait = slot - Date.now();
-    if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
-    if (Date.now() >= liveCooldownUntil) break;
-  }
-  const response = await fetch(url, options);
-  const body = await response.json();
-  const message = String(body.description || '');
-  const throttled = response.status === 429 || /too many requests/i.test(message);
-  const seconds = Number(response.headers.get('retry-after') || message.match(/retry after\s+(\d+(?:\.\d+)?)/i)?.[1] || 5);
-  if (throttled && Number.isFinite(seconds)) liveCooldownUntil = Math.max(liveCooldownUntil, Date.now() + Math.max(0, Math.min(60, seconds)) * 1000 + 250);
-  return { response, body };
 }
 
 async function liveCall(env, identity, name, input, fresh = false) {
@@ -228,64 +224,26 @@ async function liveCall(env, identity, name, input, fresh = false) {
 }
 
 async function executeLiveCall(env, identity, name, input, readOnly) {
-  if (!LIVE_ENDPOINTS.has(name) && !['__nativeRoutingConfig', '__nativeReadBatch'].includes(name)) throw new Error('Unsupported Admin operation.');
-  const token = String(env.TGCLOUD_TOKEN || '');
-  if (!/^app8830494959:[A-Za-z0-9_-]+$/.test(token)) throw new Error('Authoritative Admin service is not configured.');
-  const base = 'https://cloud.telegram.org/app8830494959/manage';
-  const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-  let nativeRoute;
-  if(name==='createPosOrder'&&input.mode==='delivery') {
-    try {nativeRoute=(await nativeDeliveryRoute(env,identity,input)).route;}
-    catch(error){if(readOnly)throw error;}
+  if (!LIVE_ENDPOINTS.has(name) && !['__nativeRoutingConfig','__nativeReadBatch'].includes(name)) throw new Error('Unsupported Admin operation.');
+  let route = null;
+  if (name === 'createPosOrder' && input.mode === 'delivery') {
+    try { route = (await nativeDeliveryRoute(env,identity,input)).route; }
+    catch(error) { if (readOnly) throw error; }
   }
-  if (!liveSources || Date.now() - liveSourcesAt > 60000) {
-    const sourceCache = typeof caches !== 'undefined' ? caches.default : undefined;
-    const sourceKey = new Request('https://prime-admin-gateway.jerome-businessplatform.workers.dev/__internal/source-bundle');
-    const cachedSources = sourceCache ? await sourceCache.match(sourceKey) : undefined;
-    if (cachedSources) {
-      liveSources = await cachedSources.json();
-      liveSourcesAt = Date.now();
-    }
-  }
-  if (!liveSources || Date.now() - liveSourcesAt > 60000) {
-    let result;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      result = await runLiveRequest(`${base}/get`, { headers: auth, redirect: 'manual' });
-      if (result.response.status !== 429 && !/too many requests/i.test(String(result.body.description || ''))) break;
-    }
-    const { response, body } = result;
-    if (!response.ok || !body.ok || !body.result?.canonical_modules) throw new Error('Authoritative source modules are unavailable.');
-    liveSources = body.result.canonical_modules;
-    liveSourcesAt = Date.now();
-    if (typeof caches !== 'undefined') await caches.default.put(new Request('https://prime-admin-gateway.jerome-businessplatform.workers.dev/__internal/source-bundle'), new Response(JSON.stringify(liveSources), {headers:{'Cache-Control':'max-age=60','Content-Type':'application/json'}}));
-  }
-  const moduleName = name === 'getPosBootstrap' ? 'nativePosBootstrap' : name === '__nativeRoutingConfig' ? 'nativeRoutingConfig' : name === '__nativeReadBatch' ? 'nativeReadBatch' : name;
-  const sources = name === 'getPosBootstrap' ? { ...liveSources, 'endpoints/nativePosBootstrap': POS_BOOTSTRAP_SOURCE } : name === '__nativeRoutingConfig' ? { ...liveSources, 'endpoints/nativeRoutingConfig': ROUTING_CONFIG_SOURCE } : name === '__nativeReadBatch' ? { ...liveSources, 'endpoints/nativeReadBatch': readBatchSource(input.calls) } : liveSources;
-  if (!Object.hasOwn(sources, `endpoints/${moduleName}`)) throw new Error(`Admin endpoint ${name} is unavailable.`);
-  for (let attempt = 0; attempt < 3; attempt++) {
-  const { response, body } = await runLiveRequest(`${base}/run`, {
-    method: 'POST', headers: auth, redirect: 'manual',
-    body: JSON.stringify({ module: `endpoints/${moduleName}`, sources, args: input, ctx: { initData: { user: { id: Number(identity.id) } }, ...(nativeRoute?{nativeRoute}:{}) } }),
-  });
-  const message = String(body.description || 'Authoritative Admin request failed.');
-  if (readOnly && attempt < 2 && (response.status === 429 || /too many requests/i.test(message))) {
-    const seconds = Number(response.headers.get('retry-after') || message.match(/retry after\s+(\d+(?:\.\d+)?)/i)?.[1] || 5);
-    if (Number.isFinite(seconds) && seconds >= 0 && seconds <= 20) {
-      await new Promise(resolve => setTimeout(resolve, seconds * 1000 + 250));
-      continue;
-    }
-  }
-  if (!response.ok || !body.ok) throw new Error(String(body.description || 'Authoritative Admin request failed.'));
-  return body.result?.result;
-  }
+  return executeRuntime(env,identity,name,input,route,readOnly);
 }
 
 async function collectLiveAlerts(env) {
-  if (!env.TGCLOUD_TOKEN || !env.ADMIN_DB) return;
-  const id = String(env.ADMIN_TELEGRAM_USER_IDS || '').split(',')[0];
+  if (!env.NATIVE_RUNTIME_SECRET || !env.ADMIN_DB) return;
+  const adminIds = String(env.ADMIN_TELEGRAM_USER_IDS || '').split(',');
+  const available = await env.ADMIN_DB.prepare('SELECT user_id FROM native_runtime_credentials WHERE expires_at>? ORDER BY expires_at DESC').bind(Date.now()).all();
+  const connected = (available.results || []).find(row=>adminIds.includes(row.user_id));
+  const id = connected?.user_id || adminIds[0];
   await env.ADMIN_DB.prepare('CREATE TABLE IF NOT EXISTS native_alert_state (id TEXT PRIMARY KEY, signature TEXT NOT NULL)').run();
   const calls = ['manageOrders','manageSupportTickets'].map(name=>({name,input:{action:'list'}}));
-  const results = await liveCall(env,{id},'__nativeReadBatch',{calls},true);
+  const fallback = connected ? null : await scheduledSnapshot(env,id);
+  if (!connected && !fallback) return;
+  const results = connected ? await liveCall(env,{id},'__nativeReadBatch',{calls},true) : fallback.results;
   for (const [index, kind] of [[0, 'order'], [1, 'support']]) {
     if (results[index]?.error) throw new Error(results[index].error);
     const result = results[index]?.data;
@@ -315,7 +273,8 @@ async function collectLiveAlerts(env) {
     await env.ADMIN_DB.prepare('INSERT OR REPLACE INTO native_alert_state(id,signature) VALUES(?,?)').bind(`baseline:${kind}`, JSON.stringify(next)).run();
   }
   await env.ADMIN_DB.prepare('INSERT OR REPLACE INTO native_alert_state(id,signature) VALUES(?,?)').bind('lastCollectedAt', String(Date.now())).run();
-  await refreshRoutingConfig(env,{id});
+  if (connected) await refreshRoutingConfig(env,{id});
+  else if (fallback.routing?.apiKey) {routingConfig={...fallback.routing,expiresAt:Date.now()+900000,loadedAt:Date.now()};await env.ADMIN_DB.prepare('INSERT OR REPLACE INTO native_runtime_config(id,value) VALUES(?,?)').bind('routing',JSON.stringify(routingConfig)).run();}
 }
 
 function constantTimeEqual(left, right) {
@@ -367,7 +326,7 @@ async function applySyncBatch(env, payload) {
       : `INSERT OR IGNORE INTO ${table} (${columns.join(',')}) VALUES (${placeholders})`;
     await env.ADMIN_DB.prepare(statement).bind(...values).run();
     const changed = !previous || String(previous.updatedAt || '') !== String(row.updated_at || '');
-    if (!env.TGCLOUD_TOKEN && changed && (table === 'orders' || table === 'support_tickets')) {
+    if (!env.NATIVE_RUNTIME_SECRET && changed && (table === 'orders' || table === 'support_tickets')) {
       const kind = table === 'orders' ? 'order' : 'support';
       const title = table === 'orders' ? 'New order activity' : 'New support activity';
       const body = table === 'orders' ? `Order ${row.order_number || entityId} requires review.` : `Support ticket ${entityId} was updated.`;
@@ -441,6 +400,7 @@ async function verifySession(value, env) {
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok || body?.authenticated !== true || body?.identity?.role !== 'admin') return null;
+    if (!String(env.ADMIN_TELEGRAM_USER_IDS || '').split(',').includes(String(body.identity.id || ''))) return null;
     return { id: String(body.identity.id || ''), role: 'admin', authMethod: 'auth_worker_session' };
   } catch {
     return null;
@@ -464,12 +424,21 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: headers() });
-    if (request.method !== 'GET' && !(request.method === 'POST' && ['/v1/rpc', '/v1/rpc-batch', '/v1/pos-invoice', '/v1/media-upload', '/v1/sync/batch'].includes(url.pathname))) return json({ error: 'Method not allowed' }, 405);
-    if (url.pathname === '/health') return json({ ok: true, service: 'prime-admin-gateway', database: Boolean(env.ADMIN_DB) });
+    if (request.method !== 'GET' && !(request.method === 'POST' && ['/v1/rpc', '/v1/rpc-batch', '/v1/pos-invoice', '/v1/media-upload', '/v1/sync/batch','/v1/runtime/start','/v1/runtime/complete'].includes(url.pathname))) return json({ error: 'Method not allowed' }, 405);
+    if (url.pathname === '/v1/runtime/complete' && request.method === 'POST') {
+      try { return json(await completeRuntimeLink(env,await request.json())); }
+      catch(error) { return json({error:String(error?.message || 'Connection failed.')},400); }
+    }
+    if (url.pathname === '/v1/runtime/start' && request.method === 'POST') {
+      const identity = await requireAdmin(request,env);
+      if (!identity || !String(env.ADMIN_TELEGRAM_USER_IDS || '').split(',').includes(identity.id)) return json({error:'Admin access required.'},403);
+      return json(await beginRuntimeLink(env,identity));
+    }
+    if (url.pathname === '/health') return json({ ok: true, service: 'prime-admin-gateway', database: Boolean(env.ADMIN_DB), transport:'telegram-runtime' });
     if (url.pathname === '/session') {
       const identity = await requireAdmin(request, env);
       return identity
-        ? json({ authenticated: true, isAdmin: true, tgUserId: identity.id, user: identity })
+        ? json({ authenticated: true, isAdmin: true, tgUserId: identity.id, user: identity, ...await runtimeStatus(env,identity) })
         : json({ authenticated: false }, 401);
     }
     if (url.pathname === '/v1/sync/batch') {
@@ -497,7 +466,7 @@ export default {
       const input = await request.json().catch(() => null);
       if (!Array.isArray(input?.calls) || !input.calls.length || input.calls.length > 24 || !input.calls.every(canBatchRead)) return json({error:'Invalid read batch'},400);
       try { return json({data:await liveCall(env,identity,'__nativeReadBatch',input)}); }
-      catch(error){return json({error:String(error?.message||'Admin reads failed')},502);}
+      catch(error){return json({error:String(error?.message||'Admin reads failed'),code:error?.code,parameters:error?.parameters,type:error?.type},502);}
     }
     if (url.pathname === '/v1/rpc' && request.method === 'POST') {
       const identity = await requireAdmin(request, env);
@@ -508,14 +477,14 @@ export default {
       if (input.name === 'getTelegramSession') return json({ data: { authenticated: true, sessionReady: true, isAdmin: true, tgUserId: identity.id, user: identity } });
       if (input.name === 'geoapifyAddress') {
         try { return json({ data: await nativeAddressSearch(env, identity, input.input) }); }
-        catch (error) { return json({error: String(error?.message || 'Address lookup failed.')}, 502); }
+        catch (error) { return json({error: String(error?.message || 'Address lookup failed.'),code:error?.code,parameters:error?.parameters,type:error?.type}, 502); }
       }
       if (input.name === 'createPosOrder' && input.input.action === 'deliveryQuote') {
         try {return json({data:await nativeDeliveryQuote(env,identity,input.input)});}
-        catch(error){return json({error:String(error?.message||'Delivery quote failed.')},502);}
+        catch(error){return json({error:String(error?.message||'Delivery quote failed.'),code:error?.code,parameters:error?.parameters,type:error?.type},502);}
       }
       try { return json({ data: await liveCall(env, identity, input.name, input.input) }); }
-      catch (error) { return json({ error: String(error?.message || 'Admin operation failed') }, 502); }
+      catch (error) { return json({ error: String(error?.message || 'Admin operation failed'), code:error?.code,parameters:error?.parameters,type:error?.type }, 502); }
     }
     if (url.pathname === '/v1/notifications') {
       const identity = await requireAdmin(request, env);
@@ -536,38 +505,21 @@ export default {
       if (!identity) return json({ error: 'Admin authentication required' }, 401);
       const name = url.searchParams.get('name') || '';
       const action = url.searchParams.get('action') || '';
-      const readOnly = action === 'list' || action === 'status' || action === 'capabilities' || action === '';
-      if (!readOnly) return json({ error: `${name} ${action} is not migrated to the native gateway yet.` }, 501);
-      const defaults = {
-        manageNotifications: { notifications: [] },
-        manageDeviceSecurity: action === 'capabilities' ? { capabilities: [] } : { devices: [], sessions: [] },
-        manageSmsEvidence: { configured: false },
-        manageStoryCampaigns: { campaigns: [] },
-        manageVideos: [],
-        manageAutomation: [],
-        manageOcrSettings: { googleVisionConfigured: false, ocrSpaceConfigured: false, provider: 'ocr_space' },
-        manageIplocateSettings: { configured: false },
-        manageTomtomSettings: { configured: false },
-      };
-      return json({ data: defaults[name] ?? {} });
+      if (!LIVE_ENDPOINTS.has(name) || !canBatchRead({name,input:{action}})) return json({error:'Invalid Admin read'},400);
+      try {return json({data:await liveCall(env,identity,name,{action})});}
+      catch(error){return json({error:String(error?.message || 'Admin read failed'),code:error?.code,parameters:error?.parameters,type:error?.type},502);}
     }
 
     if (url.pathname === '/v1/device-security') {
-      const identity = await requireAdmin(request, env);
-      if (!identity) return json({ error: 'Admin authentication required' }, 401);
-      if (!env.ADMIN_DB) return json({ error: 'Admin database is not configured' }, 503);
-      const action = url.searchParams.get('action') || 'staffDetail';
-      if (action === 'capabilities') return json({ data: { contextKeys: [], requestKeys: ['authorization'], metadataKeys: [], ipStatus: 'Server IP is available only in source security records.' } });
-      const customerId = String(url.searchParams.get('customerId') || '').trim();
-      const rows = customerId
-        ? await env.ADMIN_DB.prepare('SELECT d.* FROM device_registrations d LEFT JOIN customers c ON c.tg_user_id = d.telegram_user_id OR c.id = d.telegram_user_id WHERE c.id = ? OR c.tg_user_id = ? ORDER BY d.last_seen_at DESC LIMIT 100').bind(customerId, customerId).all()
-        : await env.ADMIN_DB.prepare('SELECT * FROM device_registrations ORDER BY last_seen_at DESC LIMIT 100').all();
-      const devices = (rows.results || []).map((row) => {
-        let metadata = {}; try { metadata = JSON.parse(row.metadata || '{}'); } catch {}
-        return { id: row.id, installationId: row.installation_id, fingerprintId: row.fingerprint_id, riskScore: Number(row.risk_score || 0), trustStatus: row.trust_status || 'observed', firstSeenAt: Number(row.first_seen_at || 0), lastSeenAt: Number(row.last_seen_at || 0), metadata };
-      });
-      return json({ data: { devices, sessions: [], events: [], retentionDays: 365, preciseCoordinatesStored: false, serverIpAvailable: devices.some((device) => Boolean(device.metadata?.clientObservedIp)) } });
+      const identity = await requireAdmin(request,env);
+      if (!identity) return json({error:'Admin authentication required'},401);
+      const input = {action:url.searchParams.get('action') || 'staffDetail'};
+      const customerId = url.searchParams.get('customerId');
+      if (customerId) input.customerId=customerId;
+      try {return json({data:await liveCall(env,identity,'manageDeviceSecurity',input)});}
+      catch(error){return json({error:String(error?.message || 'Device security failed'),code:error?.code,parameters:error?.parameters,type:error?.type},502);}
     }
+
     if (url.pathname === '/v1/media-content') {
       const identity = await requireAdmin(request, env);
       if (!identity) return json({ error: 'Admin authentication required' }, 401);

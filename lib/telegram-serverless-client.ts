@@ -27,6 +27,14 @@ type NativeRead = { name: string; input: Record<string, unknown>; resolve: (valu
 let nativeReadQueue: NativeRead[] = [];
 let nativeReadTimer: ReturnType<typeof setTimeout> | undefined;
 
+function nativeRequestError(body: any, fallback: string): Error {
+  return Object.assign(new Error(String(body?.error || fallback)), {
+    code:body?.code || body?.parameters?.code,
+    type:body?.type,
+    parameters:body?.parameters,
+  });
+}
+
 async function flushNativeReads() {
   const calls = nativeReadQueue;
   nativeReadQueue = [];
@@ -40,11 +48,12 @@ async function flushNativeReads() {
       body: JSON.stringify({calls:unique}), cache:'no-store', signal:AbortSignal.timeout(60_000),
     });
     const body = await response.json();
-    if (!response.ok || !Array.isArray(body.data) || body.data.length !== unique.length) throw new Error(String(body.error || 'Admin reads failed.'));
+    if (body.code === 'NATIVE_RUNTIME_CONNECT_REQUIRED') window.dispatchEvent(new CustomEvent('prime-native-runtime-required'));
+    if (!response.ok || !Array.isArray(body.data) || body.data.length !== unique.length) throw nativeRequestError(body,'Admin reads failed.');
     calls.forEach(call => {
       const index = unique.findIndex(item => JSON.stringify([item.name,item.input]) === JSON.stringify([call.name,call.input]));
       const result = body.data[index];
-      if (result.error) call.reject(new Error(result.error)); else call.resolve(result.data);
+      if (result.error) call.reject(nativeRequestError(result,'Admin read failed.')); else call.resolve(result.data);
     });
   } catch(error) { calls.forEach(call=>call.reject(error instanceof Error?error:new Error('Admin reads failed.'))); }
 }
@@ -59,7 +68,7 @@ function queueNativeRead<T>(name: string, input: Record<string, unknown>): Promi
 
 async function callNativeAdminGateway<T>(name: string, input: Record<string, unknown>): Promise<T> {
   if (!['geoapifyAddress','createPosOrder','getTelegramSession','getPosBootstrap'].includes(name)
-    && (['list','get','status','posList'].includes(String(input.action || '')) || ['getCatalog','getPublicOrderQueue','getPublicPaymentMethods','getPublicCharges','getPublicSupportFaqs','getPublicVideos'].includes(name))) return queueNativeRead<T>(name,input);
+    && (((name.startsWith('manage') || ['sendPosInvoice','mediaTakedownRequests'].includes(name)) && ['list','get','status','posList'].includes(String(input.action || ''))) || ['getCatalog','getPublicOrderQueue','getPublicPaymentMethods','getPublicCharges','getPublicSupportFaqs','getPublicVideos'].includes(name))) return queueNativeRead<T>(name,input);
   const session = await readNativeAdminSession();
   if (!session) throw new Error('Native Admin session is missing. Sign in again.');
   const response = await fetch(new URL('/v1/rpc', NATIVE_ADMIN_GATEWAY), {
@@ -70,7 +79,8 @@ async function callNativeAdminGateway<T>(name: string, input: Record<string, unk
     signal: AbortSignal.timeout(60_000),
   });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(String(body?.error || `Admin request failed (${response.status}).`));
+  if (body?.code === 'NATIVE_RUNTIME_CONNECT_REQUIRED') window.dispatchEvent(new CustomEvent('prime-native-runtime-required'));
+  if (!response.ok) throw nativeRequestError(body,`Admin request failed (${response.status}).`);
   return body.data as T;
 }
 

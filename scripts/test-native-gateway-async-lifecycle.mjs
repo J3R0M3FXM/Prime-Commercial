@@ -15,5 +15,5 @@ for (const statement of source.statements) {
   }
 }
 assert.match(text,/const value = await executeLiveCall/,'Read cache entries must be populated only after execution resolves');
-assert.match(text,/const slot = Math.max\(Date.now\(\), liveRunAfter, liveCooldownUntil\)/,'Pacing must use numeric timestamps, not a cross-request promise queue');
-console.log('PASS: module state contains no pending promises or I/O; read caches store resolved values and pacing uses timestamps.');
+assert.doesNotMatch(text,/liveRunAfter|liveCooldownUntil|cloud\.telegram\.org|\/manage\//,'Interactive transport must not use administrative pacing or APIs');
+console.log('PASS: module state contains no pending promises or I/O; read caches store resolved values without administrative API pacing.');

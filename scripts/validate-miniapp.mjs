@@ -66,6 +66,10 @@ run('node', ['scripts/test-credit-operations.mjs'], 'points conversion and Store
 run('node', ['scripts/test-admin-auth.mjs'], 'Telegram and native Admin authorization');
 run('node', ['scripts/test-admin-compensation.mjs'], 'audited atomic compensation credits');
 run('node', ['scripts/test-native-read-batching.mjs'], 'native authenticated read batching');
+run('node', ['scripts/test-native-admin-parity.mjs'], 'complete shared Admin endpoint coverage');
+run('node', ['scripts/test-native-runtime.mjs'], 'native runtime connection security and write isolation');
+run('node', ['scripts/test-native-runtime-backend.mjs'], 'verified backend runtime dispatch');
+run('node', ['scripts/test-native-runtime-gate.mjs'], 'native connection and draft preservation');
 run('node', ['scripts/test-admin-monitor-controls.mjs'], 'native background monitor and wakelock controls');
 run('node', ['scripts/test-pos-bill-retry.mjs'], 'recoverable POS bill requests');
 run('node', ['scripts/test-pos-delivery-routing.mjs'], 'authoritative POS delivery routing');

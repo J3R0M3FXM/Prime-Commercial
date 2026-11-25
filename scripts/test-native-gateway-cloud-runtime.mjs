@@ -26,6 +26,7 @@ try {
   form.append('metadata',new Blob([JSON.stringify(metadata)],{type:'application/json'}),'metadata.json');
   form.append('index.mjs',new Blob([readFileSync('scripts/fixtures/native-gateway-runtime.mjs')],{type:'application/javascript+module'}),'index.mjs');
   form.append('gateway.mjs',new Blob([readFileSync(sourcePath)],{type:'application/javascript+module'}),'gateway.mjs');
+  for (const name of ['runtime.mjs','scheduled-management.mjs']) form.append(name,new Blob([readFileSync('cloudflare/prime-admin-gateway/src/'+name)],{type:'application/javascript+module'}),name);
   form.append('delivery-fee.mjs',new Blob([readFileSync('tgcloud/lib/delivery-fee.js')],{type:'application/javascript+module'}),'delivery-fee.mjs');
   await api('PUT',`/scripts/${script}`,form);
   deployed = true;

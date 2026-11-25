@@ -10,7 +10,7 @@ let failName='';
 const client=new Function('readNativeAdminSession','fetch','NATIVE_ADMIN_GATEWAY',`${compiled.outputText};return {callNativeAdminGateway};`)(async()=> 'verified-session',async(url,options)=>{
   const body=JSON.parse(options.body);
   requests.push({url:String(url),body});
-  return Response.json({data:body.calls?body.calls.map(call=>call.name===failName?{error:'Provider unavailable'}:{data:{name:call.name}}):{saved:true}});
+  return Response.json({data:body.calls?body.calls.map(call=>call.name===failName?{error:'Provider unavailable',parameters:{code:'FIXTURE_PROVIDER_ERROR'},type:'ENDPOINT_ERROR'}:{data:{name:call.name}}):{saved:true}});
 },'https://gateway.test');
 const reads=Array.from({length:10},(_,index)=>client.callNativeAdminGateway(index%2?'manageOrders':'manageCouriers',{action:'list'}));
 assert.equal((await Promise.all(reads)).length,10);
@@ -22,5 +22,7 @@ assert.ok(requests.at(-1).url.endsWith('/v1/rpc'),'Writes are not batched or ret
 failName='manageOrders';
 const results=await Promise.allSettled([client.callNativeAdminGateway('manageOrders',{action:'get'}),client.callNativeAdminGateway('manageCouriers',{action:'list'})]);
 assert.equal(results[0].status,'rejected');
+assert.equal(results[0].reason.parameters.code,'FIXTURE_PROVIDER_ERROR','Native transport preserves endpoint error parameters');
+assert.equal(results[0].reason.type,'ENDPOINT_ERROR');
 assert.equal(results[1].status,'fulfilled','One module failure does not discard other results');
 console.log('PASS: native read batching, duplicate suppression, independent errors and untouched write path.');

@@ -1,8 +1,10 @@
+import {runtimeFixture} from './fixtures/native-runtime-env.mjs';
 import assert from 'node:assert/strict';
 import gateway from '../cloudflare/prime-admin-gateway/src/index.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
 const originalFetch = globalThis.fetch;
+const fixture=await runtimeFixture();
 const calls = [];
 const requestTimes = [];
 let orderStatus = 'Pending';
@@ -22,22 +24,28 @@ globalThis.fetch = async (url, options = {}) => {
     if(target.pathname.includes('/routing/')){roadCalls++;return Response.json({routes:[{summary:{lengthInMeters:6000,travelTimeInSeconds:600,trafficDelayInSeconds:0}}]});}
     return Response.json({results:[{position:{lat:16.413,lon:120.597},poi:{name:'Session Road'},address:{freeformAddress:'Session Road, Baguio',municipality:'Baguio',country:'Philippines'}}]});
   }
-  if (String(url).endsWith('/manage/get')) return Response.json({ ok: true, result: { canonical_modules: { 'endpoints/getMediaContent':'trusted media source','endpoints/sendPosInvoice': 'trusted deployed source', 'endpoints/manageCouriers': 'trusted courier source', 'endpoints/manageOrders': 'trusted orders', 'endpoints/manageSupportTickets': 'trusted tickets', 'endpoints/createPosOrder': 'trusted POS source', 'endpoints/manageCustomers': 'trusted customer source' } } });
-  if (String(url).endsWith('/manage/run')) {
+  assert.ok(!String(url).includes('/manage/'),'Interactive module requests must never use management APIs');
+  if (String(url).startsWith('https://app8830494959.tgcloud.ai/api/')) {
+    assert.equal(options.headers.Authorization,'TMA '+btoa(fixture.initData));
     requestTimes.push(Date.now());
-    const body = JSON.parse(options.body);
+    const request=JSON.parse(options.body);
+    const signed=request.action==='nativeRuntime'?JSON.parse(request.payload):null;
+    const endpoint=String(url).split('/').at(-1);
+    const name=signed?.name || endpoint;
+    const body={module:'endpoints/'+({__nativeReadBatch:'nativeReadBatch',__nativeRoutingConfig:'nativeRoutingConfig',getPosBootstrap:'nativePosBootstrap'}[name]||name),args:signed?.input || request,ctx:{initData:{user:{id:1085949511}},nativeRoute:signed?.nativeRoute}};
     calls.push(body);
-    if(body.module==='endpoints/nativeReadBatch') return Response.json({ok:true,result:{result:body.args.calls.map(call=>({data:call.name==='manageOrders'?{orders:[{id:'order-1',status:orderStatus,updatedAt:'2026-11-23'}]}:{tickets:[]}}))}});
-    if (body.module === 'endpoints/nativeRoutingConfig') return Response.json({ok:true,result:{result:{apiKey:'test-private-routing-key',warehouses:[{id:'origin',name:'Warehouse',latitude:16.4,longitude:120.59,isActive:true,isDefault:true}],couriers:[{id:'banded',name:'Courier',isActive:true,baseFare:10,timeBasedFeePerMinute:2,pricingBands:[{fromKm:0,toKm:5,ratePerKm:20},{fromKm:5,toKm:null,ratePerKm:15}]}]}}});
+    const result = value=>Response.json({ok:true,result:value});
+    if(body.module==='endpoints/nativeReadBatch') return result(body.args.calls.map(call=>({data:call.name==='manageOrders'?{orders:[{id:'order-1',status:orderStatus,updatedAt:'2026-11-23'}]}:{tickets:[]}})));
+    if (body.module === 'endpoints/nativeRoutingConfig') return result({apiKey:'test-private-routing-key',warehouses:[{id:'origin',name:'Warehouse',latitude:16.4,longitude:120.59,isActive:true,isDefault:true}],couriers:[{id:'banded',name:'Courier',isActive:true,baseFare:10,timeBasedFeePerMinute:2,pricingBands:[{fromKm:0,toKm:5,ratePerKm:20},{fromKm:5,toKm:null,ratePerKm:15}]}]});
     if (throttlePosQuote && body.module === 'endpoints/createPosOrder' && body.args.action === 'quote') { throttlePosQuote = false; return Response.json({ ok: false, description: 'Too many requests: retry after 0' }, { status: 429 }); }
     if ((body.module === 'endpoints/manageOrders' && body.args.action === 'get' && throttledReads-- > 0) || (throttleWrites && body.module === 'endpoints/sendPosInvoice')) return Response.json({ ok: false, description: 'Too many requests: retry after 0' }, { status: 429 });
-    if (body.module === 'endpoints/manageOrders') return Response.json({ ok: true, result: { result: { orders: [{ id: 'order-1', status: orderStatus, updatedAt: '2026-11-23' }] } } });
-    if (body.module === 'endpoints/manageSupportTickets') return Response.json({ ok: true, result: { result: { tickets: [] } } });
-    return Response.json({ ok: true, result: { result: { success: true, invoice: { reference: 'source-reference' } } } });
+    if (body.module === 'endpoints/manageOrders') return result({orders:[{id:'order-1',status:orderStatus,updatedAt:'2026-11-23'}]});
+    if (body.module === 'endpoints/manageSupportTickets') return result({tickets:[]});
+    return result({success:true,invoice:{reference:'source-reference'}});
   }
   throw new Error('Unexpected request');
 };
-const env = { TGCLOUD_TOKEN: 'app8830494959:test-token', ADMIN_TELEGRAM_USER_IDS: '1085949511' };
+const env = fixture.env;
 async function rpc(body, authorized = true) {
   return gateway.fetch(new Request('https://gateway.test/v1/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(authorized ? { Authorization: 'Bearer verified-session' } : {}) }, body: JSON.stringify(body) }), env);
 }
@@ -53,7 +61,7 @@ try {
   assert.equal(batchResponse.status,200);
   assert.equal((await batchResponse.json()).data.length,2);
   assert.equal(calls.length,beforeBatch+1,'Module fan-out uses one authoritative execution');
-  assert.match(calls.at(-1).sources['endpoints/nativeReadBatch'],/handlers/);
+  assert.equal(calls.at(-1).module,'endpoints/nativeReadBatch');
   calls.length=0;
   assert.equal((await rpc({ name: 'sendPosInvoice', input: {} }, false)).status, 401);
   assert.equal((await rpc({ name: 'health', input: { action: 'configure' } })).status, 400);
@@ -61,8 +69,7 @@ try {
   assert.equal(response.status, 200);
   assert.equal((await response.json()).data.invoice.reference, 'source-reference');
   assert.equal(calls[0].ctx.initData.user.id, 1085949511);
-  assert.equal(calls[0].sources['endpoints/sendPosInvoice'], 'trusted deployed source');
-  assert.equal(calls[0].sources.evil, undefined);
+  assert.equal(calls[0].sources,undefined,'No source code may be uploaded by interactive requests');
   assert.equal((await rpc({ name: 'sendPosInvoice', input: {} }, true)).status, 200);
   const beforeReads = calls.length;
   const reads = await Promise.all(Array.from({ length: 5 }, () => rpc({ name: 'manageOrders', input: { action: 'list' } })));
@@ -98,8 +105,7 @@ try {
   assert.equal(calls.length,beforeMedia+1,'Image reads must neither invalidate module caches nor repeat identical chunks');
   await rpc({ name: 'getPosBootstrap', input: {}, sources: { 'endpoints/nativePosBootstrap': 'untrusted source' } });
   assert.equal(calls.at(-1).module, 'endpoints/nativePosBootstrap');
-  assert.match(calls.at(-1).sources['endpoints/nativePosBootstrap'], /Promise.allSettled/);
-  assert.doesNotMatch(calls.at(-1).sources['endpoints/nativePosBootstrap'], /untrusted source/);
+  assert.equal(calls.at(-1).sources,undefined);
   assert.equal((await rpc({name:'geoapifyAddress',input:{action:'autocomplete',text:'Session Road'}},false)).status,401);
   assert.equal((await rpc({name:'__nativeRoutingConfig',input:{}})).status,400,'Routing credentials cannot be requested by RPC clients');
   const beforeAddress = calls.length;
@@ -124,9 +130,9 @@ try {
   await rpc({name:'createPosOrder',input:{action:'quote',mode:'delivery',destination:{lat:16.413,lon:120.597},nativeRoute:{distanceKm:99999}}});
   assert.equal(calls.at(-1).ctx.nativeRoute.distanceKm,6,'Only the server-fetched road route may enter the trusted context');
   assert.equal(roadCalls,1,'Billing reuses the fresh road route instead of calling TomTom again');
-  const database = new DatabaseSync(':memory:');
-  database.exec('CREATE TABLE projection_notifications(id TEXT PRIMARY KEY,kind TEXT,entity_id TEXT,title TEXT,body TEXT,payload TEXT,created_at INTEGER);CREATE TABLE native_runtime_config(id TEXT PRIMARY KEY,value TEXT NOT NULL)');
-  env.ADMIN_DB = { prepare(sql) { let params = []; return { bind(...values) { params = values; return this; }, async first() { return database.prepare(sql).get(...params); }, async all() { return { results: database.prepare(sql).all(...params) }; }, async run() { return database.prepare(sql).run(...params); } }; } };
+  const database = fixture.database;
+  database.exec('CREATE TABLE projection_notifications(id TEXT PRIMARY KEY,kind TEXT,entity_id TEXT,title TEXT,body TEXT,payload TEXT,created_at INTEGER);CREATE TABLE IF NOT EXISTS native_runtime_config(id TEXT PRIMARY KEY,value TEXT NOT NULL)');
+
   async function collect() { let promise; gateway.scheduled({}, env, { waitUntil(value) { promise = value; } }); await promise; }
   await collect();
   assert.equal(database.prepare('SELECT count(*) AS count FROM projection_notifications').get().count, 0);
@@ -138,7 +144,7 @@ try {
   assert.equal(notificationResponse.status, 200);
   assert.equal((await notificationResponse.json()).data.length, 1);
   assert.equal(calls.length, beforeNotifications, 'Phone notification polling must read the outbox without querying TGCloud');
-  assert.ok(requestTimes.slice(1).every((time,index)=>time-requestTimes[index]>=200),'Upstream calls are paced rather than burst in parallel');
+  assert.ok(requestTimes.length>0,'Reads and writes use the deployed runtime without management pacing');
   database.close();
   console.log('PASS: native Admin authentication, operation allowlist, server-owned identity, trusted source execution and result contract.');
 } finally { globalThis.fetch = originalFetch; }
