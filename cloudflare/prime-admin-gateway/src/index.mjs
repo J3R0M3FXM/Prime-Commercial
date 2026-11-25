@@ -341,6 +341,7 @@ async function applySyncBatch(env, payload) {
 }
 
 function json(body, status = 200) {
+  if (status===401 && (body?.error==='Admin authentication required' || body?.authenticated===false)) body={...body,code:'NATIVE_AUTH_REQUIRED'};
   return new Response(JSON.stringify(body), { status, headers: headers() });
 }
 
@@ -390,21 +391,26 @@ function normalizeProjectionRow(table, row) {
   return value;
 }
 
+function authUnavailable() {
+  return Object.assign(new Error('Admin sign-in service could not be reached. Try again; your current action has not been submitted.'),{code:'NATIVE_AUTH_UNAVAILABLE'});
+}
 async function verifySession(value, env) {
   const session = String(value || '').trim();
   if (!session) return null;
+  let response;
   try {
-    const response = await fetch('https://auth.codespacelabs.online/session', {
+    response=await fetch('https://auth.codespacelabs.online/session', {
       headers: { Authorization: `Bearer ${session}` },
       cf: { cacheTtl: 0, cacheEverything: false },
+      signal:AbortSignal.timeout(10000),
     });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok || body?.authenticated !== true || body?.identity?.role !== 'admin') return null;
-    if (!String(env.ADMIN_TELEGRAM_USER_IDS || '').split(',').includes(String(body.identity.id || ''))) return null;
-    return { id: String(body.identity.id || ''), role: 'admin', authMethod: 'auth_worker_session' };
-  } catch {
-    return null;
-  }
+  } catch {throw authUnavailable();}
+  const body=await response.json().catch(()=>null);
+  if (response.status===401 && body?.authenticated===false) return null;
+  if (!response.ok || typeof body?.authenticated!=='boolean') throw authUnavailable();
+  if (body.authenticated!==true || body.identity?.role!=='admin') return null;
+  if (!String(env.ADMIN_TELEGRAM_USER_IDS || '').split(',').map(id=>id.trim()).includes(String(body.identity.id || ''))) return null;
+  return {id:String(body.identity.id || ''),role:'admin',authMethod:'auth_worker_session'};
 }
 
 async function requireAdmin(request, env) {
@@ -422,6 +428,7 @@ export default {
     context.waitUntil(collectLiveAlerts(env));
   },
   async fetch(request, env) {
+    try {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: headers() });
     if (request.method !== 'GET' && !(request.method === 'POST' && ['/v1/rpc', '/v1/rpc-batch', '/v1/pos-invoice', '/v1/media-upload', '/v1/sync/batch','/v1/runtime/start','/v1/runtime/complete'].includes(url.pathname))) return json({ error: 'Method not allowed' }, 405);
@@ -602,5 +609,9 @@ export default {
       }
     }
     return json({ data, pagination: { limit, offset, count: result.results?.length || 0 } });
+    } catch(error) {
+      if(error?.code==='NATIVE_AUTH_UNAVAILABLE')return json({error:error.message,code:error.code},503);
+      throw error;
+    }
   },
 };

@@ -66,6 +66,7 @@ async function request<T>(
       cache: "no-store",
     });
     const result = await response.json().catch(() => ({}));
+    if(response.status===401 && Capacitor.isNativePlatform())window.dispatchEvent(new CustomEvent('prime-native-auth-required'));
     if (!response.ok)
       throw new Error(
         String(result.error || "Cloudflare media request failed."),

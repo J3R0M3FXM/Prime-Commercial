@@ -2,15 +2,16 @@
 
 import { useState } from 'react';
 import { callServerless } from '@/lib/telegram-serverless-client';
-import { beginCreditOperation, finishCreditOperation } from '@/lib/credit-operation';
+import { beginCreditOperation, finishCreditOperation, getPendingCreditOperationPayload } from '@/lib/credit-operation';
 import { formatPHP } from '@/lib/currency';
 
 export default function CustomerCompensation({ customerId, onApplied }: {
   customerId: string;
   onApplied: (result: { balance: number; transactionId: string; amount: number; description: string }, reason: string) => void;
 }) {
-  const [amount, setAmount] = useState('');
-  const [reason, setReason] = useState('');
+  const [pendingDraft]=useState(()=>getPendingCreditOperationPayload(customerId,'compensation'));
+  const [amount, setAmount] = useState(()=>typeof pendingDraft?.amount==='number' && Number.isFinite(pendingDraft.amount) && pendingDraft.amount>0 && pendingDraft.amount<=100000?String(pendingDraft.amount):'');
+  const [reason, setReason] = useState(()=>typeof pendingDraft?.reason==='string'?pendingDraft.reason.slice(0,500):'');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -32,7 +33,7 @@ export default function CustomerCompensation({ customerId, onApplied }: {
       onApplied(result, payload.reason);
       setMessage(`${formatPHP(result.amount)} added. Current balance: ${formatPHP(result.balance)}.`);
       setAmount(''); setReason('');
-    } catch (err: any) { setError(`${err?.message || 'Could not confirm compensation.'} Retry with the same amount and reason to confirm the result safely.`); }
+    } catch (err: any) { setError(['NATIVE_AUTH_REQUIRED','NATIVE_RUNTIME_CONNECT_REQUIRED'].includes(err?.code) ? 'Reconnect your Admin session, then retry with the same amount and reason. Your request is retained.' : `${err?.message || 'Could not confirm compensation.'} Retry with the same amount and reason to confirm the result safely.`); }
     finally { setBusy(false); }
   };
   return <details className="serverless-disclosure"><summary>Add Store Credits</summary>

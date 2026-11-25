@@ -27,9 +27,12 @@ type NativeRead = { name: string; input: Record<string, unknown>; resolve: (valu
 let nativeReadQueue: NativeRead[] = [];
 let nativeReadTimer: ReturnType<typeof setTimeout> | undefined;
 
-function nativeRequestError(body: any, fallback: string): Error {
+function nativeRequestError(body: any, fallback: string, status?: number): Error {
+  const code=body?.code || body?.parameters?.code || (status===401?'NATIVE_AUTH_REQUIRED':undefined);
+  if (code==='NATIVE_AUTH_REQUIRED') window.dispatchEvent(new CustomEvent('prime-native-auth-required'));
+  if (code==='NATIVE_RUNTIME_CONNECT_REQUIRED') window.dispatchEvent(new CustomEvent('prime-native-runtime-required'));
   return Object.assign(new Error(String(body?.error || fallback)), {
-    code:body?.code || body?.parameters?.code,
+    code,
     type:body?.type,
     parameters:body?.parameters,
   });
@@ -41,15 +44,14 @@ async function flushNativeReads() {
   nativeReadTimer = undefined;
   try {
     const session = await readNativeAdminSession();
-    if (!session) throw new Error('Native Admin session is missing. Sign in again.');
+    if (!session) throw nativeRequestError({code:'NATIVE_AUTH_REQUIRED'},'Native Admin session is missing. Sign in again.');
     const unique = [...new Map(calls.map(call => [JSON.stringify([call.name,call.input]), {name:call.name,input:call.input}])).values()];
     const response = await fetch(new URL('/v1/rpc-batch', NATIVE_ADMIN_GATEWAY), {
       method: 'POST', headers: {Authorization:`Bearer ${session}`,'Content-Type':'application/json'},
       body: JSON.stringify({calls:unique}), cache:'no-store', signal:AbortSignal.timeout(60_000),
     });
     const body = await response.json();
-    if (body.code === 'NATIVE_RUNTIME_CONNECT_REQUIRED') window.dispatchEvent(new CustomEvent('prime-native-runtime-required'));
-    if (!response.ok || !Array.isArray(body.data) || body.data.length !== unique.length) throw nativeRequestError(body,'Admin reads failed.');
+    if (!response.ok || !Array.isArray(body.data) || body.data.length !== unique.length) throw nativeRequestError(body,'Admin reads failed.',response.status);
     calls.forEach(call => {
       const index = unique.findIndex(item => JSON.stringify([item.name,item.input]) === JSON.stringify([call.name,call.input]));
       const result = body.data[index];
@@ -70,7 +72,7 @@ async function callNativeAdminGateway<T>(name: string, input: Record<string, unk
   if (!['geoapifyAddress','createPosOrder','getTelegramSession','getPosBootstrap'].includes(name)
     && (((name.startsWith('manage') || ['sendPosInvoice','mediaTakedownRequests'].includes(name)) && ['list','get','status','posList'].includes(String(input.action || ''))) || ['getCatalog','getPublicOrderQueue','getPublicPaymentMethods','getPublicCharges','getPublicSupportFaqs','getPublicVideos'].includes(name))) return queueNativeRead<T>(name,input);
   const session = await readNativeAdminSession();
-  if (!session) throw new Error('Native Admin session is missing. Sign in again.');
+  if (!session) throw nativeRequestError({code:'NATIVE_AUTH_REQUIRED'},'Native Admin session is missing. Sign in again.');
   const response = await fetch(new URL('/v1/rpc', NATIVE_ADMIN_GATEWAY), {
     method: 'POST',
     headers: { Authorization: `Bearer ${session}`, 'Content-Type': 'application/json' },
@@ -79,8 +81,7 @@ async function callNativeAdminGateway<T>(name: string, input: Record<string, unk
     signal: AbortSignal.timeout(60_000),
   });
   const body = await response.json().catch(() => ({}));
-  if (body?.code === 'NATIVE_RUNTIME_CONNECT_REQUIRED') window.dispatchEvent(new CustomEvent('prime-native-runtime-required'));
-  if (!response.ok) throw nativeRequestError(body,`Admin request failed (${response.status}).`);
+  if (!response.ok) throw nativeRequestError(body,`Admin request failed (${response.status}).`,response.status);
   return body.data as T;
 }
 

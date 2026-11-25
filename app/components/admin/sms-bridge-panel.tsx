@@ -7,6 +7,7 @@ async function gateway(path:string,method="GET",body?:object){
  const initData=(window as any).Telegram?.WebApp?.initData||"";
  const session=Capacitor.isNativePlatform()?await readNativeAdminSession():"";
  const response=await fetch(`https://prime-media-gateway.pages.dev/sms/${path}`,{method,headers:{...(body?{"Content-Type":"application/json"}:{}),...(session?{Authorization:`Bearer ${session}`}:{"X-Telegram-Init-Data":initData})},...(body?{body:JSON.stringify(body)}:{})});
+ if(response.status===401 && Capacitor.isNativePlatform())window.dispatchEvent(new CustomEvent('prime-native-auth-required'));
  const result=await response.json();if(!response.ok)throw new Error(result.error||"Bridge unavailable.");return result;
 }
 export default function SmsBridgePanel(){

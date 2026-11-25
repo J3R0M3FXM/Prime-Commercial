@@ -6,12 +6,13 @@ const source=fs.readFileSync('lib/telegram-serverless-client.ts','utf8');
 const section=source.slice(source.indexOf('type NativeRead ='),source.indexOf('function visualPreviewResponse'));
 const compiled=ts.transpileModule(section,{compilerOptions:{target:ts.ScriptTarget.ES2022}});
 const requests=[];
-let failName='';
-const client=new Function('readNativeAdminSession','fetch','NATIVE_ADMIN_GATEWAY',`${compiled.outputText};return {callNativeAdminGateway};`)(async()=> 'verified-session',async(url,options)=>{
+let failName='';let status=200;const events=[];
+const client=new Function('readNativeAdminSession','fetch','NATIVE_ADMIN_GATEWAY','window',`${compiled.outputText};return {callNativeAdminGateway};`)(async()=> 'verified-session',async(url,options)=>{
   const body=JSON.parse(options.body);
   requests.push({url:String(url),body});
+  if(status!==200)return Response.json({error:'Admin authentication required',...(status===503?{code:'NATIVE_AUTH_UNAVAILABLE'}:{})},{status});
   return Response.json({data:body.calls?body.calls.map(call=>call.name===failName?{error:'Provider unavailable',parameters:{code:'FIXTURE_PROVIDER_ERROR'},type:'ENDPOINT_ERROR'}:{data:{name:call.name}}):{saved:true}});
-},'https://gateway.test');
+},'https://gateway.test',{dispatchEvent(event){events.push(event.type);}});
 const reads=Array.from({length:10},(_,index)=>client.callNativeAdminGateway(index%2?'manageOrders':'manageCouriers',{action:'list'}));
 assert.equal((await Promise.all(reads)).length,10);
 assert.equal(requests.length,1);
@@ -25,4 +26,11 @@ assert.equal(results[0].status,'rejected');
 assert.equal(results[0].reason.parameters.code,'FIXTURE_PROVIDER_ERROR','Native transport preserves endpoint error parameters');
 assert.equal(results[0].reason.type,'ENDPOINT_ERROR');
 assert.equal(results[1].status,'fulfilled','One module failure does not discard other results');
+status=401;const before=requests.length;
+await assert.rejects(client.callNativeAdminGateway('manageCustomers',{action:'addCompensation',amount:100,reason:'Fixture'}),error=>error.code==='NATIVE_AUTH_REQUIRED');
+assert.equal(requests.length,before+1,'A rejected credit write is never replayed');assert.equal(events.at(-1),'prime-native-auth-required');
+await assert.rejects(client.callNativeAdminGateway('manageOrders',{action:'list'}),error=>error.code==='NATIVE_AUTH_REQUIRED');
+status=503;const beforeEvents=events.length;
+await assert.rejects(client.callNativeAdminGateway('manageCustomers',{action:'addCompensation'}),error=>error.code==='NATIVE_AUTH_UNAVAILABLE');
+assert.equal(events.length,beforeEvents,'An unavailable sign-in service must not force a fresh login');
 console.log('PASS: native read batching, duplicate suppression, independent errors and untouched write path.');

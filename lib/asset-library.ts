@@ -14,7 +14,7 @@ export function isReusableImage(asset: LibraryAsset): boolean { return asset.isP
 async function telegramHeaders(): Promise<Record<string, string>> {
   if (Capacitor.isNativePlatform()) {
     const session = await readNativeAdminSession();
-    if (!session) throw new Error('Sign in to Admin to use Assets.');
+    if (!session) {window.dispatchEvent(new CustomEvent('prime-native-auth-required'));throw new Error('Sign in to Admin to use Assets.');}
     return { Authorization: `Bearer ${session}` };
   }
   const initData = window.Telegram?.WebApp?.initData;
@@ -24,6 +24,7 @@ async function telegramHeaders(): Promise<Record<string, string>> {
 async function request<T>(path: string, method = 'GET'): Promise<T> {
   const response = await fetch(ASSET_ORIGIN + path, { method, headers: await telegramHeaders(), cache: 'no-store', signal: AbortSignal.timeout(20_000) });
   const result = await response.json().catch(() => ({}));
+  if(response.status===401 && Capacitor.isNativePlatform())window.dispatchEvent(new CustomEvent('prime-native-auth-required'));
   if (!response.ok) throw new Error(String(result.error || 'Asset storage is unavailable.'));
   return result as T;
 }
