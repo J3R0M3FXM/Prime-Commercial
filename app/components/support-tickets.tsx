@@ -129,7 +129,7 @@ export default function SupportTickets({ admin = false, onBack }: { admin?: bool
         <div className="support-list">{page.tickets.map((row) => <button type="button" className="support-ticket-card" key={row.id} onClick={() => { setTicket(null); setSelectedId(row.id); setNotice(""); setError(""); }}>
           <span className="support-ticket-card__top"><strong>{row.subject}</strong><span className={"support-status support-status--" + row.status}>{statusLabel(row.status)}</span></span>
           <small>Ticket #{shortReference(row.id)} · {admin ? row.customerName + " · " : ""}{stamp(row.updatedAt)}{row.unread ? " · New Update" : ""}</small>
-          <span className="support-excerpt">{row.lastMessage}</span>
+          <span className="support-excerpt">{/^Attachment:/.test(row.lastMessage)?'Attachment':row.lastMessage}</span>
         </button>)}</div>
         {page.nextCursor && <button type="button" className="support-secondary" disabled={loading} onClick={() => void load(page.nextCursor)}>Load More</button>}
       </>}

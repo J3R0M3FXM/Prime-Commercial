@@ -25,14 +25,14 @@ export function supportFileType(file:File){
 }
 export async function uploadSupportFiles(admin:boolean,files:SupportDraftAttachment[],onProgress:(message:string)=>void){
  const ids:string[]=[];
- for(const entry of files){
-  const {file,id}=entry;onProgress(`Uploading ${file.name}…`);
+ for(const [fileIndex,entry] of files.entries()){
+  const {file,id}=entry;onProgress(`Uploading attachment ${fileIndex+1}…`);
   const start=await requestSupport<{received:number;chunkBytes:number}>(admin,{action:'uploadStart',attachmentId:id,name:file.name,contentType:supportFileType(file),size:file.size},60000);
   const chunks=Math.ceil(file.size/start.chunkBytes);const completed=Math.floor(start.received/(start.chunkBytes/3*4));
   if(start.received!==Math.ceil(file.size/3)*4)for(let index=completed;index<chunks;index++){
    const bytes=new Uint8Array(await file.slice(index*start.chunkBytes,(index+1)*start.chunkBytes).arrayBuffer());let binary='';for(let at=0;at<bytes.length;at+=0x8000)binary+=String.fromCharCode(...bytes.subarray(at,at+0x8000));
    await requestSupport(admin,{action:'uploadChunk',attachmentId:id,index,data:btoa(binary)},60000);
-   onProgress(`Uploading ${file.name} · ${Math.round((index+1)/chunks*100)}%`);
+   onProgress(`Uploading attachment ${fileIndex+1} · ${Math.round((index+1)/chunks*100)}%`);
   }
   ids.push(id);
  }return ids;
@@ -40,7 +40,7 @@ export async function uploadSupportFiles(admin:boolean,files:SupportDraftAttachm
 export async function downloadSupportFile(admin:boolean,ticketId:string,file:SupportAttachment,onProgress:(message:string)=>void){
  const parts:Uint8Array[]=[];let total=0;
  for(let index=0;index<Math.ceil(file.size/196608);index++){
-  onProgress(`Downloading ${file.name}…`);
+  onProgress('Loading attachment…');
   const result=await requestSupport<SupportAttachment&{index:number;chunkCount:number;data:string}>(admin,{action:'attachmentContent',id:ticketId,attachmentId:file.id,index},60000);
   if(result.id!==file.id||result.size!==file.size||result.contentType!==file.contentType||result.index!==index||result.chunkCount!==Math.ceil(file.size/196608))throw new Error('Attachment transfer changed. Retry the download.');
   const binary=atob(result.data),bytes=Uint8Array.from(binary,char=>char.charCodeAt(0));total+=bytes.length;parts.push(bytes);
