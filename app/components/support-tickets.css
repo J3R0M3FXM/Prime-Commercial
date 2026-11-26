@@ -56,3 +56,24 @@
 .support-rich-toolbar button { min-height:28px; padding:3px 7px; border:1px solid #d1dbe7; border-radius:4px; background:white; color:#173756; cursor:pointer; }
 .support-rich-input { min-height:150px; padding:9px; outline:none; overflow-wrap:anywhere; }
 .support-rich-input:empty:before { content:attr(data-placeholder); color:#8794a4; }
+/* Ticket composers and private attachment previews share the portrait layout. */
+.support-composer { min-width:0; text-transform:none; display:grid; gap:8px; }
+.support-composer input[type=file] { max-width:100%; font:inherit; }
+.support-composer .support-rich-input { text-transform:none; white-space:pre-wrap; max-height:320px; overflow:auto; }
+.support-composer .support-rich-toolbar { text-transform:none; }
+.support-selected-file { display:flex; align-items:center; gap:8px; justify-content:space-between; min-width:0; padding:6px; border:1px solid #dce3eb; }
+.support-selected-file span { min-width:0; overflow-wrap:anywhere; }
+.support-formatted { overflow-wrap:anywhere; max-width:100%; overflow-x:auto; line-height:1.5; }
+.support-formatted :is(ul,ol),.support-rich-input :is(ul,ol) { padding-left:20px; margin:6px 0; }
+.support-formatted ul,.support-rich-input ul { list-style:disc; }
+.support-formatted ol,.support-rich-input ol { list-style:decimal; }
+.support-formatted blockquote,.support-rich-input blockquote { border-left:3px solid #849bb7; margin:6px 0; padding-left:8px; }
+.support-formatted :is(h2,h3,h4),.support-rich-input :is(h2,h3,h4) { font-family:'Roboto Condensed',sans-serif; font-weight:400; margin:8px 0; }
+.support-formatted code,.support-rich-input code { font-family:'Lato Condensed','Lato',sans-serif; }
+.support-formatted pre,.support-rich-input pre { white-space:pre-wrap; background:#e9eef5; padding:6px; font-family:'Lato Condensed','Lato',sans-serif; }
+.support-formatted table,.support-rich-input table { border-collapse:collapse; width:100%; margin:6px 0; }
+.support-formatted :is(td,th),.support-rich-input :is(td,th) { border:1px solid #aebed1; padding:4px; }
+.support-formatted a { color:#1254b5; text-decoration:underline; }
+.support-attachment { margin-top:8px; padding:8px; border:1px solid #cfd8e4; min-width:0; overflow-wrap:anywhere; }
+.support-attachment :is(img,video) { display:block; max-width:100%; max-height:280px; margin:6px auto; object-fit:contain; }
+.support-attachment a { display:inline-flex; align-items:center; padding:6px; border:1px solid #cfd8e4; margin-top:6px; }

@@ -199,7 +199,7 @@ function canBatchRead(call) {
 async function liveCall(env, identity, name, input, fresh = false) {
   const action = String(input?.action || '');
   const posQuote = name === 'createPosOrder' && ['quote', 'deliveryQuote'].includes(action);
-  const readOnly = name === '__nativeReadBatch' || name === 'getMediaContent' || posQuote || (name === 'manageCustomers' && ['posList','detail'].includes(action)) || canBatchRead({name,input}) || name === 'getPosBootstrap';
+  const readOnly = (['supportTickets','manageSupportTickets'].includes(name)&&action==='attachmentContent') || name === '__nativeReadBatch' || name === 'getMediaContent' || posQuote || (name === 'manageCustomers' && ['posList','detail'].includes(action)) || canBatchRead({name,input}) || name === 'getPosBootstrap';
   const key = JSON.stringify([identity.id, name, input]);
   if (!readOnly) { liveReadGeneration++; liveReads.clear(); }
   if (readOnly && !fresh) {

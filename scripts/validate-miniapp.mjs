@@ -34,6 +34,7 @@ run('node', ['scripts/test-order-controller-ui.mjs'], 'rendered order controller
 run('node', ['scripts/test-customer-notifications.mjs'], 'customer status messages and Telegram delivery');
 run('node', ['scripts/test-customer-order-actions.mjs'], 'customer action locks and notification destinations');
 run('node', ['scripts/test-order-scheduler.mjs'], 'GitHub order scheduler activation and bounds');
+run('node', ['scripts/test-support-rich-ui.mjs'], 'Support formatting, attachment retry and safe rendering');
 run('node', ['scripts/test-support-tabs.mjs'], 'customer and staff Support sub-tabs');
 run('node', ['scripts/test-support-backend.mjs'], 'Support ownership, replies and FAQ capacity');
 run('node', ['scripts/test-promo-codec.mjs'], 'promo regressions');

@@ -177,6 +177,42 @@ public class SecureAdminAuthPlugin extends Plugin {
         else call.reject("Device authentication was cancelled.");
     }
 
+    @PluginMethod
+    public void saveSupportAttachment(PluginCall call) {
+        String name = call.getString("name", "attachment.txt");
+        String type = call.getString("contentType", "");
+        String data = call.getString("data", "");
+        if (!java.util.Arrays.asList("image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf", "text/plain", "video/mp4").contains(type)
+            || data.isEmpty() || data.length() > 6990508 || !data.matches("[A-Za-z0-9+/]+={0,2}")) {
+            call.reject("Invalid support attachment."); return;
+        }
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(type);
+        intent.putExtra(Intent.EXTRA_TITLE, name.replaceAll("[\\\\/\\x00-\\x1f]", "_"));
+        startActivityForResult(call, intent, "supportAttachmentDestination");
+    }
+
+    @ActivityCallback
+    private void supportAttachmentDestination(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            call.reject("Saving was cancelled. The attachment is still available."); return;
+        }
+        android.net.Uri destination = result.getData().getData();
+        getBridge().execute(() -> {
+            try {
+                byte[] bytes = android.util.Base64.decode(call.getString("data", ""), android.util.Base64.DEFAULT);
+                if (bytes.length < 1 || bytes.length > 5 * 1024 * 1024) throw new Exception("Invalid attachment size.");
+                try (java.io.OutputStream output = getContext().getContentResolver().openOutputStream(destination, "w")) {
+                    if (output == null) throw new Exception("The selected file could not be opened.");
+                    output.write(bytes);
+                }
+                call.resolve();
+            } catch (Exception error) { call.reject("Attachment could not be saved. Retry.", error); }
+        });
+    }
+
     private SecretKey getOrCreateKey() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
