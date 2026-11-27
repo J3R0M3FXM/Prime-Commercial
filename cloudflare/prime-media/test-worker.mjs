@@ -53,6 +53,22 @@ assert.equal(missing.status, 403);
 assert.equal((await call('/uploads/start', { method: 'POST', id: 456, body: { fileSize: 1024, contentType: 'video/mp4' } })).status, 403);
 assert.equal((await call('/uploads/start', { method: 'POST', init: initData(123, 90000), body: { fileSize: 1024, contentType: 'video/mp4' } })).status, 403);
 assert.equal((await call('/uploads/start', { method: 'POST', origin: 'https://evil.example', body: { fileSize: 1024, contentType: 'video/mp4' } })).status, 403);
+// Exercise the exact boundary without allocating or uploading a 200 MiB object.
+const maxUpload = 200 * 1024 * 1024;
+for (const size of [150 * 1024 * 1024 + 1, maxUpload]) {
+  const response = await call('/uploads/start', { method: 'POST', body: { fileSize: size, contentType: 'video/mp4' } });
+  assert.equal(response.status, 200);
+  const session = await response.json();
+  assert.equal(session.partSize, 10 * 1024 * 1024);
+  assert.equal(session.partCount, Math.ceil(size / session.partSize));
+  assert.equal((await call(`/uploads/${session.id}/part`, { method: 'POST', body: { partNumber: session.partCount } })).status, 200);
+  assert.equal((await call(`/uploads/${session.id}/part`, { method: 'POST', body: { partNumber: session.partCount + 1 } })).status, 400);
+  await call(`/uploads/${session.id}`, { method: 'DELETE' });
+}
+const oversized = await call('/uploads/start', { method: 'POST', body: { fileSize: maxUpload + 1, contentType: 'video/mp4' } });
+assert.equal(oversized.status, 400);
+assert.match((await oversized.json()).error, /200 MiB/);
+assert.equal((await call('/uploads/start', { method: 'POST', body: { fileSize: maxUpload, contentType: 'video/webm' } })).status, 400);
 const start = await (await call('/uploads/start', { method: 'POST', body: { fileSize: 1024, contentType: 'video/mp4' } })).json();
 assert.match(start.id, /^[a-f0-9]{32}$/);
 const signed = await (await call(`/uploads/${start.id}/part`, { method: 'POST', body: { partNumber: 1 } })).json();

@@ -919,7 +919,18 @@ export default function VideoGalleryModal({
           </section>
         </div>
       )}
-      {disclaimerOpen && <div className="media-legal-backdrop"><section className="media-legal-dialog" role="dialog" aria-modal="true" aria-label="Copyright disclaimer"><img src="/copyright-disclaimer.png" alt="Copyright disclaimer. Publicly sourced content belongs to its respective owners. Use the takedown icon on a video to request removal." /><button onClick={() => setDisclaimerOpen(false)}>Continue to Media</button></section></div>}
+      {disclaimerOpen && <div className="media-legal-backdrop">
+        <section className="media-legal-dialog" role="dialog" aria-modal="true" aria-labelledby="media-disclaimer-title" aria-describedby="media-disclaimer-content">
+          <header className="media-disclaimer-header"><span aria-hidden="true">⚠</span><h2 id="media-disclaimer-title">Copyright disclaimer</h2></header>
+          <div id="media-disclaimer-content" className="media-disclaimer-content">
+            <p>All content featured herein is obtained from publicly available platforms, primarily X and Telegram. I hereby declare that I do not own any of the content presented.</p>
+            <p>All credits belong to their respective owners, and no copyright infringement is intended.</p>
+            <p>If you wish for a certain video to be unpublished or removed, please click the <span className="media-disclaimer-symbol" aria-hidden="true"><TakedownSymbol /></span> <strong>Request video takedown</strong> icon on the video thumbnail.</p>
+          </div>
+          <footer className="media-disclaimer-credits"><p>All credits belong to their respective owners</p><p>Publicly sourced content</p></footer>
+          <button type="button" onClick={() => setDisclaimerOpen(false)}>Continue to Media</button>
+        </section>
+      </div>}
       {reportVideo && <div className="media-legal-backdrop"><section className="media-report-dialog" role="dialog" aria-modal="true" aria-label="Request Video Takedown"><h2>Request Video Takedown</h2><p>{reportVideo.title}</p><label>Reason for Request<select value={reportReason} onChange={(event) => setReportReason(event.target.value)}><option value="">Select a Reason</option>{reportReasons.map((reason) => <option key={reason} value={reason}>{reason}</option>)}</select></label><label>Description (Optional)<textarea value={reportDescription} onChange={(event) => setReportDescription(event.target.value)} maxLength={2000} placeholder="Add details for staff review." /></label><div><button onClick={() => setReportVideo(null)} disabled={reportBusy}>Cancel</button><button onClick={() => void submitReport()} disabled={reportBusy || !reportReason}>{reportBusy ? "Sending…" : "Send Request"}</button></div></section></div>}
     </div>
   );
@@ -1018,5 +1029,9 @@ function MediaCard({
 }
 
 function ReportIcon({ onClick }: { onClick: () => void }) {
-  return <button className="media-takedown-icon" type="button" aria-label="Request video takedown" title="Request takedown" onClick={onClick}><svg viewBox="660 700 105 105" aria-hidden="true"><image href="/copyright-disclaimer.png" width="1448" height="1086" /></svg></button>;
+  return <button className="media-takedown-icon" type="button" aria-label="Request video takedown" title="Request takedown" onClick={onClick}><TakedownSymbol /></button>;
+}
+
+function TakedownSymbol() {
+  return <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="white" stroke="#dc2626" strokeWidth="2" /><g stroke="#111827" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="14" cy="6.5" r="1.4" fill="#111827" /><path d="M12 17v-6l2-2 2 2v6m-2-6v8M6 13h4l-.7 6H6.7zm-.5-2h5" /></g><path d="m5 5 14 14" stroke="#dc2626" strokeWidth="2.2" /></svg>;
 }

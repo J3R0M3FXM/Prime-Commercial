@@ -4,7 +4,7 @@ import { handleSmsBridge } from './sms-bridge.mjs';
 
 const BUCKET = 'prime-media-preview';
 const PART_SIZE = 10 * 1024 * 1024;
-const MAX_SIZE = 150 * 1024 * 1024;
+const MAX_SIZE = 200 * 1024 * 1024;
 const encoder = new TextEncoder();
 
 function categories(values) {
@@ -135,7 +135,7 @@ async function handle(request, env) {
     if (!admin) return respond({ error: 'Admin access required.' }, 403);
     const body = await request.json();
     const size = Number(body.fileSize);
-    if (!Number.isSafeInteger(size) || size < 12 || size > MAX_SIZE || body.contentType !== 'video/mp4') return respond({ error: 'Choose an MP4 up to 150 MiB.' }, 400);
+    if (!Number.isSafeInteger(size) || size < 12 || size > MAX_SIZE || body.contentType !== 'video/mp4') return respond({ error: 'Choose an MP4 up to 200 MiB.' }, 400);
     const id = hex(crypto.getRandomValues(new Uint8Array(16)));
     const key = videoKey(id);
     const upload = await env.MEDIA_BUCKET.createMultipartUpload(key, { httpMetadata: { contentType: 'video/mp4' } });

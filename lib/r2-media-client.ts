@@ -31,7 +31,7 @@ const origin = String(
 )
   .trim()
   .replace(/\/$/, "");
-const maxBytes = 150 * 1024 * 1024;
+const maxBytes = 200 * 1024 * 1024;
 const uploadPrefix = "prime_r2_upload_v1:";
 
 export function r2MediaEnabled(): boolean {
@@ -137,7 +137,7 @@ export async function uploadR2Video(
     file.size < 12 ||
     file.size > maxBytes
   ) {
-    throw new Error("Choose an MP4 up to 150 MiB.");
+    throw new Error("Choose an MP4 up to 200 MiB.");
   }
   if (!metadata.title.trim()) throw new Error("Video title is required.");
   const marker = new Uint8Array(await file.slice(0, 12).arrayBuffer());

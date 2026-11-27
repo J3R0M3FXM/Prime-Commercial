@@ -6,6 +6,8 @@ The private R2 Worker, exact-origin bucket CORS, and Pages gateway are configure
 
 The account key was used only to configure Cloudflare. Worker signing uses a key scoped to `prime-media-preview`; secrets remain outside this repository. The public Pages gateway was verified from this environment: `/videos` returns HTTP 200 and the live-origin CORS preflight returns 204. Authenticated upload, playback, and Android behavior still require a real Telegram-device check.
 
+R2 video uploads support up to **200 MiB** (209,715,200 bytes), sent as resumable 10 MiB parts. The client, Admin picker, Worker and offline-save ceiling enforce the same limit. Telegram-backed gallery videos remain capped at 20 MiB because the hosted Bot API download path is required for playback.
+
 ## Cloudflare account setup (completed; retain for recovery)
 
 1. Keep the existing `prime-media-preview` R2 bucket private. Leave public access and its development URL disabled.

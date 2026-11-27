@@ -238,9 +238,9 @@ export default function TelegramServerlessMediaPanel({
       setGenerating(false);
       return;
     }
-    if (selected.size > (storage === "r2" ? 150 : 20) * 1024 * 1024) {
+    if (selected.size > (storage === "r2" ? 200 : 20) * 1024 * 1024) {
       setFile(null);
-      setError(`Choose a video up to ${storage === "r2" ? 150 : 20} MiB.`);
+      setError(`Choose a video up to ${storage === "r2" ? 200 : 20} MiB.`);
       return;
     }
     const controller = new AbortController();
@@ -617,7 +617,7 @@ export default function TelegramServerlessMediaPanel({
                     void pickFile();
                   }}
                 >
-                  <option value="r2">Cloudflare R2 · Up to 150 MiB</option>
+                  <option value="r2">Cloudflare R2 · Up to 200 MiB</option>
                   <option value="telegram">Telegram · Up to 20 MiB</option>
                 </select>
               </label>
