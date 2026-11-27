@@ -9,7 +9,24 @@ import './device-security.css';
 function date(seconds?: number | null) { return seconds ? new Date(seconds * 1000).toLocaleString() : 'Unavailable'; }
 
 export function DeviceSecurityHistory({ data, staff = false }: { data: DeviceSecurityData; staff?: boolean }) {
+  const flagGroups = new Map<string, typeof data.sessions>();
+  for (const session of data.sessions) for (const reason of new Set(session.riskReasons || [])) {
+    const group = flagGroups.get(reason) || []; group.push(session); flagGroups.set(reason, group);
+  }
+  const deviceLabel = (id: string) => {
+    const device = data.devices.find(item => item.id === id);
+    return device ? [device.metadata.osName, device.metadata.browserName].filter(Boolean).join(' · ') || 'Recognized installation' : 'Earlier installation';
+  };
   return <div className="prime-device-security__history">
+    {staff && <>
+      <div className="prime-device-security__summary" aria-label="Security evidence summary"><article><small>Installations</small><strong>{data.devices.length}</strong></article><article><small>Sessions</small><strong>{data.sessions.length}</strong></article><article><small>Review signals</small><strong>{flagGroups.size}</strong></article><article><small>Shared accounts</small><strong>{data.sharedAccounts?.length || 0}</strong></article></div>
+      <section className="prime-device-security__flags" aria-label="Review flags"><h4>Review flags</h4>
+        <p>These are recorded signals for staff review, not proof of identity or wrongdoing.</p>
+        {[...flagGroups.entries()].map(([reason, sessions]) => <details key={reason}><summary>{reason} · {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}</summary><div className="prime-device-security__list">{sessions.map(session => <article key={session.id}><h4>{deviceLabel(session.deviceId)}</h4><p>Last seen: {date(session.lastSeenAt)}</p><p>Review score: {session.riskScore}/100</p><p className="font-mono">Session reference: {session.id.slice(0, 12)}</p></article>)}</div></details>)}
+        {!flagGroups.size && <p>No review flags in the available session history. This does not establish verified identity.</p>}
+      </section>
+    </>}
+
     <details><summary>Recognized Installations ({data.devices.length})</summary><div className="prime-device-security__list">
       {data.devices.map(device => <article key={device.id}>
         <h4>{[device.metadata.osName, device.metadata.deviceType].filter(Boolean).join(' · ') || 'Device'}</h4>
@@ -18,7 +35,7 @@ export function DeviceSecurityHistory({ data, staff = false }: { data: DeviceSec
           <dt>Telegram Platform</dt><dd>{device.metadata.telegramPlatform || 'Unavailable'}</dd>
           <dt>Storage</dt><dd>{device.metadata.storageSource || 'Unavailable'}</dd>
           <dt>Fingerprint</dt><dd>{device.metadata.fingerprintStatus || 'Unavailable'}</dd>
-          {staff && <><dt>Review Score</dt><dd>{device.riskScore}/100 · Review Only</dd></>}
+          {staff && <><dt>Recognition Status</dt><dd>{device.trustStatus || 'Not recorded'}</dd><dt>Review Score</dt><dd>{device.riskScore}/100 · Review Only</dd></>}
         </dl>
         {staff && <details><summary>Technical Details</summary><p>Installation ID: {device.installationId}</p><p>Browser Fingerprint: {device.fingerprintId || 'Unavailable'}</p><p>OS Version: {device.metadata.osVersion || 'Unavailable'}</p><p>Time Zone: {device.metadata.timezone || 'Unavailable'}</p><p>Screen: {device.metadata.screenResolution || 'Unavailable'}</p></details>}
       </article>)}
@@ -26,7 +43,7 @@ export function DeviceSecurityHistory({ data, staff = false }: { data: DeviceSec
     </div></details>
     <details><summary>Recent Sessions ({data.sessions.length})</summary><div className="prime-device-security__list">
       {data.sessions.slice(0, 20).map(session => <article key={session.id}><dl>
-        <dt>Started</dt><dd>{date(session.firstSeenAt)}</dd><dt>Last Seen</dt><dd>{date(session.lastSeenAt)}</dd>
+        {staff && <><dt>Installation</dt><dd>{deviceLabel(session.deviceId)}</dd><dt>Review Score</dt><dd>{session.riskScore}/100</dd></>}<dt>Started</dt><dd>{date(session.firstSeenAt)}</dd><dt>Last Seen</dt><dd>{date(session.lastSeenAt)}</dd>
         <dt>Reported IP</dt><dd>{session.reportedIp || 'Not Checked'}{session.reportedIp && <small>{session.ipSource}</small>}</dd>
         <dt>Location Check</dt><dd>{session.locationCheckedAt ? date(session.locationCheckedAt) : 'Not Shared'}</dd>
         {session.locationCheckedAt && <><dt>Accuracy</dt><dd>{session.locationAccuracy == null ? 'Unavailable' : `${session.locationAccuracy} m`}</dd></>}
@@ -34,7 +51,7 @@ export function DeviceSecurityHistory({ data, staff = false }: { data: DeviceSec
       {!data.sessions.length && <p>No security sessions have been saved yet.</p>}
       {data.sessions.length > 20 && <p>Showing the 20 most recently active sessions.</p>}
     </div></details>
-    <details><summary>Recent Security Events ({data.events.length})</summary><div className="prime-device-security__list">{data.events.map(event => <article key={event.id}><h4>{event.eventType}</h4><p>{date(event.createdAt)}</p></article>)}</div></details>
+    <details><summary>Recent Security Events ({data.events.length})</summary><div className="prime-device-security__list">{data.events.map(event => <article key={event.id}><h4>{event.eventType}</h4>{staff && <p>{deviceLabel(event.deviceId)}</p>}<p>{date(event.createdAt)}</p></article>)}</div></details>
     {staff && <details><summary>Shared Installation Signals ({data.sharedAccounts?.length || 0})</summary><div className="prime-device-security__list">{data.sharedAccounts?.map(account => <article key={account.customerId}><h4>{account.name || 'Telegram Customer'}</h4><p>{account.memberId || account.customerId}{account.username ? ` · @${account.username}` : ''}</p></article>)}</div><p>Shared installations are review signals, not proof of the same person. Browser fingerprints alone do not link customers.</p></details>}
     <p>Session and event history is retained for up to {data.retentionDays} days. Precise location coordinates are not retained. Recognition signals can change or be shared.</p>
   </div>;

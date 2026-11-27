@@ -481,24 +481,7 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 .customer-profiles .serverless-record__copy strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .customer-profiles .serverless-record__copy small { display: block; font-size: 11px; line-height: 1.5; color: #64748b; }
 .customer-profiles__count { margin: 10px 5px; color: #64748b; font-size: 12px; }
-.customer-profiles__hero { display: flex; align-items: center; gap: 10px; padding: 18px 12px; border: 1px solid #e0e7ef; border-radius: 12px; background: #fff; }
-.customer-profiles__hero > div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
-.customer-profiles__hero h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.2; }
-.customer-profiles__hero p { margin: 2px 0; color: #64748b; font-size: 11px; }
-.customer-profiles__avatar { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 50%; color: #153954; background: #eaf1f7; }
-.customer-profiles__active, .customer-profiles__banned { font-size: 10px; align-self: flex-start; color: #047857; }
-.customer-profiles__banned { color: #be123c; }
-.customer-profiles__stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
-.customer-profiles__stats article { min-width: 0; padding: 13px 8px; border: 1px solid #e2e5ea; background: #fff; border-radius: 16px; }
-.customer-profiles__stats small { display: block; color: #64748b; font-size: 10px; margin-bottom: 7px; }
-.customer-profiles__stats strong { display: block; font-size: 16px; font-weight: 600; color: #6d28d9; overflow-wrap: anywhere; font-family: 'Lato Condensed', 'Lato', sans-serif; }
-.customer-profiles__contact { padding: 4px 12px; border-radius: 16px; background: #fff; border: 1px solid #e2e5ea; }
-.customer-profiles__contact p { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; margin: 0; font-size: 12px; }
-.customer-profiles__contact p + p { border-top: 1px solid #f1f5f9; }
-.customer-profiles__contact span { color: #64748b; }
-.customer-profiles__contact b { text-align: right; font-weight: 400; overflow-wrap: anywhere; }
 .customer-profiles .serverless-disclosure > summary { padding: 13px 12px; font-family: 'Roboto Condensed', sans-serif; font-weight: 400; }
-.customer-profiles__account-button { justify-content: center; min-height: 42px; }
 
 /* Promo management follows the same quiet, portrait card hierarchy as Customers. */
 .promo-module { background: #f3f4f6; }
@@ -605,8 +588,6 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-pos-panel .pos-product strong { font-size: 12px !important; line-height: 1.25 !important; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-pos-panel .pos-header p { font-size: 11px !important; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-pos-panel .pos-card { border-color: var(--admin-line); border-radius: 12px; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .customer-profiles__hero { padding: 12px; box-shadow: none; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .customer-profiles__stats article { padding: 10px 6px; border-radius: 12px; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .courier-rate-band { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 10px; border: 1px solid var(--admin-line); border-radius: 10px; background: #f8fafc; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .courier-rate-band > button { min-height: 40px; align-self: end; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.asset-controls,.asset-upload,.asset-pagination) { gap: 8px; flex-wrap: wrap; }

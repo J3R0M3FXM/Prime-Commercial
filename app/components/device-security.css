@@ -14,3 +14,11 @@
 .prime-device-security p, .prime-device-security dd { overflow-wrap: anywhere; }
 #mobile-portrait-viewport .prime-device-security, #mobile-portrait-viewport .prime-device-security :is(p,small,span,dd,dt) { font-family: 'Lato Condensed','Lato',sans-serif !important; }
 #mobile-portrait-viewport .prime-device-security :is(summary,button,h3,h4) { font-family: 'Roboto Condensed',sans-serif !important; font-weight: 400 !important; text-transform: none !important; }
+.prime-device-security--embedded { margin-top: 0; }
+.prime-device-security--embedded > h3 { padding: 10px; font-size: 16px; }
+.prime-device-security__summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.prime-device-security__summary article { padding: 8px; border: 1px solid #d7e1ef; border-radius: 7px; background: #f8fafc; }
+.prime-device-security__summary strong { display: block; font-size: 18px; color: #153954; }
+.prime-device-security__flags { min-width: 0; padding: 8px; border: 1px solid #e2e8f0; border-radius: 7px; }
+.prime-device-security__flags > h4 { font-size: 15px; }
+.prime-device-security__flags > p { margin: 6px 0; color: #526176; }
