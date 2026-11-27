@@ -17,6 +17,7 @@ function visit(node){
  ts.forEachChild(node,visit);
 }
 visit(tree);assert.equal(expressions.length,4,'Use the real payment step, instruction modals and receipt notice');
+assert.match(source, /currentStep < 6 && <span className="text-gray-500 font-mono" aria-label="Checkout progress">\{Math\.min\(currentStep, 4\)\}\/4<\/span>/, 'Checkout must expose neutral four-stage progress and hide it after submission');
 const fixture=`import React,{useState,useRef} from 'react';
 import ReceiptAnalysisCard from '${process.cwd()}/app/components/receipt-analysis-card.tsx';
 import {Loader2,AlertTriangle,QrCode,ShieldCheck,CheckCircle2} from 'lucide-react';

@@ -16,12 +16,12 @@
 }
 
 .prime-checkout__review-label { font-family: 'Roboto Condensed', sans-serif !important; font-weight: 600 !important; }
-.prime-checkout__review-value { font-family: 'Lato', sans-serif !important; font-weight: 400 !important; }
+.prime-checkout__review-value { font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 400 !important; }
 #system-wide-proprietary-footer .prime-system-footer__text { color: #102a56 !important; }
 #mobile-portrait-viewport.admin-viewport .admin-shell .command-header-queue span { color: #60708a !important; }
 #mobile-portrait-viewport.admin-viewport .admin-shell .command-header-queue strong { color: #102a56 !important; }
-#mobile-portrait-viewport.admin-viewport :is(.admin-shell, .serverless-admin-panel, .serverless-admin-panel *) { font-family: 'Lato', sans-serif !important; }
-#mobile-portrait-viewport.admin-viewport :is(h1, h2, h3, h4, h5, h6, button, label, legend, th, .font-heading, [class*="title"], [class*="heading"], [class*="label"]) { font-family: 'Roboto Condensed', sans-serif !important; font-weight: 600 !important; }
+#mobile-portrait-viewport.admin-viewport :is(.admin-shell, .serverless-admin-panel, .serverless-admin-panel *) { font-family: 'Lato Condensed', 'Lato', sans-serif !important; }
+#mobile-portrait-viewport.admin-viewport :is(h1, h2, h3, h4, h5, h6, button, label, legend, th, .font-heading, [class*="title"], [class*="heading"], [class*="label"]) { font-family: 'Roboto Condensed', sans-serif !important; font-weight: 400 !important; }
 #mobile-portrait-viewport.admin-viewport :is(.subheading, [class*="subheading"], .subtitle, [class*="subtitle"], [class*="description"], [class*="caption"], [class*="eyebrow"], small, p) { font-family: 'Roboto Condensed', sans-serif !important; font-weight: 400 !important; }
 #mobile-portrait-viewport.admin-viewport .serverless-panel-header,
 #mobile-portrait-viewport.admin-viewport .serverless-record,
@@ -58,7 +58,7 @@
 #mobile-portrait-viewport.admin-viewport .serverless-catalog-panel .catalog-kicker { display: block; margin-bottom: 3px; color: #0755b8; font: 600 9px/1 'Roboto Condensed', sans-serif !important; letter-spacing: .12em; }
 #mobile-portrait-viewport.admin-viewport .serverless-catalog-panel .catalog-control-bar { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: end; margin-top: 10px; padding: 9px; border: 1px solid #d7e1ef; border-radius: 10px; background: #f8fafc; }
 #mobile-portrait-viewport.admin-viewport .serverless-catalog-panel .catalog-search { display: grid; gap: 4px; color: #60708a; font: 600 9px/1 'Roboto Condensed', sans-serif !important; letter-spacing: .08em; text-transform: uppercase; }
-#mobile-portrait-viewport.admin-viewport .serverless-catalog-panel .catalog-search input { min-width: 0; height: 34px; padding: 0 9px; border: 1px solid #c7d3e2; border-radius: 7px; background: #fff; font-family: 'Lato', sans-serif !important; text-transform: none; }
+#mobile-portrait-viewport.admin-viewport .serverless-catalog-panel .catalog-search input { min-width: 0; height: 34px; padding: 0 9px; border: 1px solid #c7d3e2; border-radius: 7px; background: #fff; font-family: 'Lato Condensed', 'Lato', sans-serif !important; text-transform: none; }
 #mobile-portrait-viewport.admin-viewport .serverless-catalog-panel .catalog-metrics { display: flex; gap: 7px; padding-bottom: 2px; color: #60708a; font: 600 8px/1 'Roboto Condensed', sans-serif !important; text-align: right; }
 #mobile-portrait-viewport.admin-viewport .serverless-catalog-panel .catalog-metrics span { display: grid; gap: 3px; }
 #mobile-portrait-viewport.admin-viewport .serverless-catalog-panel .catalog-metrics b { color: #102a56; font-size: 13px; }
@@ -221,11 +221,11 @@
 
 /* App-wide base: Lato body text. */
 *, *::before, *::after {
-  font-family: 'Lato', sans-serif !important;
+  font-family: 'Lato Condensed', 'Lato', sans-serif !important;
 }
 
 html, body {
-  font-family: 'Lato', sans-serif !important;
+  font-family: 'Lato Condensed', 'Lato', sans-serif !important;
   letter-spacing: -0.01em;
 }
 
@@ -301,7 +301,7 @@ button, input, select, textarea, optgroup {
 .prime-checkout__title { margin: 0; overflow: hidden; font-size: 17px; line-height: 1; letter-spacing: -0.045em !important; text-overflow: ellipsis; white-space: nowrap; }
 .prime-checkout label { text-transform: none !important; letter-spacing: normal !important; }
 body .prime-checkout input, body .prime-checkout__review-value, body .prime-checkout__charge-value, body .prime-cart .prime-cart__product-name, body .prime-cart .prime-cart__value {
-  font-family: 'Lato', sans-serif !important;
+  font-family: 'Lato Condensed', 'Lato', sans-serif !important;
   font-weight: 400 !important;
   letter-spacing: -0.01em;
 }
@@ -317,15 +317,15 @@ body .prime-checkout .payment-method-label { font-family: 'Roboto Condensed', sa
 .prime-checkout__charges .prime-checkout__charge-value { font-variant-numeric: tabular-nums; }
 .order-history__payment-breakdown { line-height: 1.18; }
 .order-history__payment-breakdown > div { line-height: 1.12; }
-body .prime-order-history .order-history__item-name { font-family: 'Lato', sans-serif !important; font-size: 14px; font-weight: 500; letter-spacing: -0.01em; }
-body .prime-order-history .order-history__item-meta { font-family: 'Lato', sans-serif !important; font-size: 12px; font-weight: 400; }
-body .prime-order-history .order-history__item-amount, body .prime-order-history .order-history__charge-amount { font-family: 'Lato', sans-serif !important; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+body .prime-order-history .order-history__item-name { font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-size: 14px; font-weight: 500; letter-spacing: -0.01em; }
+body .prime-order-history .order-history__item-meta { font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-size: 12px; font-weight: 400; }
+body .prime-order-history .order-history__item-amount, body .prime-order-history .order-history__charge-amount { font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 body .prime-order-history .order-history__payment-breakdown > div > span:first-child, body .prime-order-history .order-history__payment-breakdown > div > div > span:first-child { font-family: 'Roboto Condensed', sans-serif !important; font-size: 12px; font-weight: 400 !important; }
-body .prime-order-history .font-lato-bold { font-family: 'Lato', sans-serif !important; font-weight: 700 !important; }
-body .prime-order-history .font-lato-regular { font-family: 'Lato', sans-serif !important; font-weight: 400 !important; }
+body .prime-order-history .font-lato-bold { font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 700 !important; }
+body .prime-order-history .font-lato-regular { font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 400 !important; }
 .prime-order-history .order-history__active-status { animation: prime-order-status-pulse 1.5s ease-in-out infinite; transform-origin: right center; }
 @keyframes prime-order-status-pulse { 50% { opacity: .5; } }
-.prime-product-card__price { font-family: 'Lato', sans-serif !important; font-weight: 700 !important; letter-spacing: -0.02em; }
+.prime-product-card__price { font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 700 !important; letter-spacing: -0.02em; }
 @media (prefers-reduced-motion: reduce) { .prime-order-history .order-history__active-status { animation: none; } }
 @keyframes prime-cashier-breathe { 50% { transform: translateY(-2px) scale(1.04); } }
 @keyframes prime-cashier-note { 0%, 100% { transform: translate(0, 2px) rotate(-8deg); } 50% { transform: translate(-3px, -4px) rotate(8deg); } }
@@ -469,7 +469,7 @@ body .prime-order-history .font-lato-regular { font-family: 'Lato', sans-serif !
   padding: 10px;
   color: #172033;
   background: #f5f7fa;
-  font-family: 'Lato', sans-serif;
+  font-family: 'Lato Condensed', 'Lato', sans-serif;
   font-size: 14px;
   line-height: 1.4;
   overflow-x: hidden;
@@ -1029,7 +1029,7 @@ body.splash-active #system-wide-proprietary-footer {
 .prime-splash-server-light:nth-child(n + 4):nth-child(-n + 6) { top: 44.1%; }
 .prime-splash-server-light:nth-child(n + 7):nth-child(-n + 9) { top: 58.1%; }
 .prime-splash-server-light:nth-child(n + 10) { top: 72.1%; }
-#mobile-portrait-viewport .prime-splash-copyright, #mobile-portrait-viewport .prime-splash-copyright div { font-family: 'Lato', sans-serif !important; font-weight: 400 !important; }
+#mobile-portrait-viewport .prime-splash-copyright, #mobile-portrait-viewport .prime-splash-copyright div { font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 400 !important; }
 .prime-splash-server-art { display: block; width: 100%; height: auto; overflow: visible; }
 .prime-splash-cloud { animation: prime-splash-cloud-drift 6s ease-in-out infinite alternate; }
 .prime-splash-cloud--right { animation-delay: -2s; animation-direction: alternate-reverse; }
@@ -2291,7 +2291,7 @@ section > .prime-page-heading { width:calc(100% + 28px); margin-top:-14px; margi
 .prime-page-shell > .prime-page-heading + * { margin-top:0 !important; }
 .prime-page-shell > :not(.prime-page-heading) { box-sizing:border-box; }
 /* Shared typography foundation; the final phone-root contract is applied below. */
-body, input, textarea, select, .font-mono { font-family:'Lato',sans-serif !important; }
+body, input, textarea, select, .font-mono { font-family:'Lato Condensed','Lato',sans-serif !important; }
 h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title { font-family:'Roboto Condensed',sans-serif !important; font-weight:600 !important; }
 @media (max-width:360px) { .admin-shell .admin-stat-grid,.serverless-admin-panel .serverless-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
@@ -2313,13 +2313,13 @@ h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title
 #mobile-portrait-viewport,
 #mobile-portrait-viewport * {
   box-sizing: border-box;
-  font-family: 'Lato', sans-serif !important;
+  font-family: 'Lato Condensed', 'Lato', sans-serif !important;
   letter-spacing: normal;
 }
 #mobile-portrait-viewport { font-size: 14px !important; line-height: 1.3; }
 #mobile-portrait-viewport :is(h1, h2, h3, h4, h5, h6, .font-heading, .prime-page-heading__title, .admin-page-title, .admin-section__title, .serverless-panel-header h1, .serverless-disclosure__title) {
   font-family: 'Roboto Condensed', sans-serif !important;
-  font-weight: 600 !important;
+  font-weight: 400 !important;
 }
 #mobile-portrait-viewport h1 { font-size: 20px !important; line-height: 1.08 !important; }
 #mobile-portrait-viewport h2 { font-size: 17px !important; line-height: 1.1 !important; }
@@ -2518,19 +2518,19 @@ h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title
 /* Final typography contract for the shipped Telegram/Vite surface. */
 #mobile-portrait-viewport,
 #mobile-portrait-viewport * {
-  font-family: 'Lato', sans-serif !important;
+  font-family: 'Lato Condensed', 'Lato', sans-serif !important;
   letter-spacing: normal;
 }
 #mobile-portrait-viewport :is(h1, h2, h3, h4, h5, h6, button, label, legend, th, .font-heading, [class*="title"], [class*="heading"], [class*="label"], [class*="category"], [class*="availability"], [class*="kicker"]) {
   font-family: 'Roboto Condensed', sans-serif !important;
-  font-weight: 600 !important;
+  font-weight: 400 !important;
 }
 #mobile-portrait-viewport :is([class*="description"], [class*="subtitle"], [class*="subheading"], [class*="caption"], [class*="eyebrow"], [class*="helper"], [class*="help"], small) {
   font-family: 'Roboto Condensed', sans-serif !important;
   font-weight: 400 !important;
 }
 #mobile-portrait-viewport :is(input, select, textarea, .font-mono, .prime-product-card__price, .prime-queue-monitor strong) {
-  font-family: 'Lato', sans-serif !important;
+  font-family: 'Lato Condensed', 'Lato', sans-serif !important;
   font-variant-numeric: tabular-nums;
 }
 #mobile-portrait-viewport :is([class*="category"], [class*="availability"], [class*="kicker"]) {
@@ -2562,7 +2562,7 @@ h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title
 #mobile-portrait-viewport .prime-shopfront-product-card:active { box-shadow: inset 0 0 0 2px #94a3b8; }
 #mobile-portrait-viewport .prime-shopfront-shell { overflow-x: clip !important; overflow-y: visible !important; }
 #mobile-portrait-viewport .prime-checkout .prime-checkout__review-label { font-family: 'Roboto Condensed', sans-serif !important; font-weight: 600 !important; text-transform: uppercase; }
-#mobile-portrait-viewport .prime-checkout .prime-checkout__contact-value, #mobile-portrait-viewport .prime-checkout .prime-checkout__contact-value * { font-family: 'Lato', 'Lato', sans-serif !important; font-weight: 400 !important; }
+#mobile-portrait-viewport .prime-checkout .prime-checkout__contact-value, #mobile-portrait-viewport .prime-checkout .prime-checkout__contact-value * { font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 400 !important; }
 #mobile-portrait-viewport .prime-checkout .prime-checkout__actions button { font-family: 'Roboto Condensed', sans-serif !important; font-weight: 600 !important; }
 #mobile-portrait-viewport .prime-checkout button,
 #mobile-portrait-viewport .prime-checkout button :is(span, strong, small, p, div) {
@@ -2585,14 +2585,14 @@ h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title
 #mobile-portrait-viewport .prime-submission { display: grid; gap: 10px; min-width: 0; color: #081c3a; background: #fff; }
 #mobile-portrait-viewport .prime-submission__success { text-align: center; padding: 4px 0; }
 #mobile-portrait-viewport .prime-submission__success > svg { display: block; width: 40px; height: 40px; margin: 0 auto 8px; color: #07966b; }
-#mobile-portrait-viewport .prime-submission :is(h3,h4) { margin: 0; font-family: 'Roboto Condensed', sans-serif !important; font-weight: 600 !important; text-transform: uppercase; }
+#mobile-portrait-viewport .prime-submission :is(h3,h4) { margin: 0; font-family: 'Roboto Condensed', sans-serif !important; font-weight: 400 !important; text-transform: uppercase; }
 #mobile-portrait-viewport .prime-submission h3 { font-size: 17px; line-height: 1.2; }
 #mobile-portrait-viewport .prime-submission h4 { font-size: 12px; line-height: 1.35; }
-#mobile-portrait-viewport .prime-submission p { margin: 5px 0 0; font-family: 'Lato', sans-serif !important; font-weight: 400 !important; font-size: 12px; line-height: 1.45; color: #475569; }
+#mobile-portrait-viewport .prime-submission p { margin: 5px 0 0; font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 400 !important; font-size: 12px; line-height: 1.45; color: #475569; }
 #mobile-portrait-viewport .prime-submission__table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
 #mobile-portrait-viewport .prime-submission__table :is(th,td) { padding: 9px 8px; border-bottom: 1px solid #dce2e9; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-#mobile-portrait-viewport .prime-submission__table th { width: 42%; font-family: 'Lato', sans-serif !important; font-weight: 600 !important; color: #475569; text-transform: uppercase; }
-#mobile-portrait-viewport .prime-submission__table td { font-family: 'Lato', 'Lato', sans-serif !important; font-weight: 600 !important; color: #081c3a; font-variant-numeric: tabular-nums; }
+#mobile-portrait-viewport .prime-submission__table th { width: 42%; font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 600 !important; color: #475569; text-transform: uppercase; }
+#mobile-portrait-viewport .prime-submission__table td { font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 600 !important; color: #081c3a; font-variant-numeric: tabular-nums; }
 #mobile-portrait-viewport .prime-submission > .prime-submission__table tr:first-child td { color: #1254b5; }
 #mobile-portrait-viewport .prime-submission .prime-submission__estimate { margin-top: -5px; font-size: 11px; }
 #mobile-portrait-viewport .prime-submission__payment { padding: 9px 10px; border-left: 2px solid #1254b5; background: #f3f5f8; }
@@ -2741,7 +2741,7 @@ h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title
 #mobile-portrait-viewport.admin-viewport .admin-shell .command-header-queue { transform: translateY(-0.6px); }
 #mobile-portrait-viewport :is(.prime-shopfront-global-header,.prime-admin-global-header) .prime-queue-monitor strong,
 #mobile-portrait-viewport.admin-viewport .admin-shell .command-header-queue strong {
-  font-family: 'Lato', sans-serif !important;
+  font-family: 'Lato Condensed', 'Lato', sans-serif !important;
   font-weight: 700 !important;
   font-size: 13px !important;
 }
@@ -2814,8 +2814,8 @@ h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title
 #mobile-portrait-viewport .prime-product-card__action { width: 28px !important; height: 28px !important; padding: 0 !important; }
 
 /* Shared PRIME shell: cool-gray workspace, white surfaces, and navy framing. */
-html,
-body,
+html, body { background-color: #020617 !important; }
+
 #mobile-portrait-viewport,
 #mobile-portrait-viewport .prime-shopfront-shell,
 #mobile-portrait-viewport .prime-shopfront-shell > main,

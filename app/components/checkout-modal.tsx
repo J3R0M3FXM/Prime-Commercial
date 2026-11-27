@@ -1661,6 +1661,8 @@ export default function CheckoutModal({
             </div>
           </div>
 
+          {currentStep < 6 && <span className="text-gray-500 font-mono" aria-label="Checkout progress">{Math.min(currentStep, 4)}/4</span>}
+
           <button
             onClick={onClose}
             className="p-2 rounded-none text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"

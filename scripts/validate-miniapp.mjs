@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 function run(command, args, label, summarize = false) {
@@ -16,6 +16,19 @@ function run(command, args, label, summarize = false) {
   console.log('PASS: ' + label);
 }
 
+// Live checks require owner credentials or create an isolated cloud Worker; keep them explicit.
+const liveOnlyTests = new Set([
+  'test-native-gateway-cloud-runtime.mjs',
+  'test-native-module-batch-live.mjs',
+  'test-native-pos-live-latency.mjs',
+]);
+const validationSource = readFileSync(new URL(import.meta.url), 'utf8');
+for (const file of readdirSync('scripts').filter(file => /^test-.*\.mjs$/.test(file))) {
+  if (!liveOnlyTests.has(file) && !validationSource.includes("['scripts/" + file + "']")) {
+    throw new Error('Regression missing from release gate: ' + file);
+  }
+}
+console.log('PASS: regression inventory (only credentialed live tests excluded)');
 run('git', ['diff', '--check'], 'diff whitespace');
 for (const directory of ['tgcloud/lib', 'tgcloud/endpoints', 'tgcloud/handlers','automation']) {
   for (const file of readdirSync(directory).filter(file => file.endsWith('.js'))) {
@@ -97,6 +110,7 @@ run('node', ['scripts/test-device-security-ui.mjs'], 'device security customer a
 run('node', ['scripts/test-media.mjs'], 'media upload/gallery/offline/playlist safety');
 run('node', ['scripts/test-secretary-ui.mjs'], 'Secretary configurator layout/navigation/save regressions');
 run('node', ['scripts/test-secretary-broadcast.mjs'], 'Secretary broadcast authorization and duplicate-send safety');
+run('node', ['scripts/test-story-campaigns.mjs'], 'Story campaigns and confirmed group photo delivery');
 run('node', ['scripts/test-broadcast-video-ui.mjs'], 'Broadcast video upload, caption and send locks');
 run('node', ['scripts/test-broadcast-post-ui.mjs'], 'Broadcast edit/delete controls and recovery');
 run('node', ['scripts/test-admin-portrait.mjs'], 'Admin portrait and configuration preservation');

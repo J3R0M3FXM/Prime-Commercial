@@ -7,13 +7,14 @@ const calls = { stories: [], groups: [] };
 let storyError = null;
 let groupError = null;
 let rights = true;
+let confirmPhoto = true;
 const api = {
   getBusinessConnection: async () => ({ is_enabled:true, user:{is_premium:true}, rights: { can_manage_stories: rights } }),
   getChat: async ({ chat_id }) => ({ id: -1001234567890, type: chat_id === '@primegroup' ? 'supergroup' : 'private' }),
   getMe: async () => ({ id:12345 }),
   getChatMember: async () => ({ status:'administrator' }),
   postStory: async request => { calls.stories.push(request); if (storyError) throw storyError; return { id: calls.stories.length }; },
-  sendMessage: async request => { calls.groups.push(request); if (groupError) throw groupError; return { message_id: calls.groups.length }; },
+  sendPhoto: async request => { calls.groups.push(request); if (groupError) throw groupError; return { message_id: calls.groups.length, photo: confirmPhoto ? [{ file_id: "confirmed-photo" }] : [] }; },
 };
 const db = {
   run: async (sql, params = {}) => {
@@ -52,6 +53,8 @@ const result = await campaign.dispatchStoryCampaigns();
 assert.deepEqual(result,{stories:1,messages:1,uncertain:0});
 assert.equal(calls.stories[0].business_connection_id,'business-1');
 assert.equal(calls.stories[0].content.type,'photo');
+assert.deepEqual(calls.groups[0].photo,{bytes:second.photo});
+assert.equal(calls.groups[0].caption,second.groupMessage);
 assert.deepEqual(calls.groups[0].reply_markup.inline_keyboard,[[{text:'Shop',url:'https://example.com/shop'}]]);
 assert.deepEqual(await campaign.dispatchStoryCampaigns(),{stories:0,messages:0,uncertain:0});
 const failed = {...base,id:'campaign-0000000004'};
@@ -73,3 +76,16 @@ assert.equal(status.storyStatus,'sent');
 assert.equal(status.groupStatus,'uncertain');
 assert.equal((await campaign.dispatchStoryCampaigns()).messages,0);
 console.log('Story campaigns: validation, permission, idempotency, cancellation, delivery, and uncertain-send guards passed.');
+
+groupError = null;
+confirmPhoto = false;
+const unconfirmed = {...base,id:'campaign-0000000006'};
+await campaign.createStoryCampaign(unconfirmed,'staff-1');
+sqlite.prepare('UPDATE secretary_story_campaigns SET publish_at=:publish WHERE id=:id').run({':publish':now-1,':id':unconfirmed.id});
+assert.deepEqual(await campaign.dispatchStoryCampaigns(),{stories:1,messages:0,uncertain:1});
+const unconfirmedStatus = (await campaign.listStoryCampaigns()).find(row => row.id===unconfirmed.id);
+assert.equal(unconfirmedStatus.groupStatus,'uncertain');
+const attempts = calls.groups.length;
+assert.deepEqual(await campaign.dispatchStoryCampaigns(),{stories:0,messages:0,uncertain:0});
+assert.equal(calls.groups.length,attempts,'An unconfirmed photo must not be resent automatically');
+console.log('PASS: group photo payload and missing-photo confirmation recovery.');
