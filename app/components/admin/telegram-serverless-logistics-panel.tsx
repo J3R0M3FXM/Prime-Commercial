@@ -276,7 +276,7 @@ export default function TelegramServerlessLogisticsPanel({ onBack, initialSectio
               <div className="space-y-2 px-3 pb-3">
                 {courierForm.pricingBands.map((band,index)=>{
                   const fromKm=index===0?"0":courierForm.pricingBands[index-1].toKm;
-                  return <div key={index} className="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-1.5">
+                  return <div key={index} className="courier-rate-band grid items-end gap-2">
                     <label className="serverless-field">From · km<input value={fromKm} readOnly aria-label={`Band ${index+1} start distance`}/></label>
                     <label className="serverless-field">To · km<input type="number" min="0.01" step="0.01" placeholder={index===courierForm.pricingBands.length-1?"No end":"Required"} value={band.toKm} onChange={(e)=>setCourierForm((current)=>({...current,pricingBands:current.pricingBands.map((item,i)=>i===index?{...item,toKm:e.target.value}:item)}))}/></label>
                     <label className="serverless-field">₱ / km<input required type="number" min="0" step="0.01" value={band.ratePerKm} onChange={(e)=>setCourierForm((current)=>({...current,pricingBands:current.pricingBands.map((item,i)=>i===index?{...item,ratePerKm:e.target.value}:item)}))}/></label>

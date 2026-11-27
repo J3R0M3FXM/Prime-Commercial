@@ -44,11 +44,11 @@ export default function TelegramServerlessSystemPanel({ onBack }: { onBack: () =
   const checkSystem = async () => {
     setCheckingSystem(true);
     const probes: Array<{ name: string; endpoint: string; input?: Record<string, unknown>; summarize: (value: any) => string }> = [
-      { name: "Backend and database", endpoint: "health", summarize: (value) => value?.ok && value?.database === "ok" ? "Service and database responded" : "Service or database check failed" },
+      { name: "Admin connection", endpoint: "getTelegramSession", summarize: (value) => value?.authenticated && value?.isAdmin ? "Verified Admin session responded" : "Unexpected response" },
       { name: "Receipt OCR settings", endpoint: "manageOcrSettings", input: { action: "status" }, summarize: (value) => value?.provider ? `${value.provider}; configuration status received` : "Unexpected response" },
-      { name: "Address service settings", endpoint: "manageGeoapifySettings", input: { action: "status" }, summarize: (value) => value && typeof value.configured === "boolean" ? (value.configured ? "Provider key configured" : "Provider key not configured") : "Unexpected response" },
+      { name: "Address service settings", endpoint: "manageTomtomSettings", input: { action: "status" }, summarize: (value) => value && typeof value.configured === "boolean" ? (value.configured ? "Provider key configured" : "Provider key not configured") : "Unexpected response" },
       { name: "IP location settings", endpoint: "manageIplocateSettings", input: { action: "status" }, summarize: (value) => value && typeof value.configured === "boolean" ? (value.configured ? "Provider key configured" : "Provider key not configured") : "Unexpected response" },
-      { name: "Product catalog", endpoint: "getCatalog", summarize: (value) => Array.isArray(value) ? `${value.length} active product${value.length === 1 ? "" : "s"}` : "Unexpected response" },
+      { name: "Product catalog", endpoint: "getCatalog", input: { resolveMedia: false }, summarize: (value) => Array.isArray(value) ? `${value.length} active product${value.length === 1 ? "" : "s"}` : "Unexpected response" },
       { name: "Delivery options", endpoint: "getPublicCouriers", summarize: (value) => Array.isArray(value) ? `${value.length} active option${value.length === 1 ? "" : "s"}` : "Unexpected response" },
       { name: "Payment methods", endpoint: "getPublicPaymentMethods", summarize: (value) => Array.isArray(value) ? `${value.length} active method${value.length === 1 ? "" : "s"}` : "Unexpected response" },
       { name: "Checkout charges", endpoint: "getPublicCharges", summarize: (value) => Array.isArray(value) ? `${value.length} active charge${value.length === 1 ? "" : "s"}` : "Unexpected response" },
@@ -63,7 +63,7 @@ export default function TelegramServerlessSystemPanel({ onBack }: { onBack: () =
         try {
           const value = await callServerless<any>(probe.endpoint, probe.input || {}, 15_000);
           const detail = probe.summarize(value);
-          if (detail === "Service or database check failed" || detail === "Unexpected response") throw new Error(detail);
+          if (detail === "Unexpected response") throw new Error(detail);
           return { name: probe.name, status: "ok" as const, ms: Math.round(performance.now() - started), detail };
         } catch (error: any) {
           return { name: probe.name, status: "error" as const, ms: Math.round(performance.now() - started), detail: error?.message || "Request failed" };
@@ -154,9 +154,9 @@ export default function TelegramServerlessSystemPanel({ onBack }: { onBack: () =
     }
   };
 
-  return <main className="min-h-screen bg-slate-50 px-3 pb-8 pt-20 text-slate-900">
+  return <main className="serverless-admin-panel serverless-system-panel text-slate-900">
     <div className="mx-auto max-w-[430px] space-y-4">
-      <header className="flex items-center gap-3 border bg-white p-4">
+      <header className="serverless-panel-header flex items-center gap-3 border bg-white p-4">
         <button type="button" onClick={onBack} className="border p-2" aria-label="Back to Admin"><ArrowLeft className="h-5 w-5" /></button>
         <div><p className="text-xs font-bold uppercase tracking-wider text-emerald-800">System module</p><h1 className="text-xl font-bold">{activeSection === "diagnostics" ? "Diagnostics" : "API"}</h1></div>
       </header>

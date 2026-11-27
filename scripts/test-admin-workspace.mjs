@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {JSDOM} from 'jsdom';
+import {build} from 'rolldown';
+import postcss from 'postcss';
+const require=createRequire(import.meta.url);
+process.on('uncaughtException',error=>{console.error(String(error.stack||error).replace(/data:text\/javascript;base64,[^\s)]+/g,'[bundled UI fixture]'));process.exit(1);});
+const dom=new JSDOM('<div id="mobile-portrait-viewport" class="admin-viewport"><div id="root"></div></div>',{url:'https://example.test/admin'});
+for(const key of ['window','document','navigator','HTMLElement','HTMLInputElement','Event','MouseEvent'])Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true});
+globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+globalThis.requestAnimationFrame=callback=>setTimeout(callback,0);
+globalThis.cancelAnimationFrame=clearTimeout;
+const calls=[];
+let rejectSession=false;
+globalThis.__workspaceRpc=async(name,input={})=>{
+ calls.push({name,input});
+ if(name==='getTelegramSession')return {authenticated:!rejectSession,isAdmin:!rejectSession};
+ if(name==='getPublicOrderQueue')return {pending:0,processing:0,completed:0};
+ if(name==='manageOrders')return {orders:[]};
+ if(name==='manageOcrSettings')return {provider:'ocr_space',ocrSpaceConfigured:true,googleVisionConfigured:false};
+ if(name==='manageIplocateSettings'||name==='manageTomtomSettings')return {configured:true};
+ if(name==='manageCouriers')return [{id:'courier-1',name:'Existing Courier',type:'own_delivery',baseFare:50,isActive:true,pricingBands:[{fromKm:0,toKm:null,ratePerKm:10}]}];
+ if(['getCatalog','getPublicCouriers','getPublicPaymentMethods','getPublicCharges','getActivePromos','manageProducts','manageWarehouses'].includes(name))return [];
+ throw Error('Unexpected request '+name);
+};
+async function bundle(entry,stubPanels=false){
+ const output=await build({input:resolve(entry),platform:'node',write:false,tsconfig:false,transform:{jsx:{runtime:'automatic'}},resolve:{alias:{'@':process.cwd()}},onLog(level,log,handler){if(!['MODULE_LEVEL_DIRECTIVE','INEFFECTIVE_DYNAMIC_IMPORT'].includes(log.code))handler(level,log);},plugins:[{
+ name:'workspace-fixtures',
+ resolveId(id,importer){
+  if(stubPanels&&importer?.endsWith('/app/admin/page.tsx')&&((id.includes('/admin/')&&!id.endsWith('native-runtime-gate'))||id.endsWith('support-tickets')))return '\0panel:'+id;
+  if(id.includes('telegram-serverless-client'))return '\0bridge';
+  if(id.endsWith('warehouse-map'))return '\0map';
+  if(stubPanels&&(id.includes('prime-identity-header')||id.includes('prime-order-queue')))return '\0header';
+  if(id==='react'||id.startsWith('react/')||id==='lucide-react'||id==='motion/react')return {id:pathToFileURL(require.resolve(id)).href,external:true};
+  if(id.endsWith('?inline'))return '\0inline:'+resolve(id.replace(/^@\//,''));
+  if(id.endsWith('.css'))return '\0css';
+ },
+ load(id){
+  if(id.startsWith('\0panel:'))return `import React from 'react';export default function Panel({onBack}){return <main className="serverless-admin-panel"><h1>${id.slice(7).split('/').at(-1)}</h1><button onClick={onBack}>Back to Admin</button></main>}`;
+  if(id==='\0header')return 'export default function Header(){return null}';
+  if(id==='\0bridge')return 'export const callServerless=(name,input)=>globalThis.__workspaceRpc(name,input);export const getTelegramServerlessSession=()=>globalThis.__workspaceRpc("getTelegramSession");export const resolveTelegramMedia=async value=>value;export const uploadStaffImage=async()=>{throw Error("Unexpected upload")};';
+  if(id==='\0css')return '';
+  if(id==='\0map')return 'export default function Map(){return null}';
+  if(id.startsWith('\0inline:'))return 'export default '+JSON.stringify('data:image/svg+xml;base64,'+readFileSync(id.slice(8).replace(/\?inline$/,'')).toString('base64'));
+ },
+ transform(code,id){if(id.startsWith('\0panel:'))return {code:require('typescript').transpileModule(code,{compilerOptions:{jsx:require('typescript').JsxEmit.ReactJSX,module:require('typescript').ModuleKind.ESNext}}).outputText};}
+ }],output:{format:'esm'}});
+ return (await import('data:text/javascript;base64,'+Buffer.from(output.output[0].code).toString('base64'))).default;
+}
+const {act,createElement}=await import('react');const {createRoot}=await import('react-dom/client');
+const root=createRoot(document.getElementById('root'));
+const Admin=await bundle('app/admin/page.tsx',true);
+await act(async()=>root.render(createElement(Admin)));
+const tiles=()=>[...document.querySelectorAll('.prime-admin-tool-list button')];
+assert.equal(tiles().length,16,'Every module must remain available');
+const names=tiles().map(button=>button.querySelector('strong').textContent);
+for(const name of names){
+ await act(async()=>tiles().find(button=>button.querySelector('strong').textContent===name).click());
+ assert.ok(document.querySelector('.prime-admin-app > .serverless-admin-panel'),`${name} uses the shared portrait shell`);
+ await act(async()=>[...document.querySelectorAll('button')].find(button=>button.textContent==='Back to Admin').click());
+ assert.equal(tiles().length,16);
+}
+const search=document.querySelector('input[aria-label="Find Admin module"]');
+async function type(value){await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value').set.call(search,value);search.dispatchEvent(new Event('input',{bubbles:true}));});}
+const reads=calls.length;
+await type('sms');assert.equal(tiles().length,1);assert.match(tiles()[0].textContent,/Payments/);
+await type('FaQ');assert.equal(tiles().length,1);assert.match(tiles()[0].textContent,/Support/);
+await type('not-a-real-module');assert.equal(tiles().length,0);assert.match(document.body.textContent,/No matching workspace/);
+assert.equal(calls.length,reads,'Module search must not issue backend requests');
+await act(async()=>[...document.querySelectorAll('button')].find(button=>button.textContent==='Clear search').click());assert.equal(tiles().length,16);
+await act(async()=>root.unmount());
+const systemRoot=createRoot(document.getElementById('root'));const System=await bundle('app/components/admin/telegram-serverless-system-panel.tsx');
+await act(async()=>systemRoot.render(createElement(System,{onBack(){}})));
+assert.ok(document.querySelector('main.serverless-admin-panel.serverless-system-panel'),'System must participate in the bounded scrolling shell');
+await act(async()=>[...document.querySelectorAll('[role=tab]')].find(button=>button.textContent==='API').click());
+assert.match(document.body.textContent,/TomTom/);assert.match(document.body.textContent,/IPLocate/);
+await act(async()=>[...document.querySelectorAll('[role=tab]')].find(button=>button.textContent==='Diagnostics').click());
+const runDiagnostics=()=>document.querySelector('[aria-label="Run read-only system checks"]');
+assert.ok(runDiagnostics());await act(async()=>runDiagnostics().click());
+assert.match(document.body.textContent,/Verified Admin session responded/);
+assert.equal(calls.some(call=>call.name==='health'||call.name==='manageGeoapifySettings'),false,'Native diagnostics must use supported current-provider endpoints');
+assert.ok(calls.some(call=>call.name==='getCatalog'&&call.input.resolveMedia===false),'Diagnostics must avoid eager media resolution');
+rejectSession=true;await act(async()=>runDiagnostics().click());
+assert.match(document.body.textContent,/Unexpected response/,'A denied session must show a diagnostic failure');
+await act(async()=>systemRoot.unmount());
+const logisticsRoot=createRoot(document.getElementById('root'));const Logistics=await bundle('app/components/admin/telegram-serverless-logistics-panel.tsx');rejectSession=false;
+await act(async()=>logisticsRoot.render(createElement(Logistics,{onBack(){},initialSection:'courier'})));
+await act(async()=>document.querySelector('[aria-label="Edit Existing Courier"]').click());
+assert.ok(document.querySelector('.courier-rate-band input[readonly]'),'Existing distance bands remain editable in the compact form');
+assert.match(document.querySelector('[role=dialog]').textContent,/Save Courier/);
+await act(async()=>logisticsRoot.unmount());
+const css=readFileSync('app/admin/admin-portrait.css','utf8');const rules=postcss.parse(css);
+for(const rule of rules.nodes.filter(node=>node.type==='rule'&&node.selector.includes('.pos-categories')&&!node.selector.includes('button'))){assert.equal(rule.nodes.find(node=>node.prop==='overflow-x')?.value,'hidden','POS categories may not create a horizontal scroller');}
+assert.match(css,/\.courier-rate-band\s*\{[^}]*grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
+console.log('PASS: all 16 dashboard routes and back navigation, local module/submodule search, System API/diagnostics success and failure, current native endpoints, existing courier editor and vertical layout contracts.');

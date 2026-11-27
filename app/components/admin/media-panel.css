@@ -12,9 +12,10 @@
 }
 #mobile-portrait-viewport.admin-viewport .prime-media-admin .serverless-panel-header {
   gap: 8px;
-  padding: 0 0 12px;
-  border: 0;
-  background: transparent;
+  padding: 10px;
+  border: 1px solid #e0e7ef;
+  border-radius: 12px;
+  background: #fff;
   flex-wrap: wrap;
 }
 .prime-media-admin .serverless-panel-header__copy { flex: 1; min-width: 100px; }

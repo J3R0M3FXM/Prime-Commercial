@@ -118,7 +118,7 @@ export default function TelegramServerlessNotificationsPanel({ onBack }: { onBac
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 px-3 pb-8 pt-20 text-slate-900">
+    <main className="serverless-admin-panel serverless-notifications-panel text-slate-900">
       <div className="mx-auto max-w-[500px] space-y-4">
         <header className="flex items-center gap-3 border bg-white p-4">
           <button type="button" onClick={onBack} className="border p-2" aria-label="Back to Admin">

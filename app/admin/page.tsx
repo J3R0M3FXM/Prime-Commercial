@@ -4,7 +4,7 @@ import NativeRuntimeGate from '@/app/components/admin/native-runtime-gate';
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { matchesAdminOrderFilter } from "@/lib/admin-order-filters";
-import { FolderOpen, Boxes, ChevronRight, CreditCard, Film, Layers, Package, Receipt, Send, ShoppingBag, Sliders, Tag, Truck, User, Users, ClipboardList } from "lucide-react";
+import { FolderOpen, Boxes, ChevronRight, CreditCard, Film, Layers, Package, Receipt, Send, ShoppingBag, Sliders, Tag, Truck, User, Users, ClipboardList, Search } from "lucide-react";
 import AssetLibraryPanel from "@/app/components/admin/asset-library-panel";
 import TelegramServerlessCatalogPanel from "@/app/components/admin/telegram-serverless-catalog-panel";
 import TelegramServerlessCustomersPanel from "@/app/components/admin/telegram-serverless-customers-panel";
@@ -43,6 +43,7 @@ export default function AdminPage() {
   const [authAttempt, setAuthAttempt] = useState(0);
   const [connectionFailed, setConnectionFailed] = useState(false);
   const [checking, setChecking] = useState(true); const [bootProgress, setBootProgress] = useState(10); const [authorized, setAuthorized] = useState(false); const [screen, setScreen] = useState<Screen>(() => new URLSearchParams(window.location.search).get('view')==='pos'?{module:'pos'}:null); const [logisticsSection, setLogisticsSection] = useState<"warehouse" | "courier">("warehouse");
+  const [moduleSearch, setModuleSearch] = useState("");
   const [publicOrderQueue, setPublicOrderQueue] = useState<PublicOrderQueue | null>(null);
   const [dashboardOrders, setDashboardOrders] = useState<any[] | null>(null);
   const [lowStockCount, setLowStockCount] = useState<number | null>(null);
@@ -120,6 +121,53 @@ export default function AdminPage() {
     { title: "Customers & Content", ids: ["customers", "visitors", "assets", "media", "broadcast", "support"] },
     { title: "Rules & System", ids: ["payments", "charges", "promos", "system"] },
   ];
-  const dashboard = <main className="admin-shell mx-auto flex min-h-screen w-full max-w-[430px] flex-col bg-slate-50 text-slate-900"><section className="admin-content admin-command-home flex-1"><div className="admin-module-launcher__heading"><div><div className="admin-eyebrow">Command Center</div><h1>Admin Operations</h1><p>Live operational signals and workspaces.</p></div><span className="admin-module-launcher__count">Live</span></div><div className="prime-admin-kpis" aria-label="Live operations"><button type="button" onClick={() => setScreen({ module: "orders", filter: "payment-review" })}><span>Payment Review</span><strong>{dashboardOrders === null ? "—" : paymentReviewCount}</strong><small>Open orders · server data</small></button><button type="button" onClick={() => setScreen({ module: "orders", filter: "ready-dispatch" })}><span>Ready to Dispatch</span><strong>{dashboardOrders === null ? "—" : readyCount}</strong><small>Open orders · server data</small></button><button type="button" onClick={() => open("inventory")}><span>Low stock ≤5</span><strong>{lowStockCount ?? "—"}</strong><small>Active products · server data</small></button></div>{moduleGroups.map((group) => <section className="prime-admin-tool-group" key={group.title}><h2>{group.title}</h2><div className="prime-admin-tool-list">{group.ids.map((id) => { const item = modules.find((module) => module.id === id); if (!item) return null; const Icon = item.icon; return <button key={id} type="button" onClick={() => open(id)}><span className="prime-admin-tool-icon" style={{ color: item.accent }}><Icon aria-hidden="true" /></span><span><strong>{item.name}</strong><small>{item.description}</small></span><ChevronRight aria-hidden="true" /></button>; })}</div></section>)}</section></main>;
+  const searchTerms: Record<ModuleId, string> = {
+    orders: "receipt payment review dispatch refunds tracking", pos: "sale ticket invoice customer delivery billing",
+    products: "catalog variant photo", inventory: "stock reservations", warehouse: "address map dispatch",
+    couriers: "delivery pricing distance rate bands", customers: "account points credit tiers device fingerprints",
+    visitors: "enrollment identity device", payments: "methods bank wallet qr payment links sms bridge",
+    charges: "fees schedule", promos: "voucher discounts eligibility rewards", assets: "upload image video files",
+    media: "gallery categories takedown", broadcast: "secretary flows menus simulator broadcast stories schedule",
+    support: "tickets faq replies attachments", system: "diagnostics api tomtom ocr iplocate",
+  };
+  const query = moduleSearch.trim().toLowerCase();
+  const visibleGroups = moduleGroups.map(group => ({ ...group, ids: group.ids.filter(id => {
+    const item = modules.find(item => item.id === id)!;
+    return `${item.name} ${item.description} ${group.title} ${searchTerms[id]}`.toLowerCase().includes(query);
+  }) })).filter(group => group.ids.length);
+  const matchCount = visibleGroups.reduce((total, group) => total + group.ids.length, 0);
+  const dashboard = (
+    <main className="admin-shell mx-auto flex min-h-screen w-full max-w-[430px] flex-col bg-slate-50 text-slate-900">
+      <section className="admin-content admin-command-home flex-1">
+        <div className="admin-module-launcher__heading">
+          <div><div className="admin-eyebrow">Command Center</div><h1>Admin Operations</h1><p>Manage your store in one workspace.</p></div>
+          <span className="admin-module-launcher__count">Live</span>
+        </div>
+        <div className="prime-admin-kpis" aria-label="Live operations">
+          <button type="button" onClick={() => setScreen({ module: "orders", filter: "payment-review" })}><span>Payment Review</span><strong>{dashboardOrders === null ? "—" : paymentReviewCount}</strong><small>Open orders · server data</small></button>
+          <button type="button" onClick={() => setScreen({ module: "orders", filter: "ready-dispatch" })}><span>Ready to Dispatch</span><strong>{dashboardOrders === null ? "—" : readyCount}</strong><small>Open orders · server data</small></button>
+          <button type="button" onClick={() => open("inventory")}><span>Low stock ≤5</span><strong>{lowStockCount ?? "—"}</strong><small>Active products · server data</small></button>
+        </div>
+        <label className="serverless-search admin-module-search">
+          <Search aria-hidden="true" className="h-4 w-4" />
+          <input type="search" aria-label="Find Admin module" placeholder="Find a module or tool…" value={moduleSearch} onChange={event => setModuleSearch(event.target.value)} />
+        </label>
+        {query && <p className="admin-module-search-status text-xs text-slate-500" role="status">{matchCount} {matchCount === 1 ? "workspace" : "workspaces"} found</p>}
+        {visibleGroups.map(group => (
+          <section className="prime-admin-tool-group" key={group.title} aria-label={group.title}>
+            <h2>{group.title}</h2>
+            <div className="prime-admin-tool-list">
+              {group.ids.map(id => {
+                const item = modules.find(item => item.id === id)!;
+                const Icon = item.icon;
+                return <button key={id} type="button" onClick={() => open(id)}><span className="prime-admin-tool-icon" style={{ color: item.accent }}><Icon aria-hidden="true" /></span><span><strong>{item.name}</strong><small>{item.description}</small></span><ChevronRight aria-hidden="true" /></button>;
+              })}
+            </div>
+          </section>
+        ))}
+        {!matchCount && <div className="serverless-empty" role="status"><p>No matching workspace.</p><button type="button" className="serverless-action mt-2" onClick={() => setModuleSearch("")}>Clear search</button></div>}
+      </section>
+    </main>
+  );
   return withAdminShell(dashboard);
 }
