@@ -122,6 +122,7 @@ run('node', ['scripts/test-receipt-cache-upgrade.mjs'], 'Cached receipt evidence
 run('node', ['scripts/test-receipt-binding.mjs'], 'Receipt scan authority and stale SMS clearing');
 run('node', ['scripts/test-payment-evidence.mjs'], 'Exact receipt and payment SMS reference rules');
 run('node', ['cloudflare/prime-media/test-sms-bridge.mjs'], 'SMS pairing, ingestion and revocation');
+run('python', ['-B', 'cloudflare/prime-media/test-bucket-cors.py'], 'Android R2 bucket CORS preservation');
 run('node', ['cloudflare/prime-media/test-worker.mjs'], 'R2 Worker auth/metadata/range/unpublish safety');
 run('python', ['-B', '-c', `import runpy
 m = runpy.run_path('cloudflare/prime-media/update-worker.py')['metadata']
