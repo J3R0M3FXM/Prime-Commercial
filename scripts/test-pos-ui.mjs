@@ -32,6 +32,8 @@ assert.equal(window.getComputedStyle(document.querySelector('.pos-product-list')
 assert.equal(window.getComputedStyle(document.querySelector('.pos-header')).height,'auto','POS header must grow with wrapped mobile content');
 assert.equal(window.getComputedStyle(document.querySelector('.pos-header')).minHeight,'48px');
 assert.equal(window.getComputedStyle(document.querySelector('.pos-categories')).overflowX,'hidden','Categories wrap instead of scrolling horizontally');
+assert.equal(window.getComputedStyle(document.querySelector('.pos-categories')).gridTemplateColumns.replaceAll('px','').replaceAll(' ',''),'repeat(4,minmax(0,1fr))','Four category buttons per row');
+const categoryButtons=[...document.querySelectorAll('.pos-categories button')];assert.ok(categoryButtons.every(node=>node.style.backgroundColor),'Every category has a filled color');assert.notEqual(categoryButtons[0].style.backgroundColor,categoryButtons[1].style.backgroundColor);assert.equal(button('Drinks').getAttribute('aria-pressed'),'true');assert.equal(window.getComputedStyle(button('Drinks')).color,'rgb(16, 36, 58)','Dark text remains readable on the bright selected fill');
 await act(async()=>button('Tea').click());
 assert.ok(document.querySelector('[role="dialog"][aria-labelledby="pos-variant-title"]'),'Variants open in a popup');
 assert.ok(document.querySelector('[aria-label="Live product picker"]'),'Catalogue stays visible behind popup');

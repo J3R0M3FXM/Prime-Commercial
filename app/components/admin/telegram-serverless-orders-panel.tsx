@@ -6,6 +6,7 @@ import { formatPHP, formatPHPWhole } from "@/lib/currency";
 import { matchesAdminOrderFilter } from '@/lib/admin-order-filters';
 import { callServerless, getTelegramServerlessSession, resolveTelegramMedia } from "@/lib/telegram-serverless-client";
 import { ReceiptSmsEvidence } from "./sms-bridge-panel";
+import DeliverySlipDialog from "./delivery-slip-dialog";
 import SnapshotLocationMap from "./snapshot-location-map";
 import OrderWorkflowController,{type OrderWorkflow} from './order-workflow-controller';
 
@@ -271,6 +272,7 @@ export default function TelegramServerlessOrdersPanel({
   const [authLoading, setAuthLoading] = useState(true);
   const [orders, setOrders] = useState<ServerlessOrder[]>([]);
   const [detailOrder, setDetailOrder] = useState<ServerlessOrder | null>(null);
+  const [slipOpen, setSlipOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [detailRetry, setDetailRetry] = useState(0);
@@ -387,6 +389,18 @@ export default function TelegramServerlessOrdersPanel({
     return ()=>{active=false;};
   },[authorized,selectedId,detailRetry]);
   const selectedOrder = detailOrder && (detailOrder.id===selectedId || detailOrder.orderNumber===selectedId) ? detailOrder : null;
+  useEffect(() => { setSlipOpen(false); }, [selectedId]);
+  const slip = useMemo(() => selectedOrder ? ({
+    orderNumber: selectedOrder.orderNumber,
+    dateTime: displayDate(selectedOrder.createdAt),
+    receiver: String(selectedOrder.deliveryAddress?.receiverName || selectedOrder.customerName || ""),
+    phone: String(selectedOrder.deliveryAddress?.receiverPhone || selectedOrder.customerPhone || ""),
+    address: [...new Set([addressText(selectedOrder.deliveryAddress), selectedOrder.deliveryAddress?.unitDetails].filter(Boolean))].join(" · "),
+    provider: selectedOrder.courierName,
+    collect: selectedOrder.deliveryAddress?.courierPaymentMode === "upon_delivery"
+      || (!selectedOrder.deliveryAddress?.courierPaymentMode && selectedOrder.payableOnDelivery > 0)
+      ? selectedOrder.payableOnDelivery : null,
+  }) : null, [selectedOrder]);
   const identifierMatches = selectedOrder?.matchingIdentifiers || [];
 
   useEffect(() => {
@@ -720,6 +734,8 @@ export default function TelegramServerlessOrdersPanel({
             <section hidden={orderDetailTab !== "fulfillment"}>
             <details className="serverless-disclosure" open>
               <summary>Delivery Details</summary>
+              <button type="button" disabled={detailLoading || Boolean(detailError)} onClick={() => setSlipOpen(true)} className="m-3 rounded-lg bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-50">Generate Delivery Slip · 38 mm</button>
+              {slipOpen && slip && <DeliverySlipDialog slip={slip} onClose={() => setSlipOpen(false)}/>}
               <div className="serverless-disclosure__body"><div className="serverless-fields text-xs">
                 {copyField("Telegram Name", selectedOrder.telegramName, "telegram-name")}
                 {copyField("Telegram Handle", selectedOrder.telegramUsername ? `@${selectedOrder.telegramUsername}` : "", "telegram-handle")}

@@ -19,6 +19,8 @@ type Customer = { id: string; tgUserId?: string; tgName?: string; tgUsername?: s
 type Courier = { id: string; name: string; isActive?: boolean; calculatedFee?: number; coverageAvailable?: boolean };
 type Tender = { id: string; name: string; isActive?: boolean };
 
+const POS_CATEGORY_COLORS = ['#38bdf8', '#fb923c', '#a3e635', '#c084fc', '#fb7185', '#2dd4bf', '#f472b6'];
+
 const unavailableImage = '/product-image-unavailable.svg';
 
 function productImage(product: Product, variant?: Record<string, any>) {
@@ -382,8 +384,8 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
         <div hidden={workspaceTab !== 'catalog'} className="pos-page" aria-label="Catalog workspace">
           <label className="pos-search"><Search/><input aria-label="Search products" value={search} onChange={event => {setSearch(event.target.value);setSelectedProductId(null);}} placeholder="Search products"/></label>
           <div className="pos-categories" aria-label="Product categories">
-            <button type="button" aria-pressed={!selectedCategory} onClick={() => {setSelectedCategory(null);setSelectedProductId(null);}}>All</button>
-            {categories.map(category => <button key={category} type="button" aria-pressed={selectedCategory === category} onClick={() => {setSelectedCategory(category);setSelectedProductId(null);}}>{category}</button>)}
+            <button type="button" style={{ backgroundColor: "#facc15" }} aria-pressed={!selectedCategory} onClick={() => {setSelectedCategory(null);setSelectedProductId(null);}}>All</button>
+            {categories.map((category, index) => <button key={category} type="button" style={{ backgroundColor: POS_CATEGORY_COLORS[index % POS_CATEGORY_COLORS.length] }} aria-pressed={selectedCategory === category} onClick={() => {setSelectedCategory(category);setSelectedProductId(null);}}>{category}</button>)}
           </div>
           {loading && !products.length ? <div className="pos-empty"><Loader2 className="animate-spin"/><p>Loading products…</p></div> : <section className="pos-card" aria-label="Live product picker">
             <div className="pos-card-heading"><h2>{selectedCategory || 'Products'}</h2><small>{matchingProducts.length} available</small></div>

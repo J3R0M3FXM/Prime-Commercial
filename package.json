@@ -38,6 +38,7 @@
     "@supabase/supabase-js": "^2.116.0",
     "@telegram-apps/sdk": "3.11.8",
     "autoprefixer": "^10.5.6",
+    "jsbarcode": "^3.12.3",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.45.0",
     "mapbox-gl": "3.35.0",
