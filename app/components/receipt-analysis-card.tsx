@@ -28,6 +28,7 @@ export default function ReceiptAnalysisCard({ image, analysis, busy, error, scan
     return () => globalThis.clearInterval(timer);
   }, [busy, scanVersion]);
   const complete = !busy && !error && analysis?.matchStatus === "ANALYSIS_COMPLETED";
+  const extractionUnavailable = complete && analysis?.ocrStatus === "unavailable";
   const progress = complete ? 100 : busy ? Math.min(95, Math.floor(elapsed / RECEIPT_SCAN_PRESENTATION_MS * 95)) : 0;
   const evidence = analysis?.paymentEvidence || {};
   const paidAt = evidence.paidAt ? new Date(evidence.paidAt) : null;
@@ -36,14 +37,15 @@ export default function ReceiptAnalysisCard({ image, analysis, busy, error, scan
   return <div className="space-y-3" aria-label="Receipt image analysis">
     <h3 className="font-heading text-base font-normal text-slate-900">FORENSICS IMAGE ANALYSIS</h3>
     {busy ? <p className="text-sm leading-relaxed text-slate-600">Image analysis is in progress. Please do not refresh or close this page. This could take up to 45 seconds.</p>
-      : <p role="status" className="text-sm text-slate-600">{error ? "Image analysis could not be completed. Re-scan or replace your receipt." : complete ? "Image analysis completed. Review the extracted details below. Staff will verify your payment." : "This saved receipt needs analysis. Select RE-SCAN to continue."}</p>}
+      : <p role="status" className="text-sm text-slate-600">{error ? "Image analysis could not be completed. Re-scan or replace your receipt." : extractionUnavailable ? "Image checks completed, but receipt text extraction failed. Re-scan or keep the original for staff review." : complete ? "Image analysis completed. Review the extracted details below. Staff will verify your payment." : "This saved receipt needs analysis. Select RE-SCAN to continue."}</p>}
+    {extractionUnavailable && <p role="alert" className="text-xs text-amber-800">{analysis?.ocrErrorMessage || "The text scanner is unavailable. No payment details were extracted. Re-scan or replace the receipt; staff can review the original."}</p>}
     <div className={`prime-receipt-analysis-scan ${busy ? "is-scanning" : ""}`} aria-hidden="true">
-      {image ? <img src={image} alt="" /> : <Receipt className="h-20 w-20 text-slate-400" />}
+      {image ? <img key={`${scanVersion}:${image}`} src={image} alt="" style={busy ? { animationDuration: `${RECEIPT_SCAN_PRESENTATION_MS}ms` } : undefined} /> : <Receipt className="h-20 w-20 text-slate-400" />}
       {busy && <span className="prime-receipt-analysis-scan__beam" />}
       {complete && <span className="prime-receipt-analysis-scan__complete"><CheckCircle2 className="h-6 w-6" /></span>}
     </div>
     <div className="space-y-1">
-      <div className="flex justify-between text-xs font-mono text-slate-600"><span>{busy ? elapsed >= RECEIPT_SCAN_PRESENTATION_MS ? "Waiting for analysis results" : "Processing receipt" : complete ? "Analysis complete" : error ? "Analysis interrupted" : "Ready to scan"}</span><span>{progress}%</span></div>
+      <div className="flex justify-between text-xs font-mono text-slate-600"><span>{busy ? elapsed >= RECEIPT_SCAN_PRESENTATION_MS ? "Waiting for analysis results" : "Processing receipt" : extractionUnavailable ? "Image checks complete · text unavailable" : complete ? "Analysis complete" : error ? "Analysis interrupted" : "Ready to scan"}</span><span>{progress}%</span></div>
       <div role="progressbar" aria-label="Receipt analysis progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-600 transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${progress}%` }} /></div>
     </div>
     <div className="grid grid-cols-3 gap-2" aria-label="Receipt actions">

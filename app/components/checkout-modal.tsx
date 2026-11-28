@@ -74,6 +74,7 @@ import OrderSubmissionConfirmation from './order-submission-confirmation';
 import CheckoutPaymentReminder, { DeliveryFeeReminder } from './checkout-payment-reminder';
 import CheckoutPaymentSwitch from './checkout-payment-switch';
 import ReceiptAnalysisCard from './receipt-analysis-card';
+import ReceiptProofPreview from './receipt-proof-preview';
 import { waitForReceiptScanPresentation } from '@/lib/receipt-scan-presentation';
 
 interface CheckoutModalProps {
@@ -1117,8 +1118,11 @@ export default function CheckoutModal({
           data: encoded.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
           contentType: /^data:([^;]+)/.exec(base64Image)?.[1] || "image/jpeg",
         }, 45_000);
-      } catch {
-        textAnalysis = { ocrStatus: "unavailable", receiptOcrVerified: false };
+      } catch (error: any) {
+        textAnalysis = { ocrStatus: "unavailable", receiptOcrVerified: false,
+          ocrErrorCode: String(error?.parameters?.code || error?.code || "OCR_FAILED"),
+          ocrErrorMessage: error?.message || error?.description || "Receipt text extraction failed. Re-scan or keep the image for staff review.",
+        };
       }
       const analysis = {
         ...textAnalysis,
@@ -2981,22 +2985,7 @@ export default function CheckoutModal({
         </div>
       )}
 
-      {/* Upload Proof Preview Modal */}
-      {isPreviewProofOpen && uploadedProofImage && (
-        <div className="fixed inset-0 z-[3200] flex items-center justify-center p-2.5 bg-black/95 backdrop-blur-md animate-in fade-in duration-200">
-          <button 
-            onClick={() => setIsPreviewProofOpen(false)} 
-            className="absolute top-6 right-6 w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <img 
-            src={uploadedProofImage} 
-            alt="Payment Proof Preview" 
-            className="max-w-full max-h-[85vh] object-contain rounded-none shadow-lg"
-          />
-        </div>
-      )}
+      {isPreviewProofOpen && uploadedProofImage && <ReceiptProofPreview image={uploadedProofImage} onClose={() => setIsPreviewProofOpen(false)}/>}
 
       {/* Success Submission Animated Modal */}
       {proofSubmitSuccess && (

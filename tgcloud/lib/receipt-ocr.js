@@ -50,17 +50,30 @@ export async function scanReceipt(data,contentType,customerId) {
     let response;
     if(provider==='taggun')response=await fetch('https://api.taggun.io/api/receipt/v1/verbose/encoded',{method:'POST',headers:{'Content-Type':'application/json',apikey:key},body:JSON.stringify({image:base64,filename:'payment-receipt.'+(contentType==='image/png'?'png':contentType==='image/webp'?'webp':'jpg'),contentType,extractLineItems:false,extractTime:true,incognito:true})});
     else response=await fetch('https://api.ocr.space/parse/image',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',apikey:key},body:'base64Image='+encodeURIComponent('data:'+contentType+';base64,'+base64)+'&OCREngine=2&scale=true&isOverlayRequired=false'});
-    if(!response.ok)throw Error('OCR provider did not complete this scan.');
+    if(!response.ok){
+      const status=Number(response.status);
+      throw new EndpointError(status===401||status===403?'The text scanner API key was rejected. Staff must check OCR settings.':status===429?'The text scanner provider limit was reached. Please retry later.':'The text scanner provider is temporarily unavailable. Please retry later.',{code:status===401||status===403?'OCR_AUTH_FAILED':status===429?'OCR_PROVIDER_LIMIT':'OCR_PROVIDER_UNAVAILABLE'});
+    }
     const result=await response.json();
+    if(provider!=='taggun'&&(result?.IsErroredOnProcessing||Number(result?.OCRExitCode)>=3)){
+      // Provider errors can arrive with HTTP 200. Never return raw error text or keys.
+      const message=JSON.stringify(result?.ErrorMessage||'');
+      const auth=/E550|invalid.*api.*key|api.*key.*invalid/i.test(message);
+      const limit=/limit|quota|requests.*exceed/i.test(message);
+      throw new EndpointError(auth?'The text scanner API key was rejected. Staff must check OCR settings.':limit?'The text scanner provider limit was reached. Please retry later.':'The text scanner could not read this image. Use a clear, upright receipt and re-scan.',{code:auth?'OCR_AUTH_FAILED':limit?'OCR_PROVIDER_LIMIT':'OCR_UNREADABLE'});
+    }
     const rawText=String(provider==='taggun'?result?.text?.text||'':(result?.ParsedResults||[]).map(row=>row.ParsedText||'').join('\n')).slice(0,40000);
-    if(!rawText.trim())throw Error('No readable receipt text was returned.');
+    if(!rawText.trim())throw new EndpointError('No readable text was found. Use a clear, upright receipt and re-scan.',{code:'OCR_UNREADABLE'});
     const paymentEvidence=extractReceiptEvidence(rawText);
     const analysis={receiptScanId:id,receiptImageSha256:hash,receiptOcrVerified:true,ocrProvider:provider,ocrStatus:'complete',paymentEvidence,rawSummary:rawText,analyzedAt:new Date().toISOString(),requiresManualReview:true};
     await db.run(`UPDATE payment_receipt_scans SET status='complete',analysis=:analysis,updated_at=unixepoch() WHERE id=:id`,{':id':id,':analysis':JSON.stringify(analysis)});
     return analysis;
   } catch(error) {
-    await db.run(`UPDATE payment_receipt_scans SET status='failed',updated_at=unixepoch() WHERE id=:id`,{':id':id});
-    throw new EndpointError('Receipt text extraction could not complete. Keep the image for staff review and retry later.',{code:'OCR_FAILED'});
+    const known=['OCR_AUTH_FAILED','OCR_PROVIDER_LIMIT','OCR_PROVIDER_UNAVAILABLE','OCR_UNREADABLE'].includes(String(error?.code||error?.parameters?.code));
+    const code=known?String(error?.code||error?.parameters?.code):'OCR_FAILED';
+    const message=known?String(error.message||error.description||"Receipt text extraction failed. Please retry later."):'Receipt text extraction could not complete. Keep the image for staff review and retry later.';
+    await db.run(`UPDATE payment_receipt_scans SET status='failed',analysis=:analysis,updated_at=unixepoch() WHERE id=:id`,{':id':id,':analysis':JSON.stringify({ocrProvider:provider,ocrErrorCode:code,ocrErrorMessage:message,analyzedAt:new Date().toISOString()})});
+    throw new EndpointError(message,{code});
   }
 }
 export async function bindReceiptAnalysis(data,customerId,client) {
