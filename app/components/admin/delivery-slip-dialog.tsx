@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { renderDeliverySlip, type DeliverySlip } from '@/lib/delivery-slip';
+import { createDeliverySlipImage, type DeliverySlip } from '@/lib/delivery-slip';
+import { documentImageDataUrl } from '@/lib/print-document-image';
 
 type PairedPrinter = {address:string;name:string};
 const ThermalPrint = registerPlugin<{
@@ -12,15 +13,16 @@ const ThermalPrint = registerPlugin<{
 
 export default function DeliverySlipDialog({slip,onClose}:{slip:DeliverySlip;onClose:()=>void}) {
   const [image,setImage]=useState(''),[height,setHeight]=useState(0);
+  const [imageBlob,setImageBlob]=useState<Blob|null>(null);
   const [error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
   const [printers,setPrinters]=useState<PairedPrinter[]>([]),[printer,setPrinter]=useState('');
   const native=Capacitor.isNativePlatform();
   useEffect(()=>{
-    let active=true;setImage('');setHeight(0);setError('');setStatus('');
-    renderDeliverySlip(slip).then(canvas=>{
-      if(active){setImage(canvas.toDataURL('image/png'));setHeight(canvas.height/304*38);}
+    let active=true,url='';setImage('');setImageBlob(null);setHeight(0);setError('');setStatus('');
+    createDeliverySlipImage(slip).then(result=>{
+      if(active){url=URL.createObjectURL(result.blob);setImage(url);setImageBlob(result.blob);setHeight(result.height/result.width*38);}
     }).catch(e=>{if(active)setError(e instanceof Error?e.message:'Unable to generate this delivery slip.');});
-    return()=>{active=false;};
+    return()=>{active=false;if(url)URL.revokeObjectURL(url);};
   },[slip]);
   useEffect(()=>{
     const close=(event:KeyboardEvent)=>{if(event.key==='Escape')onClose();};
@@ -41,10 +43,11 @@ export default function DeliverySlipDialog({slip,onClose}:{slip:DeliverySlip;onC
   async function print(bluetooth=false) {
     setBusy(true);setError('');setStatus('');
     try {
+      if(!imageBlob)throw Error('Generate the delivery slip before printing.');
       if(bluetooth) {
-        await ThermalPrint.printBluetooth({image,address:printer});
+        await ThermalPrint.printBluetooth({image:await documentImageDataUrl(imageBlob),address:printer});
         setStatus('Slip sent to the selected printer.');
-      } else if(native) await ThermalPrint.print({image,heightMm:height,title:'Delivery '+slip.orderNumber});
+      } else if(native) await ThermalPrint.print({image:await documentImageDataUrl(imageBlob),heightMm:height,title:'Delivery '+slip.orderNumber});
       else {
         const popup=window.open('','_blank','width=430,height=700');
         if(!popup)throw Error('Allow pop-ups to open the print dialog.');
