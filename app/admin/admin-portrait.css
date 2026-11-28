@@ -621,3 +621,32 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 .delivery-slip-bluetooth p{color:#475569}
 .delivery-slip-bluetooth label{display:grid;gap:4px}
 .delivery-slip-bluetooth select{min-width:0;width:100%;padding:10px 6px;border:1px solid #cbd5e1;border-radius:8px;background:white}
+
+/* Diagnostics: full-width service directory with shared dividers, no cards. */
+#mobile-portrait-viewport.admin-viewport .prime-admin-app > main.serverless-admin-panel.serverless-system-panel {
+  padding-inline: 4px !important;
+}
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor {
+  width: 100%; padding: 0; margin-inline: 0; border: 0; border-radius: 0; background: #fff;
+}
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-heading {
+  padding: 8px 4px; border-bottom: 1px solid #cbd5e1;
+}
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-list {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0;
+}
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; width: 100%; min-width: 0; min-height: 88px;
+  padding: 8px 5px; margin: 0; border: 0; border-bottom: 1px solid #e2e8f0;
+  border-radius: 0; background: #fff; box-shadow: none; text-align: center;
+}
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service:not(:nth-child(3n)) { border-right: 1px solid #e2e8f0; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-icon { width: 21px; height: 21px; flex: 0 0 21px; margin: 0; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-copy { display: block; min-width: 0; width: 100%; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-name { display: block; min-height: 29px; font: 400 12px/1.2 'Roboto Condensed',sans-serif; overflow-wrap: normal; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-status { display: block; margin-top: 3px; white-space: nowrap; font: 400 11px/1.2 'Lato Condensed','Lato',sans-serif; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor > p { margin: 8px 4px; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel [role=tablist] button,
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel dialog,
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-heading button { border-radius: 0 !important; }

@@ -17,7 +17,7 @@ const monitorIcons: Record<string, typeof Activity> = {
 };
 function MonitorIcon({ name }: { name: string }) {
   const Icon = monitorIcons[name] || Activity;
-  return <Icon aria-hidden="true" className={`mx-auto mb-2 h-7 w-7 ${name.startsWith("Cloudflare") ? "text-orange-500" : "text-blue-600"}`} />;
+  return <Icon aria-hidden="true" className={`prime-monitor-icon ${name.startsWith("Cloudflare") ? "text-orange-500" : "text-blue-600"}`} />;
 }
 
 export default function TelegramServerlessSystemPanel({ onBack }: { onBack: () => void }) {
@@ -233,32 +233,27 @@ export default function TelegramServerlessSystemPanel({ onBack }: { onBack: () =
     <div className="mx-auto max-w-[430px] space-y-4">
       <header className="serverless-panel-header flex items-center gap-3 border bg-white p-4">
         <button type="button" onClick={onBack} className="border p-2" aria-label="Back to Admin"><ArrowLeft className="h-5 w-5" /></button>
-        <div><p className="text-xs font-bold uppercase tracking-wider text-emerald-800">System module</p><h1 className="text-xl font-bold">{activeSection === "diagnostics" ? "Diagnostics" : "API"}</h1></div>
+        <div><h1 id="serverless-system-title" className="text-xl font-bold">{activeSection === "diagnostics" ? "Diagnostics" : "API"}</h1></div>
       </header>
       <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="System submodules">
         <button type="button" role="tab" aria-selected={activeSection === "diagnostics"} onClick={() => { setActiveSection("diagnostics"); setMessage(""); }} className={`border px-3 py-3 text-sm font-bold ${activeSection === "diagnostics" ? "border-slate-900 bg-slate-900 text-white" : "bg-white text-slate-700"}`}>Diagnostics</button>
         <button type="button" role="tab" aria-selected={activeSection === "api"} onClick={() => { setActiveSection("api"); setMessage(""); }} className={`border px-3 py-3 text-sm font-bold ${activeSection === "api" ? "border-slate-900 bg-slate-900 text-white" : "bg-white text-slate-700"}`}>API</button>
       </div>
-      {activeSection === "diagnostics" && <section className="space-y-3 rounded-xl bg-slate-100 p-2" aria-labelledby="serverless-status-heading">
-        <div className="rounded-xl border border-slate-200 bg-white p-3">
-          <p className="font-mono text-[11px] uppercase text-slate-500">System status monitor</p>
-          <h2 id="serverless-status-heading" className="font-normal text-lg">Platform Services &amp; Integrations</h2>
+      {activeSection === "diagnostics" && <section className="prime-monitor" aria-labelledby="serverless-system-title">
+        <div className="prime-monitor-heading">
           <p role="status" className={`mt-2 text-xs ${diagnostics?.some(item => item.status === "error") ? "text-red-700" : "text-emerald-700"}`}>{!lastChecked ? "Checking services…" : diagnostics?.some(item => item.status === "error") ? "Some services need attention" : "All checked services responding"}</p>
           <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-slate-500">
             <span className="font-mono">Auto refresh · 15 seconds<br />{lastChecked ? `Updated ${lastChecked.toLocaleTimeString()}` : "First check in progress"}</span>
-            <button type="button" onClick={() => void checkSystem()} disabled={checkingSystem} aria-label="Run read-only system checks" className="flex min-h-10 items-center gap-1 rounded-lg border px-2 disabled:opacity-50">{checkingSystem ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Refresh</button>
+            <button type="button" onClick={() => void checkSystem()} disabled={checkingSystem} aria-label="Run read-only system checks" className="flex min-h-10 items-center gap-1 border px-2 disabled:opacity-50">{checkingSystem ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Refresh</button>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-1.5 min-[360px]:grid-cols-4">{diagnostics?.map(item => <div key={item.name} className="min-w-0 rounded-xl border border-slate-200 bg-white p-1.5 text-center">
-          <button type="button" onClick={() => setSelectedService(item.name)} className="w-full" aria-label={`View ${item.name} diagnostics`}>
-            <MonitorIcon name={item.name} />
-            <h3 className="min-h-12 break-words text-xs font-normal leading-4">{item.name}</h3>
-            <span className={`mt-2 inline-flex items-center gap-1 rounded-full border px-1 py-1 font-mono text-[10px] ${item.status === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-800"}`}><span aria-hidden="true">●</span>{item.status === "ok" ? (item.label || "Online") : "Failed"}</span>
-          </button>
-        </div>)}</div>
-        <p className="px-1 text-[11px] text-slate-500">Tap a service name for diagnostics. Configuration status does not verify provider availability. Checks pause while this screen is hidden; requests never overlap.</p>
+        <div className="prime-monitor-list">{diagnostics?.map(item => <button key={item.name} type="button" onClick={() => setSelectedService(item.name)} className="prime-monitor-service" aria-label={`View ${item.name} diagnostics`}>
+          <MonitorIcon name={item.name} />
+          <span className="prime-monitor-service-copy"><span className="prime-monitor-service-name">{item.name}</span><span className={`prime-monitor-service-status ${item.status === "ok" ? "text-emerald-800" : "text-red-700"}`}><span aria-hidden="true">●</span> {item.status === "ok" ? (item.label || "Online") : "Failed"}</span></span>
+        </button>)}</div>
+        <p className="px-1 text-[11px] text-slate-500">Tap a service for diagnostic details. Configuration checks show saved setup only.</p>
       </section>}
-      <dialog ref={detailDialog} onClose={() => setSelectedService(null)} onClick={event => { if (event.target === event.currentTarget) detailDialog.current?.close(); }} className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-24px)] max-w-[406px] overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 text-slate-900 backdrop:bg-black/60" aria-labelledby="service-detail-title">
+      <dialog ref={detailDialog} onClose={() => setSelectedService(null)} onClick={event => { if (event.target === event.currentTarget) detailDialog.current?.close(); }} className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-24px)] max-w-[406px] overflow-y-auto rounded-none border border-slate-200 bg-white p-4 text-slate-900 backdrop:bg-black/60" aria-labelledby="service-detail-title">
         <div className="flex items-center justify-between gap-3"><h2 id="service-detail-title" className="text-lg font-normal">{selectedService}</h2><button autoFocus type="button" onClick={() => detailDialog.current?.close()} className="min-h-11 border px-3">Close</button></div>
         {(() => { const item = diagnostics?.find(result => result.name === selectedService); return item ? <div className="mt-4 space-y-3 text-sm"><p className={item.status === "ok" ? "text-emerald-700" : "text-red-700"}>{item.status === "ok" ? (item.label || "Online") : "Failed"}</p><p className="break-words">{item.detail}</p><p className="font-mono">Response time: {item.ms} ms</p><p className="font-mono">Last checked: {lastChecked?.toLocaleString() || "Checking…"}</p><p className="text-xs text-slate-500">Read-only check. Updates every 15 seconds while Diagnostics is visible. Configuration checks confirm saved setup only.</p></div> : <p className="mt-4">Waiting for a diagnostic result.</p>; })()}
       </dialog>
