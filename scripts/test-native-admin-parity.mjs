@@ -8,7 +8,7 @@ const gateway=readFileSync('cloudflare/prime-admin-gateway/src/index.mjs','utf8'
 const allowlist=gateway.match(/const LIVE_ENDPOINTS = new Set\(\[([\s\S]*?)\]\)/)[1];
 const allowed=new Set([...allowlist.matchAll(/'([^']+)'/g)].map(match=>match[1]));
 const deployed=new Set(readdirSync('tgcloud/endpoints').filter(name=>name.endsWith('.js')&&name!=='health.js').map(name=>name.slice(0,-3)));
-assert.deepEqual([...allowed].filter(name=>name!=='getPosBootstrap').sort(),[...deployed].sort(),'Every deployed feature endpoint must be available through the native transport');
+assert.deepEqual([...allowed].filter(name=>!['getPosBootstrap','health'].includes(name)).sort(),[...deployed].sort(),'Every deployed feature endpoint must be available through the native transport');
 const visited=new Set(),calls=new Map();
 function follow(path) {
   if(visited.has(path))return;visited.add(path);

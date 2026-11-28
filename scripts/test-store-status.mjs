@@ -7,12 +7,13 @@ const db = {
  insert() { return { values(value){this.row=value;return this;}, onConflictDoUpdate(){return this;}, async run(){row=this.row;} }; },
 };
 function load(path, deps, names) {
- const source=readFileSync(path,'utf8').replace(/^import[\s\S]*?;\n/gm,'').replace('export default async function','async function handler').replaceAll('export ','');
+ const raw=readFileSync(path,'utf8');const source=(path.endsWith('/health.js')?raw.slice(raw.indexOf('export default async function')):raw).replace(/^import[\s\S]*?;\n/gm,'').replace('export default async function','async function handler').replaceAll('export ','');
  return new Function(...Object.keys(deps),source+'\nreturn {'+names.join(',')+'};')(...Object.values(deps));
 }
-const shared=load('tgcloud/lib/store-status.js',{db,EndpointError,eq:()=>null,systemSettings:{}},['readStoreStatus','requireStoreOpen','STORE_STATUS_KEY']);
-const admin=load('tgcloud/endpoints/manageStoreStatus.js',{db,EndpointError,systemSettings:{},...shared,requireAdmin:async ctx=>{if(!ctx?.admin)throw new EndpointError('Admin required',{code:'ADMIN_REQUIRED'});}},['handler']).handler;
-const publicStatus=load('tgcloud/endpoints/getStoreStatus.js',shared,['handler']).handler;
+const shared=load('tgcloud/lib/auth.js',{db,EndpointError,eq:()=>null,systemSettings:{}},['readStoreStatus','requireStoreOpen','STORE_STATUS_KEY']);
+const health=load('tgcloud/endpoints/health.js',{db,EndpointError,systemSettings:{},...shared,requireAdmin:async ctx=>{if(!ctx?.admin)throw new EndpointError('Admin required',{code:'ADMIN_REQUIRED'});}},['handler']).handler;
+const admin=(input,ctx)=>health({...input,action:input.action==='status'?'getStoreStatus':input.action==='set'?'setStoreStatus':input.action},ctx);
+const publicStatus=()=>health({action:'getStoreStatus'});
 assert.deepEqual(await publicStatus(),{acceptingOrders:true});
 await shared.requireStoreOpen();
 await assert.rejects(admin({action:'set',acceptingOrders:false},{}),{code:'ADMIN_REQUIRED'});

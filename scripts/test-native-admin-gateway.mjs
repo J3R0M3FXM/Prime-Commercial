@@ -63,6 +63,14 @@ try {
   assert.equal(calls.length,beforeBatch+1,'Module fan-out uses one authoritative execution');
   assert.equal(calls.at(-1).module,'endpoints/nativeReadBatch');
   calls.length=0;
+  assert.equal((await rpc({name:'health',input:{action:'setStoreStatus',acceptingOrders:false}},false)).status,401);
+  for(const action of ['getStoreStatus','setStoreStatus']) {
+    assert.equal((await rpc({name:'health',input:{action,acceptingOrders:false}})).status,200);
+    assert.equal(calls.at(-1).module,'endpoints/health');
+    assert.equal(calls.at(-1).args.action,action);
+    assert.equal(calls.at(-1).args.acceptingOrders,false);
+  }
+  calls.length=0;
   assert.equal((await rpc({ name: 'sendPosInvoice', input: {} }, false)).status, 401);
   assert.equal((await rpc({ name: 'health', input: { action: 'configure' } })).status, 400);
   const response = await rpc({ name: 'sendPosInvoice', input: { action: 'prepare', ctx: { initData: { user: { id: 999 } } } }, sources: { evil: 'untrusted source' } });

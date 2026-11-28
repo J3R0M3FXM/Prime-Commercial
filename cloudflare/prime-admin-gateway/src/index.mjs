@@ -37,8 +37,7 @@ const SYNC_TABLES = new Set([
 const SYNC_KEYS = { system_settings: 'key' };
 // The APK uses the same deployed endpoints and their authorization as the Mini App.
 const LIVE_ENDPOINTS = new Set([
-  'manageStoreStatus',
-  'getStoreStatus',
+  'health',
   'analyzePaymentReceipt',
   'confirmOrderReceived',
   'convertPointsToCredits',
@@ -227,6 +226,7 @@ async function liveCall(env, identity, name, input, fresh = false) {
 
 async function executeLiveCall(env, identity, name, input, readOnly) {
   if (!LIVE_ENDPOINTS.has(name) && !['__nativeRoutingConfig','__nativeReadBatch'].includes(name)) throw new Error('Unsupported Admin operation.');
+  if (name === 'health' && !['getStoreStatus','setStoreStatus'].includes(input.action)) throw new Error('Unsupported Admin operation.');
   let route = null;
   if (name === 'createPosOrder' && input.mode === 'delivery') {
     try { route = (await nativeDeliveryRoute(env,identity,input)).route; }
@@ -488,6 +488,7 @@ export default {
       if (!String(env.ADMIN_TELEGRAM_USER_IDS || '').split(',').includes(identity.id)) return json({ error: 'Admin access required' }, 403);
       const input = await request.json().catch(() => null);
       if (!input || !LIVE_ENDPOINTS.has(input.name) || !input.input || typeof input.input !== 'object' || Array.isArray(input.input)) return json({ error: 'Invalid Admin operation' }, 400);
+      if (input.name === 'health' && !['getStoreStatus','setStoreStatus'].includes(input.input.action)) return json({ error: 'Invalid Admin operation' }, 400);
       if (input.name === 'getTelegramSession') return json({ data: { authenticated: true, sessionReady: true, isAdmin: true, tgUserId: identity.id, user: identity } });
       if (input.name === 'geoapifyAddress') {
         try { return json({ data: await nativeAddressSearch(env, identity, input.input) }); }

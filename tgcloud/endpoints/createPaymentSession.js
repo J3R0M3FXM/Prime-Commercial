@@ -1,4 +1,4 @@
-import { requireStoreOpen } from '../lib/store-status.js';
+import { requireStoreOpen } from '../lib/auth.js';
 import { db, EndpointError } from 'sdk';
 import { customers, paymentMethods } from '../schema.js';
 import { eq } from 'sdk/db';

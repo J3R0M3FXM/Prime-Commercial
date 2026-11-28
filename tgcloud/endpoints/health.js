@@ -1,5 +1,3 @@
-import manageStoreStatus from './manageStoreStatus.js';
-import getStoreStatus from './getStoreStatus.js';
 import nativeMyOrderHandler from './manageMyOrder.js';
 import nativeHandler0 from './manageProducts.js';
 import nativeHandler1 from './getCatalog.js';
@@ -33,7 +31,7 @@ import nativeHandler28 from './mediaTakedownRequests.js';
 import { db, EndpointError } from 'sdk';
 import { eq } from 'sdk/db';
 import { fetch } from 'sdk/fetch';
-import { requireAdmin } from '../lib/auth.js';
+import { requireAdmin, readStoreStatus, STORE_STATUS_KEY } from '../lib/auth.js';
 import { systemSettings } from '../schema.js';
 
 const TABLES = ['products', 'customers', 'orders', 'payment_methods', 'promos', 'warehouses', 'couriers', 'support_tickets', 'charges', 'system_settings', 'account_history', 'device_registrations', 'media_assets'];
@@ -51,7 +49,7 @@ async function synchronize(input, ctx) {
   return { synchronized: true, tables, rows: total, complete: input?.singlePage !== true };
 }
 
-const nativeHandlers = {manageStoreStatus,getStoreStatus,manageMyOrder:nativeMyOrderHandler,manageProducts:nativeHandler0,getCatalog:nativeHandler1,manageCustomers:nativeHandler2,manageOrders:nativeHandler3,managePaymentMethods:nativeHandler4,getPublicPaymentMethods:nativeHandler5,managePromos:nativeHandler6,manageWarehouses:nativeHandler7,manageCouriers:nativeHandler8,manageSupportTickets:nativeHandler9,manageCharges:nativeHandler10,getPublicCharges:nativeHandler11,manageMediaAssets:nativeHandler12,manageNotifications:nativeHandler13,manageDeviceSecurity:nativeHandler14,manageSmsEvidence:nativeHandler15,manageStoryCampaigns:nativeHandler16,manageVideos:nativeHandler17,manageAutomation:nativeHandler18,manageOcrSettings:nativeHandler19,manageIplocateSettings:nativeHandler20,manageTomtomSettings:nativeHandler21,sendPosInvoice:nativeHandler22,getPublicOrderQueue:nativeHandler23,createPosOrder:nativeHandler24,manageSupportFaqs:nativeHandler25,getPublicSupportFaqs:nativeHandler26,getPublicVideos:nativeHandler27,mediaTakedownRequests:nativeHandler28};
+const nativeHandlers = {manageMyOrder:nativeMyOrderHandler,manageProducts:nativeHandler0,getCatalog:nativeHandler1,manageCustomers:nativeHandler2,manageOrders:nativeHandler3,managePaymentMethods:nativeHandler4,getPublicPaymentMethods:nativeHandler5,managePromos:nativeHandler6,manageWarehouses:nativeHandler7,manageCouriers:nativeHandler8,manageSupportTickets:nativeHandler9,manageCharges:nativeHandler10,getPublicCharges:nativeHandler11,manageMediaAssets:nativeHandler12,manageNotifications:nativeHandler13,manageDeviceSecurity:nativeHandler14,manageSmsEvidence:nativeHandler15,manageStoryCampaigns:nativeHandler16,manageVideos:nativeHandler17,manageAutomation:nativeHandler18,manageOcrSettings:nativeHandler19,manageIplocateSettings:nativeHandler20,manageTomtomSettings:nativeHandler21,sendPosInvoice:nativeHandler22,getPublicOrderQueue:nativeHandler23,createPosOrder:nativeHandler24,manageSupportFaqs:nativeHandler25,getPublicSupportFaqs:nativeHandler26,getPublicVideos:nativeHandler27,mediaTakedownRequests:nativeHandler28};
 
 function nativeRead(call) {
   return call && nativeHandlers[call.name] && call.input && typeof call.input === 'object' && !Array.isArray(call.input)
@@ -89,6 +87,15 @@ async function nativeRuntime(input, ctx) {
 }
 
 export default async function (input = {}, ctx) {
+  if (input?.action === 'getStoreStatus') return readStoreStatus();
+  if (input?.action === 'setStoreStatus') {
+    await requireAdmin(ctx);
+    if (typeof input.acceptingOrders !== 'boolean') throw new EndpointError('Choose whether the store accepts orders.', { code: 'INVALID_INPUT' });
+    const value = { acceptingOrders: input.acceptingOrders };
+    await db.insert(systemSettings).values({ key: STORE_STATUS_KEY, value, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: systemSettings.key, set: { value, updatedAt: new Date() } }).run();
+    return value;
+  }
   if (input?.action === 'nativeIdentity') {
     const admin = await requireAdmin(ctx);
     return {userId:String(admin.id),startParam:String(ctx?.initData?.start_param || ''),authDate:Number(ctx?.initData?.auth_date)};

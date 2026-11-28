@@ -10,7 +10,7 @@ export function useStoreStatus() {
   const refresh = useCallback(async () => {
     const request = ++generation.current;
     try {
-      const result = await callServerless<StoreStatus>('getStoreStatus', { cycle: Date.now() });
+      const result = await callServerless<StoreStatus>('health', { action: 'getStoreStatus', cycle: Date.now() });
       if (typeof result?.acceptingOrders !== 'boolean') throw new Error('Store status unavailable.');
       if (request === generation.current) { setStatus(result); setError(''); }
       return result;

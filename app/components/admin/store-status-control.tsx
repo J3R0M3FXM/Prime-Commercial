@@ -10,7 +10,7 @@ export default function StoreStatusControl() {
     if (!status || saving) return;
     setSaving(true); setSaveError('');
     try {
-      await callServerless<StoreStatus>('manageStoreStatus', { action: 'set', acceptingOrders: !status.acceptingOrders });
+      await callServerless<StoreStatus>('health', { action: 'setStoreStatus', acceptingOrders: !status.acceptingOrders });
       await refresh();
     } catch (error) { setSaveError(error instanceof Error ? error.message : 'Could not change store status.'); }
     finally { setSaving(false); }

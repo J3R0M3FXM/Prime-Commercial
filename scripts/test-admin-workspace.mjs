@@ -27,8 +27,8 @@ globalThis.__workspaceRpc=async(name,input={})=>{
  if(name==='getTelegramSession')return {authenticated:!rejectSession,isAdmin:!rejectSession};
  if(name==='getPublicOrderQueue')return {pending:0,processing:0,completed:0};
  if(name==='manageOrders')return {orders:[]};
- if(name==='getStoreStatus')return {acceptingOrders:storeOpen};
- if(name==='manageStoreStatus'){if(storeSaveFails)throw Error('Status save failed');storeOpen=input.acceptingOrders;return {acceptingOrders:storeOpen};}
+ if(name==='health'&&input.action==='getStoreStatus')return {acceptingOrders:storeOpen};
+ if(name==='health'&&input.action==='setStoreStatus'){if(storeSaveFails)throw Error('Status save failed');storeOpen=input.acceptingOrders;return {acceptingOrders:storeOpen};}
  if(name==='manageOcrSettings')return {provider:'ocr_space',ocrSpaceConfigured:true,googleVisionConfigured:false};
  if(name==='manageIplocateSettings'||name==='manageTomtomSettings'){if(name==='manageTomtomSettings'&&configurationUnavailable)throw Error('Provider settings unavailable');return {configured:!missingConfiguration};}
  if(name==='manageCouriers')return [{id:'courier-1',name:'Existing Courier',type:'own_delivery',baseFare:50,isActive:true,pricingBands:[{fromKm:0,toKm:null,ratePerKm:10}]}];
@@ -132,7 +132,7 @@ Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:tr
 const hiddenCalls=calls.length;await act(async()=>monitorTick());
 assert.equal(calls.length,hiddenCalls,'Hidden screens pause polling');
 Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
-assert.equal(calls.some(call=>call.name==='health'||call.name==='manageGeoapifySettings'),false,'Native diagnostics must use supported current-provider endpoints');
+assert.equal(calls.some(call=>(call.name==='health'&&!['getStoreStatus','setStoreStatus'].includes(call.input.action))||call.name==='manageGeoapifySettings'),false,'Native diagnostics must use supported current-provider endpoints');
 assert.ok(calls.some(call=>call.name==='getCatalog'&&call.input.resolveMedia===false),'Diagnostics must avoid eager media resolution');
 const healthyLights=[...document.querySelectorAll('.prime-monitor-light--healthy')];
 assert.equal(healthyLights.length,21,'Every healthy service has a green light');
