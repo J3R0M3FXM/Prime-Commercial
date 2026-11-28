@@ -13,41 +13,50 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
   // 304 dots at 203 dpi = 38.04 mm. Leave 2 mm of white margin each side.
   const width = 304, margin = 16, content = width - margin * 2;
   const barcode = document.createElement('canvas');
-  JsBarcode(barcode, slip.orderNumber, { format: 'CODE128', width: 2, height: 65, margin: 20, displayValue: false, background: '#ffffff', lineColor: '#000000' });
+  JsBarcode(barcode, slip.orderNumber, { format: 'CODE128', width: 2, height: 33, margin: 0, marginTop: 20, marginLeft: 20, marginRight: 20, marginBottom: 0, displayValue: false, background: '#ffffff', lineColor: '#000000' });
   // Never shrink bars to fractional dots: a narrow printer must retain scannability.
   if (barcode.width > content) {
-    JsBarcode(barcode, slip.orderNumber, { format: 'CODE128', width: 1, height: 65, margin: 10, displayValue: false });
+    JsBarcode(barcode, slip.orderNumber, { format: 'CODE128', width: 1, height: 33, margin: 0, marginTop: 10, marginLeft: 10, marginRight: 10, marginBottom: 0, displayValue: false });
   }
   if (barcode.width > content) throw new Error('This order number is too long for a scannable 38 mm barcode.');
   canvas.width = width;
   const measure = canvas.getContext('2d'); if (!measure) throw new Error('Slip rendering is unavailable.');
-  const rows: {text:string;size:number;gap:number}[] = [];
-  const add = (text:string,size=20,gap=5) => {
-    measure.font = `${size}px "Lato Condensed", Lato, sans-serif`;
+  const rows: {text:string;size:number;gap:number;font:string;separator?:boolean;collection?:boolean}[] = [];
+  const add = (text:string,size=20,gap=5,family='"Lato Condensed", Lato, sans-serif',weight=400) => {
+    const font = `${weight} ${size}px ${family}`;
+    measure.font = font;
     let line = '';
     for (const word of text.split(/\s+/)) {
       const candidate = line ? line + ' ' + word : word;
       if (line && measure.measureText(candidate).width > content) {
-        rows.push({text:line,size,gap:2}); line = '';
+        rows.push({text:line,size,gap:2,font}); line = '';
       }
       for (const char of (line ? ' ' : '') + word) {
         if (measure.measureText(line + char).width > content && line) {
-          rows.push({text:line,size,gap:2}); line = '';
+          rows.push({text:line,size,gap:2,font}); line = '';
         }
         line += char;
       }
     }
-    if (line) rows.push({text:line.trim(),size,gap});
+    if (line) rows.push({text:line.trim(),size,gap,font});
   };
-  add('#' + slip.orderNumber,18); add(slip.dateTime,16,24);
-  add(slip.receiver.toLocaleUpperCase('en-PH'),28,8); add(slip.phone,22,8); add(slip.address,20,24);
-  add(slip.provider,22,8);
-  if (slip.collect !== null) { add('COLLECT UPON DELIVERY',17); add('PHP ' + slip.collect.toFixed(2),26,12); }
-  add(SLIP_NOTICE,16,12);
+  const separator = () => rows.push({text:'',size:2,gap:8,font:'',separator:true});
+  add('#' + slip.orderNumber,18); add(slip.dateTime,16,8); separator();
+  add(slip.receiver.toLocaleUpperCase('en-PH'),25,8,'"Roboto Condensed", sans-serif'); add(slip.phone,20,8,'"IBM Plex Mono", monospace',600); add(slip.address,15,8,'"Lato", sans-serif'); separator();
+  add(slip.provider,20,8);
+  rows.push({text:'PHP ' + (slip.collect ?? 0).toFixed(2),size:72,gap:12,font:'',collection:true});
+  // Keep the full notice on one line within the printable width.
+  let noticeSize = 16;
+  const noticeFont = () => `600 ${noticeSize}px "Roboto Condensed", sans-serif`;
+  measure.font = noticeFont();
+  while (measure.measureText(SLIP_NOTICE).width > content && noticeSize > 1) {
+    noticeSize -= 0.25;
+    measure.font = noticeFont();
+  }
   const logoWidth = 240;
   const logoHeight = Math.max(1, Math.round(logoWidth * (Number(artwork.logo.height)||342) / (Number(artwork.logo.width)||1740)));
   const headerHeight = logoHeight + 12;
-  const height = 32 + headerHeight + rows.reduce((sum,row)=>sum+row.size+row.gap,0) + barcode.height + 30;
+  const height = 16 + headerHeight + rows.reduce((sum,row)=>sum+row.size+row.gap,0) + barcode.height + 16 + 32 + noticeSize + 16;
   if (height > 15000) throw new Error('This address is too long for a single delivery slip.');
   canvas.height = height;
   const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#fff'; ctx.fillRect(0,0,width,canvas.height);
@@ -63,19 +72,38 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
   ctx.drawImage(brand, (width - logoWidth) / 2, 16);
   let y = 16 + headerHeight;
   for (const row of rows) {
-    ctx.font = `400 ${row.size}px "Lato Condensed", Lato, sans-serif`;
-    ctx.fillText(row.text,width/2,y); y += row.size + row.gap;
+    if (row.collection) {
+      const boxWidth = 240;
+      ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.strokeRect((width-boxWidth)/2,y,boxWidth,row.size);
+      ctx.font = '400 15px "Lato Condensed", Lato, sans-serif'; ctx.fillText('COLLECT AMOUNT',width/2,y+9);
+      let amountSize = 26;
+      ctx.font = `400 ${amountSize}px "Lato Condensed", Lato, sans-serif`;
+      while (ctx.measureText(row.text).width > boxWidth-16 && amountSize > 1) {
+        amountSize -= 0.25; ctx.font = `400 ${amountSize}px "Lato Condensed", Lato, sans-serif`;
+      }
+      ctx.fillText(row.text,width/2,y+34);
+    } else if (row.separator) {
+      const fade = ctx.createLinearGradient(margin,0,width-margin,0);
+      fade.addColorStop(0,'rgba(0,0,0,0)'); fade.addColorStop(0.2,'rgba(0,0,0,0.7)');
+      fade.addColorStop(0.5,'rgba(0,0,0,1)'); fade.addColorStop(0.8,'rgba(0,0,0,0.7)'); fade.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle = fade; ctx.fillRect(margin,y,content,2); ctx.fillStyle = '#000';
+    } else {
+      ctx.font = row.font;
+      ctx.fillText(row.text,width/2,y);
+    }
+    y += row.size + row.gap;
   }
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(barcode,Math.floor((width-barcode.width)/2),y);
-  ctx.font = '16px "Lato Condensed", Lato, sans-serif'; ctx.fillText(slip.orderNumber,width/2,y+barcode.height+4);
+  ctx.font = '16px "Lato Condensed", Lato, sans-serif'; ctx.fillText(slip.orderNumber,width/2,y+barcode.height);
+  ctx.font = noticeFont(); ctx.fillText(SLIP_NOTICE,width/2,y+barcode.height+16+32);
   return canvas;
 }
 
 /** Mirror invoice creation: await fonts/artwork, draw once, export a PNG Blob. */
 export async function createDeliverySlipImage(slip: DeliverySlip): Promise<{blob:Blob;width:number;height:number}> {
   const [,logo] = await Promise.all([
-    document.fonts?.ready,
+    Promise.all([document.fonts?.ready, document.fonts?.load?.('400 25px "Roboto Condensed"', slip.receiver.toLocaleUpperCase('en-PH')), document.fonts?.load?.('600 20px "IBM Plex Mono"', slip.phone), document.fonts?.load?.('400 15px "Lato"', slip.address), document.fonts?.load?.('600 16px "Roboto Condensed"', SLIP_NOTICE)]),
     loadDocumentArtwork(PRIME_DOCUMENT_LOGO, 'The official PRIME logo'),
   ]);
   const canvas = drawDeliverySlip(document.createElement('canvas'), slip, {logo});

@@ -1,3 +1,4 @@
+import "@fontsource/ibm-plex-mono/600.css";
 import type { Metadata, Viewport } from "next";
 import "@fontsource/lato/400.css";
 import "@fontsource/lato/700.css";
