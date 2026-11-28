@@ -1,3 +1,4 @@
+import { requireStoreOpen } from '../lib/store-status.js';
 import { db, EndpointError } from 'sdk';
 import { customers, paymentMethods } from '../schema.js';
 import { eq } from 'sdk/db';
@@ -15,6 +16,7 @@ export default async function (input, ctx) {
   const customer = await db.select().from(customers).where(eq(customers.tgUserId, telegramId)).get();
   if (!customer) throw new EndpointError('Customer account was not found.', { code: 'CUSTOMER_MISSING' });
   if (customer.isBanned === true) throw new EndpointError('This account cannot place orders.', { code: 'CUSTOMER_BANNED' });
+  await requireStoreOpen();
   if(!await db.get("SELECT name FROM sqlite_master WHERE type='table' AND name='payment_sessions'")) {
   try {await db.run(`CREATE TABLE IF NOT EXISTS payment_sessions (
     id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, request_snapshot TEXT NOT NULL DEFAULT '{}',

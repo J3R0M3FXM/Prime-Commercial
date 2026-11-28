@@ -1,4 +1,5 @@
 "use client";
+import StoreStatusControl from '@/app/components/admin/store-status-control';
 import NativeRuntimeGate from '@/app/components/admin/native-runtime-gate';
 
 import { useEffect, useMemo, useState } from "react";
@@ -143,6 +144,7 @@ export default function AdminPage() {
           <div><div className="admin-eyebrow">Command Center</div><h1>Admin Operations</h1><p>Manage your store in one workspace.</p></div>
           <span className="admin-module-launcher__count">Live</span>
         </div>
+        <StoreStatusControl />
         <div className="prime-admin-kpis" aria-label="Live operations">
           <button type="button" onClick={() => setScreen({ module: "orders", filter: "payment-review" })}><span>Payment Review</span><strong>{dashboardOrders === null ? "—" : paymentReviewCount}</strong><small>Open orders · server data</small></button>
           <button type="button" onClick={() => setScreen({ module: "orders", filter: "ready-dispatch" })}><span>Ready to Dispatch</span><strong>{dashboardOrders === null ? "—" : readyCount}</strong><small>Open orders · server data</small></button>

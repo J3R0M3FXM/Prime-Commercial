@@ -104,6 +104,7 @@ function visualPreviewResponse(name: string, input: Record<string, unknown>): un
   if (name === 'manageCharges') return action === 'list' ? [] : { success: true };
   if (name === 'manageOrders') return action === 'list' ? [] : { success: true };
   if (name === 'getPublicOrderQueue') return { ordersInQueue: 3, ordersInProcessing: 2, averageReadyMinutes: 12, trafficFlowStatus: 'MODERATE' };
+  if (name === 'getStoreStatus' || name === 'manageStoreStatus') return { acceptingOrders: input.acceptingOrders !== false };
   if (name === 'manageOcrSettings') return action === 'status' ? { googleVisionConfigured: false, ocrSpaceConfigured: false, provider: 'ocr_space' } : { success: true };
   if (name === 'manageIplocateSettings' || name === 'manageTomtomSettings') return action === 'status' ? { configured: false } : { success: true };
   if (name === 'manageAutomation') return action === 'list' ? [] : { success: true };

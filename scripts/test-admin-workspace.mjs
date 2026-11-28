@@ -15,8 +15,10 @@ globalThis.requestAnimationFrame=callback=>setTimeout(callback,0);
 globalThis.cancelAnimationFrame=clearTimeout;
 const calls=[];
 let rejectSession=false;
+let storeOpen=true;let storeSaveFails=false;
 let missingConfiguration=false;let configurationUnavailable=false;
 globalThis.fetch=async url=>({ok:true,json:async()=>String(url).includes('prime-admin-gateway')?{ok:true,database:true,schedulerLastRunAt:Date.now()}:{ok:true,kv:true}});
+Object.defineProperty(document,'hidden',{value:false,configurable:true});
 Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
 globalThis.__workspaceRpc=async(name,input={})=>{
  calls.push({name,input});
@@ -25,6 +27,8 @@ globalThis.__workspaceRpc=async(name,input={})=>{
  if(name==='getTelegramSession')return {authenticated:!rejectSession,isAdmin:!rejectSession};
  if(name==='getPublicOrderQueue')return {pending:0,processing:0,completed:0};
  if(name==='manageOrders')return {orders:[]};
+ if(name==='getStoreStatus')return {acceptingOrders:storeOpen};
+ if(name==='manageStoreStatus'){if(storeSaveFails)throw Error('Status save failed');storeOpen=input.acceptingOrders;return {acceptingOrders:storeOpen};}
  if(name==='manageOcrSettings')return {provider:'ocr_space',ocrSpaceConfigured:true,googleVisionConfigured:false};
  if(name==='manageIplocateSettings'||name==='manageTomtomSettings'){if(name==='manageTomtomSettings'&&configurationUnavailable)throw Error('Provider settings unavailable');return {configured:!missingConfiguration};}
  if(name==='manageCouriers')return [{id:'courier-1',name:'Existing Courier',type:'own_delivery',baseFare:50,isActive:true,pricingBands:[{fromKm:0,toKm:null,ratePerKm:10}]}];
@@ -35,7 +39,7 @@ async function bundle(entry,stubPanels=false){
  const output=await build({input:resolve(entry),platform:'node',write:false,tsconfig:false,transform:{jsx:{runtime:'automatic'}},resolve:{alias:{'@':process.cwd()}},onLog(level,log,handler){if(!['MODULE_LEVEL_DIRECTIVE','INEFFECTIVE_DYNAMIC_IMPORT'].includes(log.code))handler(level,log);},plugins:[{
  name:'workspace-fixtures',
  resolveId(id,importer){
-  if(stubPanels&&importer?.endsWith('/app/admin/page.tsx')&&((id.includes('/admin/')&&!id.endsWith('native-runtime-gate'))||id.endsWith('support-tickets')))return '\0panel:'+id;
+  if(stubPanels&&importer?.endsWith('/app/admin/page.tsx')&&((id.includes('/admin/')&&!id.endsWith('native-runtime-gate')&&!id.endsWith('store-status-control'))||id.endsWith('support-tickets')))return '\0panel:'+id;
   if(id.includes('r2-media-client'))return '\0r2';
   if(id.includes('telegram-serverless-client'))return '\0bridge';
   if(id.endsWith('warehouse-map'))return '\0map';
@@ -62,6 +66,18 @@ const root=createRoot(document.getElementById('root'));
 const queueIntervals=[];const baseInterval=window.setInterval;window.setInterval=(callback,delay,...args)=>{queueIntervals.push(delay);return baseInterval.call(window,callback,delay,...args);};
 const Admin=await bundle('app/admin/page.tsx',true);
 await act(async()=>root.render(createElement(Admin)));
+const storeSwitch=()=>document.querySelector('[role="switch"][aria-label="Accept customer orders"]');
+assert.equal(storeSwitch().getAttribute('aria-checked'),'true');
+await act(async()=>storeSwitch().click());
+assert.equal(storeSwitch().getAttribute('aria-checked'),'false');
+assert.match(document.body.textContent,/STORE IS CLOSED \| NOT ACCEPTING ORDERS/);
+storeSaveFails=true;
+await act(async()=>storeSwitch().click());
+assert.equal(storeSwitch().getAttribute('aria-checked'),'false','Failed update does not pretend store reopened');
+assert.match(document.body.textContent,/Status save failed/);
+storeSaveFails=false;
+await act(async()=>storeSwitch().click());
+assert.equal(storeSwitch().getAttribute('aria-checked'),'true');
 const tiles=()=>[...document.querySelectorAll('.prime-admin-tool-list button')];
 assert.equal(tiles().length,16,'Every module must remain available');
 const names=tiles().map(button=>button.querySelector('strong').textContent);

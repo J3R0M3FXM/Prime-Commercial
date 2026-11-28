@@ -37,6 +37,8 @@ const SYNC_TABLES = new Set([
 const SYNC_KEYS = { system_settings: 'key' };
 // The APK uses the same deployed endpoints and their authorization as the Mini App.
 const LIVE_ENDPOINTS = new Set([
+  'manageStoreStatus',
+  'getStoreStatus',
   'analyzePaymentReceipt',
   'confirmOrderReceived',
   'convertPointsToCredits',

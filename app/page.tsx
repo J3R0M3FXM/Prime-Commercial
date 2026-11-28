@@ -1,5 +1,6 @@
 "use client";
 
+import { storeStatusLabel, useStoreStatus } from '@/lib/store-status';
 import { adminDestination } from '@/lib/admin-destination';
 import { prefersPosLaunch } from '@/lib/pos-launch-preference';
 
@@ -59,6 +60,7 @@ export default function Shopfront() {
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const store = useStoreStatus();
   const [isCheckoutActive, setIsCheckoutActive] = useState(false);
   const [isOrderHistoryOpen, setIsOrderHistoryOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
@@ -351,7 +353,7 @@ export default function Shopfront() {
 
       {/* Fixed global header and queue monitor */}
       <header className="prime-shopfront-global-header bg-white border-b border-gray-100 shadow-[0_3px_5px_rgba(15,23,42,0.2)]">
-        <PrimeIdentityHeader>
+        <PrimeIdentityHeader storeStatus={<p className="prime-store-status font-mono" role="status" style={{ color: store.status ? store.status.acceptingOrders ? "#15803d" : "#dc2626" : "#64748b" }}>{store.status ? storeStatusLabel(store.status.acceptingOrders) : store.error ? "STORE STATUS UNAVAILABLE" : "CHECKING STORE STATUS…"}</p>}>
           {isAdmin && (
             <button
               onClick={() => router.push("/admin")}
@@ -511,7 +513,7 @@ export default function Shopfront() {
       {activeTab === "support" && <SupportTickets onBack={() => setActiveTab("shop")} />}
 
       {(activeTab === "cart" || isCheckoutActive) && (
-        <CartDrawer
+        <CartDrawer store={store}
           liveQueue={publicOrderQueue}
           onViewOrder={(order) => { setInitialOrderIdFromLink(String(order.id || order.orderNumber)); setActiveTab('orders'); }}
           isOpen={activeTab === "cart"}

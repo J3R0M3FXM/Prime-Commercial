@@ -9,14 +9,16 @@ import ts from 'typescript';
 const require=createRequire(import.meta.url);
 const dom=new JSDOM('<div id="root"></div>',{url:'https://local.example/'});
 for(const name of ['window','document','navigator','HTMLElement','Event','MouseEvent','localStorage','sessionStorage'])Object.defineProperty(globalThis,name,{value:dom.window[name],configurable:true});
+Object.defineProperty(document,'hidden',{value:false,configurable:true});
 globalThis.requestAnimationFrame=fn=>setTimeout(fn,0);globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 window.Telegram={WebApp:{initData:'fixture',initDataUnsafe:{user:{id:111}},ready(){},expand(){}}};
 const product={id:'p1',name:'Test Product',price:120,stock:5,imageUrl:'tgmedia:slow-photo',category:'Test',variants:[{id:'v1',name:'Small',price:120,stock:5,imageUrl:'tgmedia:slow-variant'}]};
+let acceptingOrders=false, statusFailure=false;
 let failInventory=false, failCatalogCount=0, slowCatalog=false, catalogResolve;const requests=[];
-globalThis.__shopFixture={catalog:async options=>{requests.push(options);assert.equal(options.resolveMedia,false,'Storefront and cart must not wait for image transfers');if(failCatalogCount>0){failCatalogCount--;throw Error('Catalog temporarily unavailable');}if(failInventory)throw Error('Failed to fetch');if(slowCatalog)return new Promise(resolve=>catalogResolve=()=>resolve([product]));return [product];},media:()=>new Promise(()=>{})};
+globalThis.__shopFixture={status:()=>{if(statusFailure)throw Error("Status offline");return {acceptingOrders};},catalog:async options=>{requests.push(options);assert.equal(options.resolveMedia,false,'Storefront and cart must not wait for image transfers');if(failCatalogCount>0){failCatalogCount--;throw Error('Catalog temporarily unavailable');}if(failInventory)throw Error('Failed to fetch');if(slowCatalog)return new Promise(resolve=>catalogResolve=()=>resolve([product]));return [product];},media:()=>new Promise(()=>{})};
 const fixture=`import React from 'react';import Shop from '${process.cwd()}/app/page.tsx';import CartProvider from '${process.cwd()}/app/components/cart-context.tsx';export default function Fixture(){return <CartProvider><Shop/></CartProvider>}`;
-const keep=new Set(['product-modal','cart-drawer','cart-context','telegram-media-image']);
-const output=await build({input:'\0fixture',platform:'node',write:false,tsconfig:false,transform:{jsx:{runtime:'automatic'}},resolve:{alias:{'@':process.cwd()}},onLog(level,log,handler){if(log.code!=='MODULE_LEVEL_DIRECTIVE')handler(level,log);},plugins:[{name:'fixtures',resolveId(id,importer){if(id==='\0fixture')return id;if(id==='react'||id.startsWith('react/')||id==='lucide-react')return {id:pathToFileURL(require.resolve(id)).href,external:true};if(id==='next/navigation')return '\0router';if(id.startsWith('@capacitor/'))return '\0capacitor';if(id.includes('telegram-serverless-client'))return '\0client';if(id.includes('components/') || (id.startsWith('./') && importer?.includes('/components/'))){const name=id.split('/').pop().replace(/\.tsx$/,'');if(!keep.has(name))return '\0stub:'+name;}},load(id){if(id==='\0fixture')return {code:fixture,moduleType:'tsx'};if(id==='\0router')return 'const router={replace(){},push(){}};export const useRouter=()=>router;';if(id==='\0capacitor')return 'export const Capacitor={isNativePlatform:()=>false};export const Browser={open(){}};';if(id==='\0client')return `export const getTelegramServerlessSession=async()=>({authenticated:true,tgUserId:'111',tgName:'Customer'});export const getServerlessCatalog=options=>globalThis.__shopFixture.catalog(options);export const resolveTelegramMedia=ref=>globalThis.__shopFixture.media(ref);export const callServerless=async name=>{if(name==='getPublicCharges')throw Error('Cart must not request unused charges');return {ordersInQueue:0,ordersInProcessing:0,averageReadyMinutes:35};};`;if(id==='\0stub:checkout-modal')return 'import React from "react";export default props=>props.isOpen?React.createElement("div",{"data-checkout":true},"Checkout"):null;';if(id.startsWith('\0stub:'))return 'import React from "react";export default props=>React.createElement("div",null,props.title,props.children);';},transform(code,id){if(id.endsWith('/app/page.tsx'))return code.replaceAll('import.meta.env.VITE_UI_PREVIEW','"0"').replaceAll('import.meta.env?.VITE_UI_PREVIEW','"0"');}}],output:{format:'esm'}});
+const keep=new Set(['prime-identity-header','live-header-clock','product-modal','cart-drawer','cart-context','telegram-media-image']);
+const output=await build({input:'\0fixture',platform:'node',write:false,tsconfig:false,transform:{jsx:{runtime:'automatic'}},resolve:{alias:{'@':process.cwd()}},onLog(level,log,handler){if(log.code!=='MODULE_LEVEL_DIRECTIVE')handler(level,log);},plugins:[{name:'fixtures',resolveId(id,importer){if(id==='\0fixture')return id;if(id==='react'||id.startsWith('react/')||id==='lucide-react')return {id:pathToFileURL(require.resolve(id)).href,external:true};if(id==='next/navigation')return '\0router';if(id.startsWith('@capacitor/'))return '\0capacitor';if(id.includes('telegram-serverless-client'))return '\0client';if(id.includes('components/') || (id.startsWith('./') && importer?.includes('/components/'))){const name=id.split('/').pop().replace(/\.tsx$/,'');if(!keep.has(name))return '\0stub:'+name;}},load(id){if(id==='\0fixture')return {code:fixture,moduleType:'tsx'};if(id==='\0router')return 'const router={replace(){},push(){}};export const useRouter=()=>router;';if(id==='\0capacitor')return 'export const Capacitor={isNativePlatform:()=>false};export const Browser={open(){}};';if(id==='\0client')return `export const getTelegramServerlessSession=async()=>({authenticated:true,tgUserId:'111',tgName:'Customer'});export const getServerlessCatalog=options=>globalThis.__shopFixture.catalog(options);export const resolveTelegramMedia=ref=>globalThis.__shopFixture.media(ref);export const callServerless=async name=>{if(name==='getStoreStatus')return globalThis.__shopFixture.status();if(name==='getPublicCharges')throw Error('Cart must not request unused charges');return {ordersInQueue:0,ordersInProcessing:0,averageReadyMinutes:35};};`;if(id==='\0stub:checkout-modal')return 'import React from "react";export default props=>props.isOpen?React.createElement("div",{"data-checkout":true},"Checkout"):null;';if(id.startsWith('\0stub:'))return 'import React from "react";export default props=>React.createElement("div",null,props.title,props.children);';},transform(code,id){if(id.endsWith('/app/page.tsx'))return code.replaceAll('import.meta.env.VITE_UI_PREVIEW','"0"').replaceAll('import.meta.env?.VITE_UI_PREVIEW','"0"');}}],output:{format:'esm'}});
 const Component=(await import('data:text/javascript;base64,'+Buffer.from(output.output[0].code).toString('base64'))).default;
 const {createElement,act}=await import('react');const {createRoot}=await import('react-dom/client');const root=createRoot(document.getElementById('root'));
 const tick=async(ms=0)=>act(async()=>{await new Promise(resolve=>setTimeout(resolve,ms));});
@@ -26,6 +28,8 @@ assert.ok(document.querySelector('.prime-shopfront-product-card'),'Products rend
 await act(async()=>document.querySelector('.prime-shopfront-product-card').click());assert.ok(document.querySelector('[aria-label="Close product"]'),'Product detail opens without waiting for photos');
 await act(async()=>document.querySelector('[role="option"]').click());await act(async()=>button('Add to Cart —').click());assert.match(document.body.textContent,/Added to Cart/);
 await act(async()=>document.querySelector('[aria-label="Close product"]').click());
+assert.match(document.body.textContent,/STORE IS CLOSED \| NOT ACCEPTING ORDERS/,'Browsing and adding to cart work while closed');
+acceptingOrders=true;await act(async()=>window.dispatchEvent(new Event('focus')));await tick();
 failInventory=true;await act(async()=>button('CART').click());await tick();assert.match(document.body.textContent,/Your cart has been kept/);assert.match(document.querySelector('.prime-cart').textContent,/Test Product/);assert.equal(button('Proceed to Checkout').disabled,true);
 failInventory=false;await act(async()=>button('Retry cart refresh').click());await tick();assert.equal(button('Proceed to Checkout').disabled,false);await act(async()=>button('Proceed to Checkout').click());assert.ok(document.querySelector('[data-checkout]'));
 await act(async()=>root.unmount());
@@ -34,8 +38,34 @@ await act(async()=>recoveryRoot.render(createElement(Component)));await tick(150
 assert.match(document.body.textContent,/Could Not Load Products/);
 await act(async()=>button('SHOP').click());await tick();
 assert.ok(document.querySelector('.prime-shopfront-product-card'),'Returning to Shop retries a failed initial catalog load');
+acceptingOrders=false;
+await act(async()=>window.dispatchEvent(new Event('focus')));await tick();
+assert.match(document.body.textContent,/STORE IS CLOSED \| NOT ACCEPTING ORDERS/);
 await act(async()=>button('CART').click());await tick();
-assert.match(document.querySelector('.prime-cart').textContent,/Test Product/,'Opening Cart restores saved items after app remount');
+assert.match(document.querySelector('.prime-cart').textContent,/Test Product/,'Closing store preserves saved cart');
+assert.equal(button('Store closed').disabled,true);
+acceptingOrders=true;
+await act(async()=>window.dispatchEvent(new Event('focus')));await tick();
+assert.match(document.body.textContent,/STORE IS OPEN \| ACCEPTING ORDERS/);
+assert.equal(button('Proceed to Checkout').disabled,false);
+// A closure after the last poll must be caught by the checkout-click refresh.
+acceptingOrders=false;
+await act(async()=>button('Proceed to Checkout').click());await tick();
+assert.equal(document.querySelector('[data-checkout]'),null);
+assert.equal(button('Store closed').disabled,true);
+statusFailure=true;
+await act(async()=>window.dispatchEvent(new Event('focus')));await tick();
+assert.match(document.body.textContent,/STORE STATUS UNAVAILABLE/);
+assert.equal(button('Proceed to Checkout').disabled,true);
+statusFailure=false;acceptingOrders=true;
+await act(async()=>window.dispatchEvent(new Event('focus')));await tick();
+await act(async()=>button('Proceed to Checkout').click());await tick();
+assert.ok(document.querySelector('[data-checkout]'),'Reopening restores checkout');
+acceptingOrders=false;
+await act(async()=>window.dispatchEvent(new Event('focus')));await tick();
+assert.equal(document.querySelector('[data-checkout]'),null,'Closure dismisses active checkout without clearing cart');
+assert.match(document.querySelector('.prime-cart').textContent,/Test Product/);
+
 await act(async()=>recoveryRoot.unmount());
 // Exercise the production bridge client: simultaneous metadata consumers share one read,
 // and no photo endpoint is called when resolveMedia is false.

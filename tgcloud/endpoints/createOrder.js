@@ -1,3 +1,4 @@
+import { requireStoreOpen } from '../lib/store-status.js';
 import { orderDeliveryPaymentMethod } from '../lib/order-delivery-payment.js';
 import { db, EndpointError } from 'sdk';
 import { asc, desc, eq } from 'sdk/db';
@@ -697,6 +698,7 @@ export default async function (input, ctx) {
       operation = prior;
       request = prior.requestSnapshot;
     } else {
+      await requireStoreOpen();
       request = submittedRequest;
       if (!request.paymentSessionId) {
         throw new EndpointError('Upload payment proof before submitting this order.', { code: 'PAYMENT_PROOF_REQUIRED' });

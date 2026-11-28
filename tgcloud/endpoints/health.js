@@ -1,3 +1,5 @@
+import manageStoreStatus from './manageStoreStatus.js';
+import getStoreStatus from './getStoreStatus.js';
 import nativeMyOrderHandler from './manageMyOrder.js';
 import nativeHandler0 from './manageProducts.js';
 import nativeHandler1 from './getCatalog.js';
@@ -49,7 +51,7 @@ async function synchronize(input, ctx) {
   return { synchronized: true, tables, rows: total, complete: input?.singlePage !== true };
 }
 
-const nativeHandlers = {manageMyOrder:nativeMyOrderHandler,manageProducts:nativeHandler0,getCatalog:nativeHandler1,manageCustomers:nativeHandler2,manageOrders:nativeHandler3,managePaymentMethods:nativeHandler4,getPublicPaymentMethods:nativeHandler5,managePromos:nativeHandler6,manageWarehouses:nativeHandler7,manageCouriers:nativeHandler8,manageSupportTickets:nativeHandler9,manageCharges:nativeHandler10,getPublicCharges:nativeHandler11,manageMediaAssets:nativeHandler12,manageNotifications:nativeHandler13,manageDeviceSecurity:nativeHandler14,manageSmsEvidence:nativeHandler15,manageStoryCampaigns:nativeHandler16,manageVideos:nativeHandler17,manageAutomation:nativeHandler18,manageOcrSettings:nativeHandler19,manageIplocateSettings:nativeHandler20,manageTomtomSettings:nativeHandler21,sendPosInvoice:nativeHandler22,getPublicOrderQueue:nativeHandler23,createPosOrder:nativeHandler24,manageSupportFaqs:nativeHandler25,getPublicSupportFaqs:nativeHandler26,getPublicVideos:nativeHandler27,mediaTakedownRequests:nativeHandler28};
+const nativeHandlers = {manageStoreStatus,getStoreStatus,manageMyOrder:nativeMyOrderHandler,manageProducts:nativeHandler0,getCatalog:nativeHandler1,manageCustomers:nativeHandler2,manageOrders:nativeHandler3,managePaymentMethods:nativeHandler4,getPublicPaymentMethods:nativeHandler5,managePromos:nativeHandler6,manageWarehouses:nativeHandler7,manageCouriers:nativeHandler8,manageSupportTickets:nativeHandler9,manageCharges:nativeHandler10,getPublicCharges:nativeHandler11,manageMediaAssets:nativeHandler12,manageNotifications:nativeHandler13,manageDeviceSecurity:nativeHandler14,manageSmsEvidence:nativeHandler15,manageStoryCampaigns:nativeHandler16,manageVideos:nativeHandler17,manageAutomation:nativeHandler18,manageOcrSettings:nativeHandler19,manageIplocateSettings:nativeHandler20,manageTomtomSettings:nativeHandler21,sendPosInvoice:nativeHandler22,getPublicOrderQueue:nativeHandler23,createPosOrder:nativeHandler24,manageSupportFaqs:nativeHandler25,getPublicSupportFaqs:nativeHandler26,getPublicVideos:nativeHandler27,mediaTakedownRequests:nativeHandler28};
 
 function nativeRead(call) {
   return call && nativeHandlers[call.name] && call.input && typeof call.input === 'object' && !Array.isArray(call.input)
