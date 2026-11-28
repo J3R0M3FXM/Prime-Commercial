@@ -15,6 +15,7 @@ globalThis.requestAnimationFrame=callback=>setTimeout(callback,0);
 globalThis.cancelAnimationFrame=clearTimeout;
 const calls=[];
 let rejectSession=false;
+let missingConfiguration=false;let configurationUnavailable=false;
 globalThis.fetch=async url=>({ok:true,json:async()=>String(url).includes('prime-admin-gateway')?{ok:true,database:true,schedulerLastRunAt:Date.now()}:{ok:true,kv:true}});
 Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
 globalThis.__workspaceRpc=async(name,input={})=>{
@@ -25,7 +26,7 @@ globalThis.__workspaceRpc=async(name,input={})=>{
  if(name==='getPublicOrderQueue')return {pending:0,processing:0,completed:0};
  if(name==='manageOrders')return {orders:[]};
  if(name==='manageOcrSettings')return {provider:'ocr_space',ocrSpaceConfigured:true,googleVisionConfigured:false};
- if(name==='manageIplocateSettings'||name==='manageTomtomSettings')return {configured:true};
+ if(name==='manageIplocateSettings'||name==='manageTomtomSettings'){if(name==='manageTomtomSettings'&&configurationUnavailable)throw Error('Provider settings unavailable');return {configured:!missingConfiguration};}
  if(name==='manageCouriers')return [{id:'courier-1',name:'Existing Courier',type:'own_delivery',baseFare:50,isActive:true,pricingBands:[{fromKm:0,toKm:null,ratePerKm:10}]}];
  if(['getCatalog','getPublicCouriers','getPublicPaymentMethods','getPublicCharges','getActivePromos','manageProducts','manageWarehouses'].includes(name))return [];
  throw Error('Unexpected request '+name);
@@ -58,14 +59,19 @@ async function bundle(entry,stubPanels=false){
 }
 const {act,createElement}=await import('react');const {createRoot}=await import('react-dom/client');
 const root=createRoot(document.getElementById('root'));
+const queueIntervals=[];const baseInterval=window.setInterval;window.setInterval=(callback,delay,...args)=>{queueIntervals.push(delay);return baseInterval.call(window,callback,delay,...args);};
 const Admin=await bundle('app/admin/page.tsx',true);
 await act(async()=>root.render(createElement(Admin)));
 const tiles=()=>[...document.querySelectorAll('.prime-admin-tool-list button')];
 assert.equal(tiles().length,16,'Every module must remain available');
 const names=tiles().map(button=>button.querySelector('strong').textContent);
 for(const name of names){
+ const beforeNavigation=calls.length;
  await act(async()=>tiles().find(button=>button.querySelector('strong').textContent===name).click());
  assert.ok(document.querySelector('.prime-admin-app > .serverless-admin-panel'),`${name} uses the shared portrait shell`);
+ const queueRead=calls.slice(beforeNavigation).find(call=>call.name==='getPublicOrderQueue');assert.ok(queueRead,'Queue is refreshed on module entry');
+ assert.equal(queueIntervals.at(-1),name==='System'?15000:30000,'System queue refreshes every 15 seconds; other module cadence is retained');
+ assert.equal(typeof queueRead.input.diagnosticCycle,name==='System'?'number':'undefined','System queue bypasses the normal read cache');
  await act(async()=>[...document.querySelectorAll('button')].find(button=>button.textContent==='Back to Admin').click());
  assert.equal(tiles().length,16);
 }
@@ -78,6 +84,7 @@ await type('not-a-real-module');assert.equal(tiles().length,0);assert.match(docu
 assert.equal(calls.length,reads,'Module search must not issue backend requests');
 await act(async()=>[...document.querySelectorAll('button')].find(button=>button.textContent==='Clear search').click());assert.equal(tiles().length,16);
 await act(async()=>root.unmount());
+window.setInterval=baseInterval;
 dom.window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
 dom.window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new dom.window.Event('close'));};
 let monitorTick;let monitorDelay;let clearedMonitor=false;
@@ -111,6 +118,18 @@ assert.equal(calls.length,hiddenCalls,'Hidden screens pause polling');
 Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
 assert.equal(calls.some(call=>call.name==='health'||call.name==='manageGeoapifySettings'),false,'Native diagnostics must use supported current-provider endpoints');
 assert.ok(calls.some(call=>call.name==='getCatalog'&&call.input.resolveMedia===false),'Diagnostics must avoid eager media resolution');
+const healthyLights=[...document.querySelectorAll('.prime-monitor-light--healthy')];
+assert.equal(healthyLights.length,21,'Every healthy service has a green light');
+assert.equal(new Set(healthyLights.map(light=>light.style.animationDelay)).size,21,'Service lights have independent phases');
+assert.ok(new Set(healthyLights.map(light=>light.style.animationDuration)).size>1,'Lights do not all pulse at one rate');
+missingConfiguration=true;await act(async()=>runDiagnostics().click());
+const geocoding=()=>document.querySelector('[aria-label="View Geocoding diagnostics"]');
+assert.match(geocoding().textContent,/Degraded/,'Missing setup is degraded rather than healthy');
+assert.ok(geocoding().querySelector('.prime-monitor-light--degraded'),'Degraded service uses orange flicker');
+assert.match(document.querySelector('.prime-monitor-summary').textContent,/degraded/);
+await act(async()=>geocoding().click());assert.match(document.querySelector('dialog').textContent,/Degraded/);assert.ok(document.querySelector('dialog .text-orange-700'),'Detailed status stays orange');await act(async()=>document.querySelector('dialog button').click());
+configurationUnavailable=true;await act(async()=>runDiagnostics().click());assert.match(geocoding().textContent,/Failed/,'An unavailable configuration endpoint is a real failure');assert.equal(geocoding().querySelector('.prime-monitor-light--degraded'),null,'Failed service cannot retain the orange flicker');assert.equal(geocoding().querySelector('.prime-monitor-light--healthy'),null,'Failed service cannot show a green pulse');
+configurationUnavailable=false;missingConfiguration=false;
 rejectSession=true;await act(async()=>runDiagnostics().click());
 await act(async()=>document.querySelector('[aria-label="View Admin Auth diagnostics"]').click());
 assert.match(document.querySelector('dialog').textContent,/Failed/,'A denied session must show a diagnostic failure');

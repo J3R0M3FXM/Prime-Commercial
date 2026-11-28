@@ -766,6 +766,8 @@ const adminRoot = createRoot(document.getElementById("root"));
 await act(async () => {
   adminRoot.render(createElement(admin.default, { onBack() {} }));
 });
+assert.ok(document.querySelector('.media-manager-tabs.prime-system-tabs'),'Media keeps working tabs in the shared reference theme');
+assert.ok(document.querySelector('.media-connection--ok'),'Successful R2 health is reflected in the Media connection banner');
 await act(async () => {
   [...document.querySelectorAll("header button")]
     .find((button) => button.textContent.includes("Upload"))

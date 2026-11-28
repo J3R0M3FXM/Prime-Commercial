@@ -3058,3 +3058,6 @@ html, body { background-color: #020617 !important; }
 .prime-receipt-proof-preview header svg{width:20px;height:20px}
 .prime-receipt-proof-preview__image{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px 12px max(12px,env(safe-area-inset-bottom))}
 .prime-receipt-proof-preview__image img{display:block;width:auto;max-width:100%;height:auto;margin:0 auto}
+
+/* Queue artwork is enabled only by the screenshot theme in System and Media. */
+.prime-queue-icon { display: none; }

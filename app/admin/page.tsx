@@ -60,7 +60,7 @@ export default function AdminPage() {
     let cancelled = false;
     const refreshQueue = async () => {
       try {
-        const result = await callServerless<Partial<PublicOrderQueue>>("getPublicOrderQueue", {}, 10_000);
+        const result = await callServerless<Partial<PublicOrderQueue>>("getPublicOrderQueue", screen?.module === "system" ? { diagnosticCycle: Date.now() } : {}, 10_000);
         if (!cancelled) setPublicOrderQueue({
           ordersInQueue: Math.max(0, Number(result?.ordersInQueue) || 0),
           ordersInProcessing: Math.max(0, Number(result?.ordersInProcessing) || 0),
@@ -70,9 +70,9 @@ export default function AdminPage() {
       } catch { if (!cancelled) setPublicOrderQueue(null); }
     };
     void refreshQueue();
-    const timer = window.setInterval(() => void refreshQueue(), 30_000);
+    const timer = window.setInterval(() => void refreshQueue(), screen?.module === "system" ? 15_000 : 30_000);
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [authorized,runtimeReady]);
+  }, [authorized,runtimeReady,screen]);
   useEffect(() => {
     if (!authorized || !runtimeReady || screen) return;
     let cancelled = false;
