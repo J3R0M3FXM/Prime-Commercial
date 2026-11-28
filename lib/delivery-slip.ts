@@ -1,8 +1,8 @@
 import JsBarcode from 'jsbarcode';
 import { PRIME_DOCUMENT_LOGO, loadDocumentArtwork, canvasToPngBlob, type DocumentArtworkImage } from './print-document-image';
-export type DeliverySlip = { orderNumber: string; dateTime: string; receiver: string; phone: string; address: string; provider: string; collect: number | null };
+export type DeliverySlip = { orderNumber: string; dateTime: string; receiver: string; phone: string; address: string; provider: string; courierId?: string; courierLogo?: string; collect: number | null };
 export const SLIP_NOTICE = 'DO NOT ACCEPT IF THIS LABEL IS TAMPERED WITH.';
-export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, artwork: {logo:DocumentArtworkImage}): HTMLCanvasElement {
+export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, artwork: {logo:DocumentArtworkImage;courierLogo:DocumentArtworkImage}): HTMLCanvasElement {
   for (const key of ['orderNumber','dateTime','receiver','phone','address','provider'] as const) {
     if (!slip[key].trim() || slip[key] === '—' || slip[key] === 'Address not provided') throw new Error('Complete the order date, receiver, contact, address and delivery provider before generating a slip.');
   }
@@ -10,6 +10,7 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
   if (slip.collect !== null && (!Number.isFinite(slip.collect) || slip.collect < 0)) throw new Error('The collection amount is invalid.');
   if (!/^[\x20-\x7e]+$/.test(slip.orderNumber)) throw new Error("The order number cannot be encoded as Code 128.");
   if (!artwork?.logo) throw new Error('The official PRIME delivery slip artwork could not be loaded.');
+  if (!artwork?.courierLogo) throw new Error('Upload a logo for this courier in Admin → Couriers before generating a delivery slip.');
   // 304 dots at 203 dpi = 38.04 mm. Leave 2 mm of white margin each side.
   const width = 304, margin = 16, content = width - margin * 2;
   const barcode = document.createElement('canvas');
@@ -43,7 +44,6 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
   const separator = () => rows.push({text:'',size:2,gap:8,font:'',separator:true});
   add('#' + slip.orderNumber,18); add(slip.dateTime,16,8); separator();
   add(slip.receiver.toLocaleUpperCase('en-PH'),25,8,'"Roboto Condensed", sans-serif'); add(slip.phone,20,8,'"IBM Plex Mono", monospace',600); add(slip.address,15,8,'"Lato", sans-serif'); separator();
-  add(slip.provider,20,8);
   rows.push({text:'PHP ' + (slip.collect ?? 0).toFixed(2),size:72,gap:12,font:'',collection:true});
   // Keep the full notice on one line within the printable width.
   let noticeSize = 16;
@@ -73,15 +73,41 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
   let y = 16 + headerHeight;
   for (const row of rows) {
     if (row.collection) {
-      const boxWidth = 240;
-      ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.strokeRect((width-boxWidth)/2,y,boxWidth,row.size);
-      ctx.font = '400 15px "Lato Condensed", Lato, sans-serif'; ctx.fillText('COLLECT AMOUNT',width/2,y+9);
+      const boxWidth = 240, columnWidth = boxWidth/2, boxX = (width-boxWidth)/2;
+      ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.strokeRect(boxX,y,boxWidth,row.size);
+      ctx.fillRect(width/2-1,y,2,row.size);
+      const courier = document.createElement('canvas'); courier.width = columnWidth-16; courier.height = row.size-16;
+      const courierCtx = courier.getContext('2d');
+      if (!courierCtx) throw new Error('Courier logo rendering is unavailable.');
+      const sourceWidth = Number(artwork.courierLogo.width), sourceHeight = Number(artwork.courierLogo.height);
+      if (!(sourceWidth>0 && sourceHeight>0)) throw new Error('The courier logo has invalid dimensions.');
+      const scale = Math.min(courier.width/sourceWidth,courier.height/sourceHeight);
+      const logoWidth = sourceWidth*scale, logoHeight = sourceHeight*scale;
+      courierCtx.drawImage(artwork.courierLogo,(courier.width-logoWidth)/2,(courier.height-logoHeight)/2,logoWidth,logoHeight);
+      try {
+        const pixels = courierCtx.getImageData(0,0,courier.width,courier.height);
+        for (let index=0;index<pixels.data.length;index+=4) {
+          const alpha = pixels.data[index+3]/255;
+          const luminance = (pixels.data[index]*299+pixels.data[index+1]*587+pixels.data[index+2]*114)/1000;
+          const ink = luminance*alpha+255*(1-alpha)<190 ? 0 : 255;
+          pixels.data[index]=pixels.data[index+1]=pixels.data[index+2]=ink; pixels.data[index+3]=255;
+        }
+        courierCtx.putImageData(pixels,0,0);
+      } catch { throw new Error('The courier logo cannot be converted for printing. Re-upload it in Admin → Couriers.'); }
+      ctx.drawImage(courier,boxX+8,y+8);
+      const amountX = boxX+columnWidth*1.5, available = columnWidth-16;
+      let labelSize = 15;
+      ctx.font = `400 ${labelSize}px "Lato Condensed", Lato, sans-serif`;
+      while (ctx.measureText('COLLECT AMOUNT').width>available && labelSize>1) {
+        labelSize -= 0.25; ctx.font = `400 ${labelSize}px "Lato Condensed", Lato, sans-serif`;
+      }
+      ctx.fillText('COLLECT AMOUNT',amountX,y+9);
       let amountSize = 26;
       ctx.font = `400 ${amountSize}px "Lato Condensed", Lato, sans-serif`;
-      while (ctx.measureText(row.text).width > boxWidth-16 && amountSize > 1) {
+      while (ctx.measureText(row.text).width > available && amountSize > 1) {
         amountSize -= 0.25; ctx.font = `400 ${amountSize}px "Lato Condensed", Lato, sans-serif`;
       }
-      ctx.fillText(row.text,width/2,y+34);
+      ctx.fillText(row.text,amountX,y+34);
     } else if (row.separator) {
       const fade = ctx.createLinearGradient(margin,0,width-margin,0);
       fade.addColorStop(0,'rgba(0,0,0,0)'); fade.addColorStop(0.2,'rgba(0,0,0,0.7)');
@@ -102,11 +128,12 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
 
 /** Mirror invoice creation: await fonts/artwork, draw once, export a PNG Blob. */
 export async function createDeliverySlipImage(slip: DeliverySlip): Promise<{blob:Blob;width:number;height:number}> {
-  const [,logo] = await Promise.all([
+  const [,logo,courierLogo] = await Promise.all([
     Promise.all([document.fonts?.ready, document.fonts?.load?.('400 25px "Roboto Condensed"', slip.receiver.toLocaleUpperCase('en-PH')), document.fonts?.load?.('600 20px "IBM Plex Mono"', slip.phone), document.fonts?.load?.('400 15px "Lato"', slip.address), document.fonts?.load?.('600 16px "Roboto Condensed"', SLIP_NOTICE)]),
     loadDocumentArtwork(PRIME_DOCUMENT_LOGO, 'The official PRIME logo'),
+    slip.courierLogo?.trim() ? loadDocumentArtwork(slip.courierLogo, 'The courier logo') : Promise.reject(new Error('Upload a logo for this courier in Admin → Couriers before generating a delivery slip.')),
   ]);
-  const canvas = drawDeliverySlip(document.createElement('canvas'), slip, {logo});
+  const canvas = drawDeliverySlip(document.createElement('canvas'), slip, {logo,courierLogo});
   const blob = await canvasToPngBlob(canvas, 'Could not generate the delivery slip image.', 'The delivery slip artwork cannot be included in an image.');
   return {blob,width:canvas.width,height:canvas.height};
 }

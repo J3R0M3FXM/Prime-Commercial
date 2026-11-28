@@ -57,6 +57,7 @@ type ServerlessOrder = {
   reviewStatus: string;
   deliveryAddress: any;
   courierName: string;
+  courierId: string;
   trackingNumber: string;
   trackingUrl: string;
   notes: string;
@@ -135,6 +136,7 @@ function normalizeOrder(row: RawOrder): ServerlessOrder {
     reviewStatus: String(field(row, "reviewStatus", "review_status")),
     deliveryAddress: field(row, "deliveryAddress", "delivery_address", {}),
     courierName: String(field(row, "courierName", "courier_name")),
+    courierId: String(field(row, "courierId", "courier_id")),
     trackingNumber: String(field(row, "trackingNumber", "tracking_number")),
     trackingUrl: String(field(row, "trackingUrl", "tracking_url")),
     notes: String(field(row, "notes", "notes")),
@@ -397,6 +399,7 @@ export default function TelegramServerlessOrdersPanel({
     phone: String(selectedOrder.deliveryAddress?.receiverPhone || selectedOrder.customerPhone || ""),
     address: [...new Set([addressText(selectedOrder.deliveryAddress), selectedOrder.deliveryAddress?.unitDetails].filter(Boolean))].join(" · "),
     provider: selectedOrder.courierName,
+    courierId: selectedOrder.courierId,
     collect: selectedOrder.deliveryAddress?.courierPaymentMode === "upon_delivery"
       || (!selectedOrder.deliveryAddress?.courierPaymentMode && selectedOrder.payableOnDelivery > 0)
       ? selectedOrder.payableOnDelivery : null,

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { createDeliverySlipImage, type DeliverySlip } from '@/lib/delivery-slip';
+import { callServerless, resolveTelegramMedia } from '@/lib/telegram-serverless-client';
 import { documentImageDataUrl } from '@/lib/print-document-image';
 
 type PairedPrinter = {address:string;name:string};
@@ -12,18 +13,33 @@ const ThermalPrint = registerPlugin<{
 }>('ThermalPrint');
 
 export default function DeliverySlipDialog({slip,onClose}:{slip:DeliverySlip;onClose:()=>void}) {
-  const [image,setImage]=useState(''),[height,setHeight]=useState(0);
+  const [image,setImage]=useState(''),[height,setHeight]=useState(0),[retry,setRetry]=useState(0);
   const [imageBlob,setImageBlob]=useState<Blob|null>(null);
   const [error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
   const [printers,setPrinters]=useState<PairedPrinter[]>([]),[printer,setPrinter]=useState('');
   const native=Capacitor.isNativePlatform();
   useEffect(()=>{
     let active=true,url='';setImage('');setImageBlob(null);setHeight(0);setError('');setStatus('');
-    createDeliverySlipImage(slip).then(result=>{
-      if(active){url=URL.createObjectURL(result.blob);setImage(url);setImageBlob(result.blob);setHeight(result.height/result.width*38);}
-    }).catch(e=>{if(active)setError(e instanceof Error?e.message:'Unable to generate this delivery slip.');});
+    async function generate() {
+      let reference = String(slip.courierLogo || '').trim();
+      if (!reference) {
+        const couriers = await callServerless<any[]>('manageCouriers',{action:'list'},20_000);
+        const matches = (Array.isArray(couriers)?couriers:[]).filter(courier=>slip.courierId
+          ? String(courier.id)===slip.courierId
+          : String(courier.name || '').trim().toLowerCase()===slip.provider.trim().toLowerCase());
+        if (matches.length!==1) throw new Error('This order’s courier could not be identified. Check its courier in Admin → Couriers.');
+        reference = String(matches[0].logo || '').trim();
+      }
+      if (!reference) throw new Error('Upload a logo for this courier in Admin → Couriers before generating a delivery slip.');
+      const courierLogo = await resolveTelegramMedia(reference);
+      if (!active) return null;
+      return createDeliverySlipImage({...slip,courierLogo});
+    }
+    generate().then(result=>{
+      if(active && result){url=URL.createObjectURL(result.blob);setImage(url);setImageBlob(result.blob);setHeight(result.height/result.width*38);}
+    }).catch(e=>{if(active)setError(e?.message || e?.description || 'Unable to generate this delivery slip.');});
     return()=>{active=false;if(url)URL.revokeObjectURL(url);};
-  },[slip]);
+  },[slip,retry]);
   useEffect(()=>{
     const close=(event:KeyboardEvent)=>{if(event.key==='Escape')onClose();};
     window.addEventListener('keydown',close);
@@ -63,6 +79,7 @@ export default function DeliverySlipDialog({slip,onClose}:{slip:DeliverySlip;onC
     <header><strong>Delivery Slip · 38 mm</strong><button type="button" onClick={onClose} aria-label="Close delivery slip">Close</button></header>
     <div className="delivery-slip-content">
       {error&&<p role="alert">{error}</p>}
+      {error&&!image&&<button type="button" onClick={()=>setRetry(value=>value+1)}>Retry slip</button>}
       {status&&<p role="status">{status}</p>}
       {native&&<section className="delivery-slip-bluetooth" aria-label="Bluetooth thermal printing">
         <strong>Bluetooth printer</strong>
