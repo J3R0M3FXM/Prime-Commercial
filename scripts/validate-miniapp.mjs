@@ -116,6 +116,7 @@ run('node', ['scripts/test-story-campaigns.mjs'], 'Story campaigns and confirmed
 run('node', ['scripts/test-broadcast-video-ui.mjs'], 'Broadcast video upload, caption and send locks');
 run('node', ['scripts/test-broadcast-post-ui.mjs'], 'Broadcast edit/delete controls and recovery');
 run('node', ['scripts/test-admin-portrait.mjs'], 'Admin portrait and configuration preservation');
+run('node', ['scripts/test-system-health.mjs'], 'read-only D1/KV diagnostics and scheduler freshness source');
 run('node', ['scripts/test-admin-workspace.mjs'], 'Admin module navigation and mobile submodule recovery');
 run('node', ['--check', 'public/media-offline-worker.js'], 'offline media worker syntax');
 run('node_modules/.bin/rolldown', ['cloudflare/prime-media/src/index.mjs', '--platform', 'browser', '--format', 'esm', '--file', 'cloudflare/prime-media/dist/worker.mjs'], 'R2 Worker bundle');

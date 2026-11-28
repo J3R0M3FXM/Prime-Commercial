@@ -87,7 +87,11 @@ export default {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, OPTIONS', 'access-control-max-age': '86400' } });
     if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
-    if (url.pathname === '/health') return json({ ok: true, service: 'prime-auth' });
+    if (url.pathname === '/health') {
+      let kv = false;
+      try { if (env.AUTH_CODES) { await env.AUTH_CODES.get('health:read-only-probe'); kv = true; } } catch {}
+      return json({ ok: true, service: 'prime-auth', kv });
+    }
     if (url.pathname === '/login') return loginPage(env, request.url);
     if (url.pathname === '/callback' || url.pathname === '/api/telegram/callback') {
       const verified = await verifyTelegramLogin(url, env);

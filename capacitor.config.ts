@@ -8,6 +8,7 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   plugins: {
+    LocalNotifications: { smallIcon: 'ic_stat_prime' },
     App: {
       urlScheme: 'prime',
     },

@@ -1,3 +1,4 @@
+import { removeCourierLogoBackground } from './delivery-slip-logo';
 import JsBarcode from 'jsbarcode';
 import { PRIME_DOCUMENT_LOGO, loadDocumentArtwork, canvasToPngBlob, type DocumentArtworkImage } from './print-document-image';
 export type DeliverySlip = { orderNumber: string; dateTime: string; receiver: string; phone: string; address: string; provider: string; courierId?: string; courierLogo?: string; collect: number | null };
@@ -76,25 +77,22 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
       const boxWidth = 240, columnWidth = boxWidth/2, boxX = (width-boxWidth)/2;
       ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.strokeRect(boxX,y,boxWidth,row.size);
       ctx.fillRect(width/2-1,y,2,row.size);
-      const courier = document.createElement('canvas'); courier.width = columnWidth-16; courier.height = row.size-16;
-      const courierCtx = courier.getContext('2d');
-      if (!courierCtx) throw new Error('Courier logo rendering is unavailable.');
+      const courier = document.createElement('canvas');
       const sourceWidth = Number(artwork.courierLogo.width), sourceHeight = Number(artwork.courierLogo.height);
       if (!(sourceWidth>0 && sourceHeight>0)) throw new Error('The courier logo has invalid dimensions.');
-      const scale = Math.min(courier.width/sourceWidth,courier.height/sourceHeight);
-      const logoWidth = sourceWidth*scale, logoHeight = sourceHeight*scale;
-      courierCtx.drawImage(artwork.courierLogo,(courier.width-logoWidth)/2,(courier.height-logoHeight)/2,logoWidth,logoHeight);
-      try {
-        const pixels = courierCtx.getImageData(0,0,courier.width,courier.height);
-        for (let index=0;index<pixels.data.length;index+=4) {
-          const alpha = pixels.data[index+3]/255;
-          const luminance = (pixels.data[index]*299+pixels.data[index+1]*587+pixels.data[index+2]*114)/1000;
-          const ink = luminance*alpha+255*(1-alpha)<190 ? 0 : 255;
-          pixels.data[index]=pixels.data[index+1]=pixels.data[index+2]=ink; pixels.data[index+3]=255;
-        }
-        courierCtx.putImageData(pixels,0,0);
-      } catch { throw new Error('The courier logo cannot be converted for printing. Re-upload it in Admin → Couriers.'); }
-      ctx.drawImage(courier,boxX+8,y+8);
+      const sourceScale = Math.min(1,1024/Math.max(sourceWidth,sourceHeight));
+      courier.width = Math.max(1,Math.round(sourceWidth*sourceScale)); courier.height = Math.max(1,Math.round(sourceHeight*sourceScale));
+      const courierCtx = courier.getContext('2d');
+      if (!courierCtx) throw new Error('Courier logo rendering is unavailable.');
+      courierCtx.drawImage(artwork.courierLogo,0,0,courier.width,courier.height);
+      let mask;
+      try { mask = removeCourierLogoBackground(courierCtx.getImageData(0,0,courier.width,courier.height)); }
+      catch { throw new Error('The courier logo background could not be removed. Upload a clearer logo in Admin → Couriers.'); }
+      courier.width = mask.width; courier.height = mask.height;
+      const pixels = courierCtx.createImageData(mask.width,mask.height); pixels.data.set(mask.data); courierCtx.putImageData(pixels,0,0);
+      const scale = Math.min((columnWidth-16)/mask.width,(row.size-16)/mask.height);
+      const logoWidth = mask.width*scale, logoHeight = mask.height*scale;
+      ctx.drawImage(courier,boxX+(columnWidth-logoWidth)/2,y+(row.size-logoHeight)/2,logoWidth,logoHeight);
       const amountX = boxX+columnWidth*1.5, available = columnWidth-16;
       let labelSize = 15;
       ctx.font = `400 ${labelSize}px "Lato Condensed", Lato, sans-serif`;

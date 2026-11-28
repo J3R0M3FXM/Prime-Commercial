@@ -3,6 +3,26 @@ import {build} from 'rolldown';
 import {readFileSync} from 'node:fs';
 const built=await build({input:'lib/delivery-slip.ts',write:false,platform:'node',output:{format:'esm'}});
 const {drawDeliverySlip,createDeliverySlipImage,SLIP_NOTICE}=await import('data:text/javascript;base64,'+Buffer.from(built.output[0].code).toString('base64'));
+const maskBundle=await build({input:'lib/delivery-slip-logo.ts',write:false,platform:'node',output:{format:'esm'}});
+const {removeCourierLogoBackground}=await import('data:text/javascript;base64,'+Buffer.from(maskBundle.output[0].code).toString('base64'));
+function fixture(width,height,color){const data=new Uint8ClampedArray(width*height*4);for(let i=0;i<data.length;i+=4)data.set(color,i);return {width,height,data};}
+function pixel(image,x,y,color){image.data.set(color,(y*image.width+x)*4);}
+const card=fixture(80,40,[255,90,0,255]);
+for(let x=0;x<80;x++){pixel(card,x,0,[255,255,255,255]);pixel(card,x,39,[255,255,255,255]);}
+for(let y=0;y<40;y++){pixel(card,0,y,[255,255,255,255]);pixel(card,79,y,[255,255,255,255]);}
+for(let y=10;y<=15;y++)for(let x=20;x<=40;x++)pixel(card,x,y,[255,255,255,255]);
+for(let y=25;y<=33;y++)for(let x=30;x<=58;x++)pixel(card,x,y,[255,230,20,255]);
+for(let y=28;y<=30;y++)for(let x=35;x<=39;x++)pixel(card,x,y,[45,25,5,255]);
+const cutout=removeCourierLogoBackground(card);
+assert.equal(cutout.width,21);assert.equal(cutout.height,21,'Colored card and outer frame are removed, keeping service text');
+assert.equal(cutout.data[(18*21+15)*4+3],255,'Dark PRIORITY-like text survives its colored badge');
+assert.equal(cutout.data[(15*21+10)*4+3],0,'Colored badge fill is transparent');
+assert.ok(cutout.data.every((value,index)=>index%4===3?value===0||value===255:value===0),'Output contains only black ink and transparent pixels');
+const positive=fixture(9,7,[255,255,255,255]);pixel(positive,3,2,[255,0,0,255]);pixel(positive,5,4,[0,0,0,255]);
+const positiveMask=removeCourierLogoBackground(positive);assert.equal(positiveMask.width,3);assert.equal(positiveMask.data[(1*3+1)*4+3],0,'White background and internal whitespace are transparent');
+const transparent=fixture(7,5,[0,0,0,0]);for(let x=2;x<=4;x++)pixel(transparent,x,2,[255,255,255,255]);
+assert.equal(removeCourierLogoBackground(transparent).width,3,'White artwork on transparency becomes black ink');
+assert.throws(()=>removeCourierLogoBackground(fixture(4,4,[255,255,255,255])),/no printable artwork/);
 const canvases=[];
 const logo={width:1740,height:342}, courierLogo={width:300,height:100};
 const renderDeliverySlip=async slip=>drawDeliverySlip(document.createElement('canvas'),slip,{logo,courierLogo});
@@ -11,7 +31,7 @@ const loadedArtwork=[], loadedFonts=[];
 globalThis.Image=class {width=1740;height=342;set src(url){loadedArtwork.push(url);queueMicrotask(()=>artworkBlocked?this.onerror():this.onload());}};
 globalThis.document={fonts:{ready:Promise.resolve(),load:async(font,text)=>{loadedFonts.push([font,text]);return [];}},createElement(tag){
   assert.equal(tag,'canvas');
-  const ops=[],ctx={save(){},restore(){},translate(){},getImageData(x,y,width,height){if(pixelsBlocked)throw Error('Tainted');const data=new Uint8ClampedArray(width*height*4).fill(255);data.set([255,0,0,255,255,255,255,255,0,0,0,0]);return {data,width,height};},putImageData(...args){ops.push(['pixels',...args]);},createLinearGradient(...args){const gradient={stops:[],addColorStop(...stop){this.stops.push(stop);}};ops.push(['gradient',...args,gradient]);return gradient;},clearRect(){},measureText(text){return {width:String(text).length*(Number(this.font?.match(/([\d.]+)px/)?.[1]) || 20)*0.45};},strokeRect(...args){ops.push(['outline',...args]);},fillRect(...args){ops.push(['rect',...args]);},fillText(...args){ops.push(['text',...args,this.font,this.textAlign]);},drawImage(...args){ops.push(['image',...args]);}};
+  const ops=[],ctx={save(){},restore(){},translate(){},getImageData(x,y,width,height){if(pixelsBlocked)throw Error('Tainted');const data=new Uint8ClampedArray(width*height*4).fill(255);data.set([255,0,0,255,255,255,255,255,0,0,0,0]);return {data,width,height};},createImageData(width,height){return {width,height,data:new Uint8ClampedArray(width*height*4)};},putImageData(...args){ops.push(['pixels',...args]);},createLinearGradient(...args){const gradient={stops:[],addColorStop(...stop){this.stops.push(stop);}};ops.push(['gradient',...args,gradient]);return gradient;},clearRect(){},measureText(text){return {width:String(text).length*(Number(this.font?.match(/([\d.]+)px/)?.[1]) || 20)*0.45};},strokeRect(...args){ops.push(['outline',...args]);},fillRect(...args){ops.push(['rect',...args]);},fillText(...args){ops.push(['text',...args,this.font,this.textAlign]);},drawImage(...args){ops.push(['image',...args]);}};
   const canvas={width:0,height:0,ops,getContext:()=>ctx,toBlob(callback,type){assert.equal(type,'image/png');if(blockedExport)throw Error('Canvas artwork blocked');callback(emptyExport?null:new Blob(['slip'],{type}));}};canvases.push(canvas);return canvas;
 }};
 const base={orderNumber:'281126123456',dateTime:'28 Nov 2026, 12:34:56 PM',receiver:'Juan dela Cruz',phone:'09123456789',address:'Unit 10, Session Road, Baguio City',provider:'Local Rider',courierId:'rider-1',courierLogo:'https://example.com/courier.png',collect:40};
@@ -38,10 +58,10 @@ assert.ok(separators[0][2]<name[3],'First line sits above the name');
 assert.ok(separators[1][2]>slip.ops.filter(op=>op[0]==='text'&&op.at(-2)==='400 15px "Lato", sans-serif').at(-1)[3],'Second line sits below the address');
 for(const gradient of slip.ops.filter(op=>op[0]==='gradient')){assert.deepEqual(gradient.at(-1).stops.at(0),[0,'rgba(0,0,0,0)']);assert.deepEqual(gradient.at(-1).stops.at(-1),[1,'rgba(0,0,0,0)']);}
 const images=slip.ops.filter(op=>op[0]==='image');
-const courierImage=images[1][1];assert.equal(images[1][2],box[1]+8,'Courier logo is in the left column');
+const courierImage=images[1][1];assert.equal(images[1][2]+images[1][4]/2,box[1]+box[3]/4,'Cropped courier logo is centered in the left column');
 const sourceDraw=courierImage.ops.find(op=>op[0]==='image');assert.equal(sourceDraw[1],courierLogo);assert.ok(Math.abs(sourceDraw[4]/sourceDraw[5]-3)<1e-10,'Courier artwork keeps its aspect ratio');
 const monochrome=courierImage.ops.find(op=>op[0]==='pixels')[1].data;
-assert.deepEqual([...monochrome.slice(0,12)],[0,0,0,255,255,255,255,255,255,255,255,255],'Colored ink becomes black; white and transparent backgrounds become white');
+assert.deepEqual([...monochrome],[0,0,0,255],'Cropped artwork has black ink and no background pixels');
 assert.equal(amountRow[2],box[1]+box[3]*0.75,'Amount is centered in the right column');
 assert.ok(slip.ops.some(op=>op[0]==='rect'&&op[1]===slip.width/2-1&&op[3]===2&&op[4]===box[4]),'Rectangle has a centered two-column divider');
 const brand=images[0][1];
@@ -67,7 +87,7 @@ assert.equal(generated.blob.type,'image/png');assert.equal(generated.width,304);
 assert.deepEqual(loadedArtwork,['/prime-header-brand-refined.png',base.courierLogo]);
 assert.deepEqual(loadedFonts, [['400 25px "Roboto Condensed"','JUAN DELA CRUZ'], ['600 20px "IBM Plex Mono"',base.phone], ['400 15px "Lato"',base.address], ['600 16px "Roboto Condensed"',SLIP_NOTICE]]);
 await assert.rejects(createDeliverySlipImage({...base,courierLogo:''}),/Upload a logo/);
-pixelsBlocked=true;await assert.rejects(renderDeliverySlip(base),/cannot be converted/);pixelsBlocked=false;
+pixelsBlocked=true;await assert.rejects(renderDeliverySlip(base),/background could not be removed/);pixelsBlocked=false;
 emptyExport=true;await assert.rejects(createDeliverySlipImage(base),/Could not generate/);emptyExport=false;
 blockedExport=true;await assert.rejects(createDeliverySlipImage(base),/artwork cannot be included/);blockedExport=false;
 artworkBlocked=true;await assert.rejects(createDeliverySlipImage(base),/official PRIME logo could not be loaded/);artworkBlocked=false;

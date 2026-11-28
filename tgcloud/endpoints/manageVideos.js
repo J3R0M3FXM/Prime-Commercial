@@ -60,6 +60,10 @@ export default async function (input, ctx) {
   const staff = await requireAdmin(ctx);
   const action = input?.action;
 
+  if (action === 'status') {
+    const row = await db.select().from(systemSettings).where(eq(systemSettings.key, 'telegram_video_storage_chat_id')).get();
+    return {configured: Boolean(typeof row?.value === 'string' && row.value.trim())};
+  }
   if (action === 'getStorageTarget') {
     const row = await db.select().from(systemSettings).where(eq(systemSettings.key, 'telegram_video_storage_chat_id')).get();
     return { chatId: typeof row?.value === 'string' ? row.value : '' };

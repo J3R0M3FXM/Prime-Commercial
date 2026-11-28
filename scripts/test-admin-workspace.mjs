@@ -15,8 +15,12 @@ globalThis.requestAnimationFrame=callback=>setTimeout(callback,0);
 globalThis.cancelAnimationFrame=clearTimeout;
 const calls=[];
 let rejectSession=false;
+globalThis.fetch=async url=>({ok:true,json:async()=>String(url).includes('prime-admin-gateway')?{ok:true,database:true,schedulerLastRunAt:Date.now()}:{ok:true,kv:true}});
+Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
 globalThis.__workspaceRpc=async(name,input={})=>{
  calls.push({name,input});
+ if(name==='manageDeviceSecurity')return {available:true,authenticated:!rejectSession,isAdmin:!rejectSession};
+ if(name==='manageSmsEvidence'||name==='manageVideos')return {configured:true};
  if(name==='getTelegramSession')return {authenticated:!rejectSession,isAdmin:!rejectSession};
  if(name==='getPublicOrderQueue')return {pending:0,processing:0,completed:0};
  if(name==='manageOrders')return {orders:[]};
@@ -31,6 +35,7 @@ async function bundle(entry,stubPanels=false){
  name:'workspace-fixtures',
  resolveId(id,importer){
   if(stubPanels&&importer?.endsWith('/app/admin/page.tsx')&&((id.includes('/admin/')&&!id.endsWith('native-runtime-gate'))||id.endsWith('support-tickets')))return '\0panel:'+id;
+  if(id.includes('r2-media-client'))return '\0r2';
   if(id.includes('telegram-serverless-client'))return '\0bridge';
   if(id.endsWith('warehouse-map'))return '\0map';
   if(stubPanels&&(id.includes('prime-identity-header')||id.includes('prime-order-queue')))return '\0header';
@@ -41,6 +46,7 @@ async function bundle(entry,stubPanels=false){
  load(id){
   if(id.startsWith('\0panel:'))return `import React from 'react';export default function Panel({onBack}){return <main className="serverless-admin-panel"><h1>${id.slice(7).split('/').at(-1)}</h1><button onClick={onBack}>Back to Admin</button></main>}`;
   if(id==='\0header')return 'export default function Header(){return null}';
+  if(id==='\0r2')return 'export const checkR2Connection=async()=>({connected:true,multipart:true})';
   if(id==='\0bridge')return 'export const callServerless=(name,input)=>globalThis.__workspaceRpc(name,input);export const getTelegramServerlessSession=()=>globalThis.__workspaceRpc("getTelegramSession");export const resolveTelegramMedia=async value=>value;export const uploadStaffImage=async()=>{throw Error("Unexpected upload")};';
   if(id==='\0css')return '';
   if(id==='\0map')return 'export default function Map(){return null}';
@@ -72,6 +78,12 @@ await type('not-a-real-module');assert.equal(tiles().length,0);assert.match(docu
 assert.equal(calls.length,reads,'Module search must not issue backend requests');
 await act(async()=>[...document.querySelectorAll('button')].find(button=>button.textContent==='Clear search').click());assert.equal(tiles().length,16);
 await act(async()=>root.unmount());
+dom.window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
+dom.window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new dom.window.Event('close'));};
+let monitorTick;let monitorDelay;let clearedMonitor=false;
+const originalInterval=window.setInterval;const originalClearInterval=window.clearInterval;
+window.setInterval=(callback,delay)=>{monitorTick=callback;monitorDelay=delay;return 987;};
+window.clearInterval=id=>{if(id===987)clearedMonitor=true;else originalClearInterval(id);};
 const systemRoot=createRoot(document.getElementById('root'));const System=await bundle('app/components/admin/telegram-serverless-system-panel.tsx');
 await act(async()=>systemRoot.render(createElement(System,{onBack(){}})));
 assert.ok(document.querySelector('main.serverless-admin-panel.serverless-system-panel'),'System must participate in the bounded scrolling shell');
@@ -80,12 +92,32 @@ assert.match(document.body.textContent,/TomTom/);assert.match(document.body.text
 await act(async()=>[...document.querySelectorAll('[role=tab]')].find(button=>button.textContent==='Diagnostics').click());
 const runDiagnostics=()=>document.querySelector('[aria-label="Run read-only system checks"]');
 assert.ok(runDiagnostics());await act(async()=>runDiagnostics().click());
-assert.match(document.body.textContent,/Verified Admin session responded/);
+assert.equal(monitorDelay,15000,'Monitors refresh every 15 seconds');
+assert.ok(calls.some(call=>call.name==='manageDeviceSecurity'&&call.input.action==='status'),'Initial monitor checks run automatically');
+assert.equal(document.querySelectorAll('[aria-label^="View " ][aria-label$=" diagnostics"]').length,21,'All reference services have wired cards');
+await act(async()=>document.querySelector('[aria-label="View Admin Auth diagnostics"]').click());
+assert.ok(document.querySelector('dialog[open]'),'Service opens a diagnostics dialog');
+assert.match(document.querySelector('dialog').textContent,/Verified Admin session responded/);
+assert.match(document.querySelector('dialog').textContent,/Response time/);
+await act(async()=>document.querySelector('dialog button').click());
+assert.equal(document.querySelector('dialog').hasAttribute('open'),false,'Close dismisses diagnostics');
+const beforeTick=calls.length;
+Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
+await act(async()=>monitorTick());
+assert.ok(calls.length>beforeTick,'Timer refreshes real probes');
+Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});
+const hiddenCalls=calls.length;await act(async()=>monitorTick());
+assert.equal(calls.length,hiddenCalls,'Hidden screens pause polling');
+Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
 assert.equal(calls.some(call=>call.name==='health'||call.name==='manageGeoapifySettings'),false,'Native diagnostics must use supported current-provider endpoints');
 assert.ok(calls.some(call=>call.name==='getCatalog'&&call.input.resolveMedia===false),'Diagnostics must avoid eager media resolution');
 rejectSession=true;await act(async()=>runDiagnostics().click());
-assert.match(document.body.textContent,/Unexpected response/,'A denied session must show a diagnostic failure');
+await act(async()=>document.querySelector('[aria-label="View Admin Auth diagnostics"]').click());
+assert.match(document.querySelector('dialog').textContent,/Failed/,'A denied session must show a diagnostic failure');
+assert.match(document.querySelector('dialog').textContent,/Diagnostic condition not met/,'Failure details explain the unmet check');
 await act(async()=>systemRoot.unmount());
+assert.ok(clearedMonitor,'Polling is cleaned up on exit');
+window.setInterval=originalInterval;window.clearInterval=originalClearInterval;
 const logisticsRoot=createRoot(document.getElementById('root'));const Logistics=await bundle('app/components/admin/telegram-serverless-logistics-panel.tsx');rejectSession=false;
 await act(async()=>logisticsRoot.render(createElement(Logistics,{onBack(){},initialSection:'courier'})));
 await act(async()=>document.querySelector('[aria-label="Edit Existing Courier"]').click());

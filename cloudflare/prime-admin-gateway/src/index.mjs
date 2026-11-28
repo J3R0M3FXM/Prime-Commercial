@@ -441,7 +441,12 @@ export default {
       if (!identity || !String(env.ADMIN_TELEGRAM_USER_IDS || '').split(',').includes(identity.id)) return json({error:'Admin access required.'},403);
       return json(await beginRuntimeLink(env,identity));
     }
-    if (url.pathname === '/health') return json({ ok: true, service: 'prime-admin-gateway', database: Boolean(env.ADMIN_DB), transport:'telegram-runtime' });
+    if (url.pathname === '/health') {
+      let database = false; let schedulerLastRunAt = null;
+      try { database = Boolean(await env.ADMIN_DB?.prepare('SELECT 1 AS ok').first()); } catch {}
+      if (database) { try { const row = await env.ADMIN_DB.prepare("SELECT signature FROM native_alert_state WHERE id='lastCollectedAt'").first(); schedulerLastRunAt = Number(row?.signature) || null; } catch {} }
+      return json({ ok: true, service: 'prime-admin-gateway', database, schedulerLastRunAt, transport:'telegram-runtime' });
+    }
     if (url.pathname === '/session') {
       const identity = await requireAdmin(request, env);
       return identity
