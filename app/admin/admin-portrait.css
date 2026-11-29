@@ -793,3 +793,15 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 .prime-product-sheets__record summary { display:flex; justify-content:space-between; gap:6px; cursor:pointer; font-weight:700; }
 .prime-product-sheets__record summary span { color:#475569; font-weight:400; }
 .prime-product-sheets button.prime-product-sheets__apply { background:#15803d; color:white; border-color:#15803d; }
+
+/* Pricing preview uses the product editor's portrait width and vertical flow. */
+.prime-pricing-matrix {min-width:0;max-width:100%;font-family:'Lato Condensed','Lato',sans-serif;}
+.prime-pricing-matrix p {font-size:11px;line-height:1.4;overflow-wrap:anywhere;}
+.prime-pricing-matrix summary,.prime-pricing-matrix strong {font-family:'Roboto Condensed',sans-serif;font-weight:400;}
+.prime-pricing-matrix__row {min-width:0;border-top:1px solid #e2e8f0;padding:8px 0;}
+.prime-pricing-matrix__line {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap;}
+.prime-pricing-matrix__line span {font-size:10px;color:#64748b;}
+.prime-pricing-matrix select {width:100%;min-width:0;max-width:100%;}
+.prime-pricing-matrix__confirm {display:flex;align-items:flex-start;gap:8px;font-size:11px;}
+.prime-pricing-matrix [role=alert] {color:#b91c1c;}
+.prime-pricing-matrix [role=status] {color:#15803d;}
