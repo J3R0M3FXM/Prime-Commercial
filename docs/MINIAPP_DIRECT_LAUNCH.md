@@ -18,3 +18,17 @@ An early-ready startup surface and an independent web-to-Telegram launch handoff
 The saved Welcome ORDER NOW button was restored to `https://t.me/PrimeNetworkPHbot`, the original bot-chat entry. This restores the previously working route; new customers may still need Start before SHOP. Previously sent messages keep their original buttons. Secretary's channel inbox, personalized welcome, inline links, per-customer cooldown and manual pause/resume remain deployed and unchanged.
 
 A direct, one-tap channel-to-shop launch remains unresolved. Further investigation needs the actual Telegram launch failure or a controlled comparison of Main Mini App launches from the bot profile and channel inbox on another Telegram client. Do not publish another URL variation as a confirmed fix based only on desktop HTTP checks.
+
+## Android version and client-source evidence
+
+The owner's Settings screenshot `Screenshot_2026-11-30-01-59-56-643_org.telegram.messenger.web.jpg` shows Telegram for Android **13.3.1 (7346), direct arm64-v8a**. Telegram's published direct APK entry lists the same version/build. The upstream Android repository's gradle.properties also reported APP_VERSION_NAME=13.3.1 and APP_VERSION_CODE=7346 during inspection.
+
+In upstream `org/telegram/ui/bots/BotWebViewSheet.java`, TYPE_WEB_VIEW_BOT_MAIN constructs a messages.requestMainWebView request using the current ChatActivity's peer. The request callback's `if (error2 != null)` branch is empty; only a successful response calls loadFromResponse(). BotWebViewAttachedSheet.java contains the same pattern. This is a concrete client-side path consistent with an unchanged loading placeholder when Telegram rejects a launch from a particular chat context. It does not establish which RPC error occurred on the owner's phone.
+
+The relevant BotWebViewSheet.java file's most recent modifying commit was `7be672ead283d022812d75c729d3a04dd4c2a2c6` (update to 13.2.1), and the inspected 13.3.1 tree still contains that code:
+- https://github.com/DrKLO/Telegram/blob/7be672ead283d022812d75c729d3a04dd4c2a2c6/TMessagesProj/src/main/java/org/telegram/ui/bots/BotWebViewSheet.java
+- https://github.com/DrKLO/Telegram/blob/master/TMessagesProj/src/main/java/org/telegram/ui/bots/BotWebViewAttachedSheet.java
+- https://core.telegram.org/method/messages.requestMainWebView
+- https://t.me/s/tandroidapk
+
+Reproduction for further client investigation: in the same Telegram account, open `https://t.me/primenetworkphbot?startapp=shop` from Saved Messages (owner reports success), then from @PrimeCorePH channel Direct Messages (owner reports empty app loader). The bot's ordinary SHOP menu also succeeds. No Telegram account credentials or client logs were collected, and no external bug report was submitted.
