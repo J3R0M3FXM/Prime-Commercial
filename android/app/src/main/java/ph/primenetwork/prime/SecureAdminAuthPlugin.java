@@ -182,7 +182,7 @@ public class SecureAdminAuthPlugin extends Plugin {
         String name = call.getString("name", "attachment.txt");
         String type = call.getString("contentType", "");
         String data = call.getString("data", "");
-        if (!java.util.Arrays.asList("image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf", "text/plain", "video/mp4").contains(type)
+        if (!java.util.Arrays.asList("image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf", "text/plain", "video/mp4", "text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").contains(type)
             || data.isEmpty() || data.length() > 6990508 || !data.matches("[A-Za-z0-9+/]+={0,2}")) {
             call.reject("Invalid support attachment."); return;
         }

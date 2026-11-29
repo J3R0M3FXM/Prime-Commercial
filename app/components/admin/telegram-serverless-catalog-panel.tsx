@@ -1,5 +1,6 @@
 "use client";
 
+import ProductSpreadsheetPanel from "./product-spreadsheet-panel";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ChevronDown, Edit2, Loader2, PackagePlus, Plus, RefreshCw, ShieldCheck, Trash2, X } from "lucide-react";
 import { callServerless, getTelegramServerlessSession, uploadProductImage } from "@/lib/telegram-serverless-client";
@@ -218,6 +219,7 @@ export default function TelegramServerlessCatalogPanel({ onBack, inventoryMode =
       {authLoading && <div className="my-2 flex justify-center border bg-white p-5"><Loader2 className="h-5 w-5 animate-spin"/></div>}
 
       {authorized && <>
+        <ProductSpreadsheetPanel disabled={loading||saving} onBusyChange={setSaving} onApplied={loadProducts} />
         {inventoryMode && <div className="serverless-fields my-2">
           <label className="serverless-field">Search<input value={inventorySearch} onChange={(e)=>setInventorySearch(e.target.value)} placeholder="Product, category, variant"/></label>
           <label className="serverless-field">Stock Filter<select value={inventoryFilter} onChange={(e)=>setInventoryFilter(e.target.value as typeof inventoryFilter)}><option value="all">All Stock</option><option value="low">Low Stock</option><option value="out">Out of Stock</option></select></label>
