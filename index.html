@@ -10,7 +10,8 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body class="bg-slate-950">
-    <div id="root"></div>
+    <div id="root"><main id="prime-launch-status" role="status" aria-live="polite" style="box-sizing:border-box;max-width:430px;min-height:100vh;margin:0 auto;padding:40px 24px;background:#f8fafc;color:#0f172a;font-family:'Lato Condensed','Lato',sans-serif;text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px"><h1 id="prime-launch-title" style="font-family:'Roboto Condensed',sans-serif;font-size:22px;font-weight:400;margin:0">Opening PRIME</h1><p id="prime-launch-detail" style="margin:0;font-size:14px">Preparing your shop…</p><button id="prime-launch-retry" type="button" hidden style="padding:12px 24px;background:#1557b0;color:white;border:0;font:inherit">Retry</button></main></div>
+    <script src="/prime-bootstrap.js"></script>
     <script type="module" src="/app/telegram-entry.tsx"></script>
   </body>
 </html>
