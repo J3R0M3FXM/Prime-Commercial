@@ -4,6 +4,10 @@ import {
   executeSecretaryAction,
   findButton,
   getAutomationFlows,
+  getAutomationChatState,
+  getAutomationSettings,
+  getSecretaryChannelContext,
+  shouldStartAutomation,
   keyboard,
   parseSecretaryCallback,
   renderTemplate,
@@ -20,8 +24,15 @@ export default async function (callback) {
   const legacy = data.startsWith('auto:');
   if (!secretary && !legacy) return;
 
-  const connectionId = callback.business_connection_id;
+  if (!callback.business_connection_id && !Number.isSafeInteger(callback.from?.id)) return;
+  const channel = callback.business_connection_id ? null : await getSecretaryChannelContext(message, callback.from?.id);
+  const connectionId = callback.business_connection_id || channel?.connectionId;
   if (!connectionId) return;
+  if (channel) {
+    const settings = await getAutomationSettings();
+    const state = await getAutomationChatState(connectionId, channel.chatId);
+    if (!settings.enabled || !shouldStartAutomation(state, new Date())) return;
+  }
 
   let flowId = '';
   let buttonId = '';
@@ -46,14 +57,15 @@ export default async function (callback) {
     ? (['flow', 'reply', 'media', 'caption', 'markup'].includes(configuredAction) ? configuredAction : 'reply')
     : parsedType;
 
-  const context = { callback, connectionId, message };
+  const context = { callback, connectionId, message: channel?.message || message, ...(channel ? { sendTarget: channel.sendTarget } : {}) };
+  const templateMessage = context.message;
   if (effectiveAction === 'flow') {
     const targetId = String(button.targetFlowId || '').trim();
     const targetFlow = flows.find((item) => item.id === targetId && item.active);
     if (!targetFlow) return;
     await executeSecretaryAction(context, {
       type: 'text',
-      text: renderTemplate(targetFlow.responseText || '', message),
+      text: renderTemplate(targetFlow.responseText || '', templateMessage),
       replyMarkup: keyboard(targetFlow),
     });
     return;
@@ -62,6 +74,6 @@ export default async function (callback) {
   const actionType = ['media', 'caption', 'markup', 'text'].includes(effectiveAction)
     ? effectiveAction
     : 'text';
-  const action = buildSecretaryAction(button, actionType, message, flow);
+  const action = buildSecretaryAction(button, actionType, templateMessage, flow);
   await executeSecretaryAction(context, action);
 }
