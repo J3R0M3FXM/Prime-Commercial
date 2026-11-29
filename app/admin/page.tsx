@@ -32,9 +32,9 @@ import { initializeAdminPushNotifications } from "@/lib/admin-push-notifications
 type ModuleId = "assets" | "orders" | "pos" | "customers" | "visitors" | "inventory" | "products" | "warehouse" | "couriers" | "payments" | "charges" | "promos" | "media" | "broadcast" | "system" | "support";
 type Screen = { module: ModuleId; orderId?: string; filter?: string } | null;
 const modules: Array<{ id: ModuleId; name: string; icon: any; accent: string; description: string }> = [
-  {id:"assets",name:"Assets",icon:FolderOpen,accent:"#357c9d",description:"Reusable images, videos and files"},
-  {id:'support',name:'Support',icon:Users,accent:'#357c9d',description:'Customer Tickets and FAQs'},
-  { id: "orders", name: "Orders", icon: ClipboardList, accent: "#b67935", description: "Payment proofs and order flow" }, { id: "pos", name: "POS", icon: ShoppingBag, accent: "#12805c", description: "Store and delivery sales" }, { id: "customers", name: "Customers", icon: Users, accent: "#27385f", description: "Accounts, credits and tiers" }, { id: "visitors", name: "Visitors", icon: User, accent: "#8a704c", description: "Enrolled app visitors" }, { id: "inventory", name: "Inventory", icon: Boxes, accent: "#384e6d", description: "Stock and reservations" }, { id: "products", name: "Products", icon: Package, accent: "#248078", description: "Live product catalog" }, { id: "warehouse", name: "Warehouse", icon: Layers, accent: "#ad7942", description: "Warehouse configuration" }, { id: "couriers", name: "Couriers", icon: Truck, accent: "#d2615e", description: "Delivery options and rates" }, { id: "payments", name: "Payments", icon: CreditCard, accent: "#357c9d", description: "Methods and receipts" }, { id: "charges", name: "Charges", icon: Receipt, accent: "#4e5965", description: "Checkout fee rules" }, { id: "promos", name: "Promos", icon: Tag, accent: "#51859b", description: "Vouchers and rules" }, { id: "media", name: "Media", icon: Film, accent: "#1d7b66", description: "Customer video gallery" }, { id: "broadcast", name: "Secretary", icon: Send, accent: "#3978a0", description: "Telegram automation" }, { id: "system", name: "System", icon: Sliders, accent: "#43556a", description: "Diagnostics and settings" },
+  {id:"assets",name:"Assets",icon:FolderOpen,accent:"#0089b9",description:"Reusable images, videos and files"},
+  {id:'support',name:'Support',icon:Users,accent:'#0089b9',description:'Customer Tickets and FAQs'},
+  { id: "orders", name: "Orders", icon: ClipboardList, accent: "#ff8500", description: "Payment proofs and order flow" }, { id: "pos", name: "POS", icon: ShoppingBag, accent: "#07964d", description: "Store and delivery sales" }, { id: "customers", name: "Customers", icon: Users, accent: "#3159c9", description: "Accounts, credits and tiers" }, { id: "visitors", name: "Visitors", icon: User, accent: "#d28b08", description: "Enrolled app visitors" }, { id: "inventory", name: "Inventory", icon: Boxes, accent: "#7048df", description: "Stock and reservations" }, { id: "products", name: "Products", icon: Package, accent: "#00868e", description: "Live product catalog" }, { id: "warehouse", name: "Warehouse", icon: Layers, accent: "#ff8500", description: "Warehouse configuration" }, { id: "couriers", name: "Couriers", icon: Truck, accent: "#f14b37", description: "Delivery options and rates" }, { id: "payments", name: "Payments", icon: CreditCard, accent: "#0089b9", description: "Methods and receipts" }, { id: "charges", name: "Charges", icon: Receipt, accent: "#526787", description: "Checkout fee rules" }, { id: "promos", name: "Promos", icon: Tag, accent: "#008db6", description: "Vouchers and rules" }, { id: "media", name: "Media", icon: Film, accent: "#008e48", description: "Customer video gallery" }, { id: "broadcast", name: "Secretary", icon: Send, accent: "#008fd5", description: "Telegram automation" }, { id: "system", name: "System", icon: Sliders, accent: "#0064ff", description: "Diagnostics and settings" },
 ];
 
 function AdminGate({ onNativeLogin }: { onNativeLogin?: () => void }) { return <main className="admin-shell mx-auto flex min-h-screen max-w-[430px] flex-col bg-slate-50 p-3 text-slate-900"><div className="m-auto w-full border border-slate-200 bg-white p-4 text-center"><PrimeIdentityHeader accessLabel="CORE ADMIN ACCESS" /><h1 className="mt-5 font-heading text-xl font-semibold">Admin authentication required</h1><p className="mt-2 text-sm text-slate-600">Use the verified Admin login to continue.</p>{onNativeLogin ? <button type="button" className="mt-5 inline-flex min-h-11 w-full items-center justify-center bg-slate-900 px-4 text-sm font-bold text-white" onClick={onNativeLogin}>Sign in as Admin</button> : <a className="mt-5 inline-flex min-h-11 w-full items-center justify-center bg-slate-900 px-4 text-sm font-bold text-white" href="https://t.me/primenetworkphbot?startapp=admin">Open PRIME in Telegram</a>}</div></main>; }
@@ -138,17 +138,17 @@ export default function AdminPage() {
   }) })).filter(group => group.ids.length);
   const matchCount = visibleGroups.reduce((total, group) => total + group.ids.length, 0);
   const dashboard = (
-    <main className="admin-shell mx-auto flex min-h-screen w-full max-w-[430px] flex-col bg-slate-50 text-slate-900">
+    <main className="admin-shell admin-reference-home mx-auto flex min-h-screen w-full max-w-[430px] flex-col bg-slate-50 text-slate-900">
       <section className="admin-content admin-command-home flex-1">
         <div className="admin-module-launcher__heading">
           <div><div className="admin-eyebrow">Command Center</div><h1>Admin Operations</h1><p>Manage your store in one workspace.</p></div>
           <span className="admin-module-launcher__count">Live</span>
+          <StoreStatusControl />
         </div>
-        <StoreStatusControl />
         <div className="prime-admin-kpis" aria-label="Live operations">
-          <button type="button" onClick={() => setScreen({ module: "orders", filter: "payment-review" })}><span>Payment Review</span><strong>{dashboardOrders === null ? "—" : paymentReviewCount}</strong><small>Open orders · server data</small></button>
-          <button type="button" onClick={() => setScreen({ module: "orders", filter: "ready-dispatch" })}><span>Ready to Dispatch</span><strong>{dashboardOrders === null ? "—" : readyCount}</strong><small>Open orders · server data</small></button>
-          <button type="button" onClick={() => open("inventory")}><span>Low stock ≤5</span><strong>{lowStockCount ?? "—"}</strong><small>Active products · server data</small></button>
+          <button type="button" onClick={() => setScreen({ module: "orders", filter: "payment-review" })}><span className="prime-admin-kpi-icon"><ClipboardList aria-hidden="true"/></span><span className="prime-admin-kpi-label">Payment Review</span><strong>{dashboardOrders === null ? "—" : paymentReviewCount}</strong><small>Open orders · server data</small></button>
+          <button type="button" onClick={() => setScreen({ module: "orders", filter: "ready-dispatch" })}><span className="prime-admin-kpi-icon"><Truck aria-hidden="true"/></span><span className="prime-admin-kpi-label">Ready to Dispatch</span><strong>{dashboardOrders === null ? "—" : readyCount}</strong><small>Open orders · server data</small></button>
+          <button type="button" onClick={() => open("inventory")}><span className="prime-admin-kpi-icon"><Package aria-hidden="true"/></span><span className="prime-admin-kpi-label">Low stock ≤5</span><strong>{lowStockCount ?? "—"}</strong><small>Active products · server data</small></button>
         </div>
         <label className="serverless-search admin-module-search">
           <Search aria-hidden="true" className="h-4 w-4" />
@@ -162,7 +162,7 @@ export default function AdminPage() {
               {group.ids.map(id => {
                 const item = modules.find(item => item.id === id)!;
                 const Icon = item.icon;
-                return <button key={id} type="button" onClick={() => open(id)}><span className="prime-admin-tool-icon" style={{ color: item.accent }}><Icon aria-hidden="true" /></span><span><strong>{item.name}</strong><small>{item.description}</small></span><ChevronRight aria-hidden="true" /></button>;
+                return <button key={id} type="button" onClick={() => open(id)}><span className="prime-admin-tool-icon" style={{ color: item.accent }}><Icon aria-hidden="true" strokeWidth={2.2}/></span><span><strong>{item.name}</strong><small>{item.description}</small></span><ChevronRight aria-hidden="true" /></button>;
               })}
             </div>
           </section>
