@@ -54,3 +54,9 @@ The owner reports the registered `Shop` link renders the app when tapped in BotF
 The storefront authentication code in `app/page.tsx` redirects verified admins through `adminDestination`. With no start parameter and a saved per-staff POS preference, `lib/admin-destination.ts` returns `/admin?view=pos`; `app/admin/page.tsx` opens that module. This is a separate, post-load navigation path, not evidence that the named Mini App URL itself targets POS. Customer sessions do not enter that admin branch. No landing-page behavior or authorization was changed.
 
 Telegram documents that `messages.requestAppWebView.peer` is the current chat when a link is clicked within a chat: https://core.telegram.org/method/messages.requestAppWebView. Together with the previously inspected Android handling, this is consistent with a chat-context failure; it remains an inference, not a captured server error or proof that all Telegram clients fail.
+
+## Customer and admin comparison
+
+The owner confirmed that **both** a customer account messaging the channel and an admin account viewing its inbox get the blank launch. This rules out an admin-only failure in these phone tests. The owner account's separate successful BotFather-to-POS launch remains consistent with the existing admin routing.
+
+A fresh review of Telegram's documented Main and named Mini App link parameters found no supported parameter to override the launch chat peer. The inspected Android named-app path passes the current ChatActivity user/chat as `requestAppWebView.peer` and leaves its error callback empty. Changing the app's own React route cannot repair a request failure that occurs before its page loads; whether this is the actual failing request still needs a captured client error. An existing adb installation found no connected debugging devices, so no Telegram client RPC log was obtained. No app source, deployed assets, launch settings or customer messages were changed for this comparison.
