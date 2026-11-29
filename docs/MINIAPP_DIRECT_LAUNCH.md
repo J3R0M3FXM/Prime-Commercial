@@ -1,12 +1,16 @@
 # Channel Mini App launch investigation
 
-## Current production route: confirmed on phone
+## Current saved route: named Mini App, phone test pending
+
+The owner completed BotFather registration and supplied the named Mini App link `https://t.me/primenetworkphbot/Shop` (short name `Shop`, preserving case). The saved Welcome ORDER NOW button now uses that exact link directly, without an intermediate channel post. A compare-and-set update changed only that button URL and the flow update timestamp; readback verified every other flow field and button was preserved. No app/backend deployment was required and no test message was sent.
+
+This is a different launch path from the Main Mini App links tested below. It is a candidate fix, not yet a confirmed resolution: the owner must tap the named link from the channel Direct Messages context and confirm the shop renders. Previously delivered welcome messages retain their old buttons; an existing message linking to the public post does not test this change. The shared Welcome flow affects new welcome messages in both Secretary entry points.
+
+## Confirmed fallback route
 
 The owner authorized one quiet public channel post, published as PRIME Core at https://t.me/PrimeCorePH/5. Its text is PRIME SHOP / Browse products, check prices, and place your order. Its OPEN SHOP URL is `https://t.me/primenetworkphbot?startapp=shop`.
 
-The owner confirmed this post's OPEN SHOP button opens the shop. After that confirmation, the saved Welcome ORDER NOW URL was switched to `https://t.me/PrimeCorePH/5`, preserving every other button and flow field. Current flow: channel inbox ORDER NOW -> public PRIME channel post -> OPEN SHOP -> Mini App. It uses two taps and avoids opening the bot chat or pressing Start. Direct one-tap launch from the channel inbox remains unresolved.
-
-Keep channel post 5 available while Secretary uses it. Previously delivered welcome messages retain their older buttons; new welcome messages receive the new route. The change is saved configuration, not an app/backend deployment. No extra post, pin or customer message was sent after the confirmed test.
+The owner confirmed this post's OPEN SHOP button opens the shop. It was temporarily the saved Welcome ORDER NOW destination, requiring two taps. Keep post 5 available as a known working fallback while the named Mini App route awaits phone validation. No additional post, pin or customer message was sent.
 
 ## Investigation and recovery history
 
@@ -25,7 +29,7 @@ These comparisons point to the channel launch context. The exact Telegram client
 
 An early-ready startup surface and an independent web-to-Telegram launch handoff passed their automated tests but did not resolve the owner's reported channel launch failure. Their source and artifacts were preserved outside the repositories in the release/recovery folders. Both experiments were removed from the active source and static release. The exact previously validated web dist was restored without rebuilding or replacing the working native APK.
 
-The saved Welcome ORDER NOW button was restored to `https://t.me/PrimeNetworkPHbot`, the original bot-chat entry. This restores the previously working route; new customers may still need Start before SHOP. Previously sent messages keep their original buttons. Secretary's channel inbox, personalized welcome, inline links, per-customer cooldown and manual pause/resume remain deployed and unchanged.
+During recovery, the saved Welcome ORDER NOW button was restored to `https://t.me/PrimeNetworkPHbot`, the original bot-chat entry. This restores the previously working route; new customers may still need Start before SHOP. Previously sent messages keep their original buttons. Secretary's channel inbox, personalized welcome, inline links, per-customer cooldown and manual pause/resume remain deployed and unchanged.
 
 A direct, one-tap channel-to-shop launch remains unresolved. Further investigation needs the actual Telegram launch failure or a controlled comparison of Main Mini App launches from the bot profile and channel inbox on another Telegram client. Do not publish another URL variation as a confirmed fix based only on desktop HTTP checks.
 
