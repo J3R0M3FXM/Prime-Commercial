@@ -1,16 +1,16 @@
 # Channel Mini App launch investigation
 
-## Current saved route: named Mini App, phone test pending
+## Current saved route: named Mini App, channel phone test failed
 
 The owner completed BotFather registration and supplied the named Mini App link `https://t.me/primenetworkphbot/Shop` (short name `Shop`, preserving case). The saved Welcome ORDER NOW button now uses that exact link directly, without an intermediate channel post. A compare-and-set update changed only that button URL and the flow update timestamp; readback verified every other flow field and button was preserved. No app/backend deployment was required and no test message was sent.
 
-This is a different launch path from the Main Mini App links tested below. It is a candidate fix, not yet a confirmed resolution: the owner must tap the named link from the channel Direct Messages context and confirm the shop renders. Previously delivered welcome messages retain their old buttons; an existing message linking to the public post does not test this change. The shared Welcome flow affects new welcome messages in both Secretary entry points.
+The owner tested this named link: it still opens a blank window from channel Direct Messages, while the BotFather link opens the app successfully and routes the owner to POS. Named Mini App registration therefore did not resolve the channel-context launch failure. Do not describe this route as fixed. Previously delivered welcome messages retain their old buttons; an existing message linking to the public post does not test this change. The shared Welcome flow affects new welcome messages in both Secretary entry points.
 
 ## Confirmed fallback route
 
 The owner authorized one quiet public channel post, published as PRIME Core at https://t.me/PrimeCorePH/5. Its text is PRIME SHOP / Browse products, check prices, and place your order. Its OPEN SHOP URL is `https://t.me/primenetworkphbot?startapp=shop`.
 
-The owner confirmed this post's OPEN SHOP button opens the shop. It was temporarily the saved Welcome ORDER NOW destination, requiring two taps. Keep post 5 available as a known working fallback while the named Mini App route awaits phone validation. No additional post, pin or customer message was sent.
+The owner confirmed this post's OPEN SHOP button opens the shop. It was temporarily the saved Welcome ORDER NOW destination, requiring two taps. Keep post 5 available as a known working fallback after the named Mini App route also failed the channel phone test. No additional post, pin or customer message was sent.
 
 ## Investigation and recovery history
 
@@ -46,3 +46,11 @@ The relevant BotWebViewSheet.java file's most recent modifying commit was `7be67
 - https://t.me/s/tandroidapk
 
 Reproduction for further client investigation: in the same Telegram account, open `https://t.me/primenetworkphbot?startapp=shop` from Saved Messages (owner reports success), then from @PrimeCorePH channel Direct Messages (owner reports empty app loader). The bot's ordinary SHOP menu also succeeds. No Telegram account credentials or client logs were collected, and no external bug report was submitted.
+
+## Named-app phone result and POS landing
+
+The owner reports the registered `Shop` link renders the app when tapped in BotFather but remains blank from the channel inbox. This adds a second launch API to the failed channel-context comparisons; it does not reveal the underlying RPC error.
+
+The storefront authentication code in `app/page.tsx` redirects verified admins through `adminDestination`. With no start parameter and a saved per-staff POS preference, `lib/admin-destination.ts` returns `/admin?view=pos`; `app/admin/page.tsx` opens that module. This is a separate, post-load navigation path, not evidence that the named Mini App URL itself targets POS. Customer sessions do not enter that admin branch. No landing-page behavior or authorization was changed.
+
+Telegram documents that `messages.requestAppWebView.peer` is the current chat when a link is clicked within a chat: https://core.telegram.org/method/messages.requestAppWebView. Together with the previously inspected Android handling, this is consistent with a chat-context failure; it remains an inference, not a captured server error or proof that all Telegram clients fail.
