@@ -60,3 +60,22 @@ Telegram documents that `messages.requestAppWebView.peer` is the current chat wh
 The owner confirmed that **both** a customer account messaging the channel and an admin account viewing its inbox get the blank launch. This rules out an admin-only failure in these phone tests. The owner account's separate successful BotFather-to-POS launch remains consistent with the existing admin routing.
 
 A fresh review of Telegram's documented Main and named Mini App link parameters found no supported parameter to override the launch chat peer. The inspected Android named-app path passes the current ChatActivity user/chat as `requestAppWebView.peer` and leaves its error callback empty. Changing the app's own React route cannot repair a request failure that occurs before its page loads; whether this is the actual failing request still needs a captured client error. An existing adb installation found no connected debugging devices, so no Telegram client RPC log was obtained. No app source, deployed assets, launch settings or customer messages were changed for this comparison.
+
+## Capture the hidden Telegram launch error
+
+Upstream `ConnectionsManager.java` logs `object + " got error " + error.code + " " + error.text` when logging is enabled (except the internal -2000 case). This is a network-level log and can capture an RPC failure even when the webview error callback shows nothing. It does not guarantee that the current failure is an RPC rejection.
+
+Phone capture procedure:
+1. In Telegram Settings, use the version footer twice to open Debug Settings (the inspected current SettingsActivity uses two taps; older layouts may require two long presses).
+2. Enable Logs.
+3. Reproduce the named Shop link's blank launch once from channel Direct Messages. Then open the same link from BotFather once as the successful control. Note the approximate times.
+4. Return to Settings and use Send Logs; save the generated logs.zip to the phone Downloads folder through the system share sheet. No report needs to be sent to another person or service.
+5. Disable Logs after capture. Inspect locally for requestAppWebView/requestMainWebView errors and the control request; report only the relevant error code/text, keeping unrelated account data out of output.
+
+`ProfileActivity.sendLogs` creates a ZIP and opens the Android share sheet. No diagnostics archive is currently present in Downloads, and no device-debugging connection is available. This is the outstanding input before a targeted fix can be chosen. No production code or configuration changed during this investigation.
+
+Verified upstream paths:
+- https://github.com/DrKLO/Telegram/blob/master/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+- https://github.com/DrKLO/Telegram/blob/master/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+- https://github.com/DrKLO/Telegram/blob/master/TMessagesProj/src/main/java/org/telegram/ui/DebugSettingsActivity.java
+- https://github.com/DrKLO/Telegram/blob/master/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
