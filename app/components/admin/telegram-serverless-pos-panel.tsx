@@ -5,7 +5,6 @@ import { ArrowLeft, Check, ChevronRight, Loader2, Minus, Plus, RefreshCw, Search
 import { callServerless, getTelegramServerlessSession } from "@/lib/telegram-serverless-client";
 import { isChargeApplicable } from "@/lib/charges";
 import TelegramMediaImage from "../telegram-media-image";
-import PosHomeShortcut from './pos-home-shortcut';
 import PosInvoiceDialog from "./pos-invoice-dialog";
 import { formatPHP } from "@/lib/currency";
 import { beginPosCheckoutAttempt, readPosCheckoutAttempt, finishPosCheckoutAttempt, type PosCheckoutAttempt } from '@/lib/pos-checkout-attempt';
@@ -62,7 +61,6 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
   const [deliveryFee, setDeliveryFee] = useState("0");
   const [paymentMethodName, setPaymentMethodName] = useState("Cash");
   const [paymentMethodId, setPaymentMethodId] = useState("");
-  const [unpaidInvoices,setUnpaidInvoices]=useState<Array<{orderNumber:string;customerName:string;amountDue:number;paymentMethodId:string;deadline:number}>>([]);
   const [invoiceOrder, setInvoiceOrder] = useState<{orderNumber:string;paymentMethodId:string}|null>(null);
   const [quoteResult, setQuoteResult] = useState<{ key: string; total: number }>({ key: "", total: 0 });
   const [billLoading,setBillLoading] = useState(false);
@@ -125,7 +123,6 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
         if (Array.isArray(data.couriers)) setCouriers(data.couriers.filter((row: Courier) => row.isActive !== false));
         if (Array.isArray(data.tenders)) setTenders(data.tenders.filter((row: Tender) => row.isActive !== false));
         if (Array.isArray(data.charges)) setChargeOptions(data.charges);
-        if (Array.isArray(data.invoices)) setUnpaidInvoices(data.invoices);
         if (data.errors?.length) throw new Error(data.errors.join(' ') + ' Use Refresh to retry.');
         return;
       }
@@ -144,7 +141,6 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
         request('Couriers', 'manageCouriers', { action: 'list' }, rows => setCouriers(rows.filter(row => row.isActive !== false))),
         request('Payment methods', 'managePaymentMethods', { action: 'list' }, rows => setTenders(rows.filter(row => row.isActive !== false))),
         request('Charges', 'getPublicCharges', {}, setChargeOptions),
-        request('Unpaid invoices', 'sendPosInvoice', {action:'list'}, setUnpaidInvoices),
       ]);
       const failures = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
       if (failures.length) throw new Error(failures.map(result => result.reason.message).join(' '));
@@ -325,16 +321,6 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
     finally { submissionBusy.current=false;setSaving(false); }
   };
 
-  const confirmInvoicePayment = async (invoice: {orderNumber:string;amountDue:number}) => {
-    if (saving || !window.confirm(`Have you verified receipt of ${formatPHP(invoice.amountDue)} for invoice ${invoice.orderNumber}?`)) return;
-    setSaving(true);setError('');
-    try {
-      await callServerless('sendPosInvoice',{action:'confirmPayment',orderNumber:invoice.orderNumber,confirmedAmount:invoice.amountDue,paymentVerified:true},30000);
-      setNotice(`Payment confirmed for ${invoice.orderNumber}. The order is ready for Processing in Orders.`);
-      await load();
-    }catch(err:any){setError(err?.message || 'Payment confirmation failed. Refresh and check Orders.');}
-    finally{setSaving(false);}
-  };
   const panelRef = useRef<HTMLElement | null>(null);
   const goTo = (tab: 'catalog' | 'sale' | 'payment') => {
     setWorkspaceTab(tab);
@@ -369,8 +355,6 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
     {(error || notice) && <div role={error ? 'alert' : 'status'} className={`pos-message ${error ? 'pos-message--error' : ''}`}>{error || notice}</div>}
     {checkingAuth && <div className="pos-empty"><Loader2 className="animate-spin"/><p>Opening register…</p></div>}
     {authorized && <>
-      <PosHomeShortcut staffId={staffId}/>
-      {unpaidInvoices.length>0 && <section className="pos-card" aria-label="Unpaid POS invoices"><div className="pos-card-heading"><h2>Unpaid invoices</h2><small>{unpaidInvoices.length}</small></div><div className="pos-card-body">{unpaidInvoices.map(invoice=><div className="pos-unpaid-invoice" key={invoice.orderNumber}><strong>{invoice.customerName}</strong><small className="font-mono">{invoice.orderNumber} · {formatPHP(invoice.amountDue)}</small><div className="pos-invoice-actions"><button type="button" className="pos-text-action" disabled={saving} onClick={()=>setInvoiceOrder({orderNumber:invoice.orderNumber,paymentMethodId:invoice.paymentMethodId || ''})}>Invoice image</button><button type="button" className="pos-text-action" disabled={saving || invoice.deadline*1000<=Date.now()} onClick={()=>void confirmInvoicePayment(invoice)}>Confirm payment received</button></div>{invoice.deadline*1000<=Date.now()&&<small>Expired — cancel in Orders before creating a new invoice.</small>}</div>)}</div></section>}
       {pendingSale && <section className="pos-message" aria-label="Pending sale"><p>The saved response is pending. Retry this attempt before starting another sale.</p><button type="button" className="pos-primary" disabled={saving} onClick={() => void checkout()}>Retry Pending Sale</button></section>}
       {draftChoice && <section className="pos-card" aria-label="Unfinished transaction"><div className="pos-card-heading"><h2>Unfinished Transaction</h2></div><div className="pos-card-body"><p>{draftChoice.customerName || 'Guest'} · {draftChoice.cart.reduce((sum,line)=>sum+line.quantity,0)} items</p><p className="pos-hint font-mono">Saved {new Date(draftChoice.savedAt).toLocaleString('en-PH')}</p><div className="grid grid-cols-2 gap-2"><button type="button" className="pos-primary" onClick={()=>restoreDraft(draftChoice)}>Continue Transaction</button><button type="button" className="pos-primary" onClick={startNewTransaction}>Start New Transaction</button></div></div></section>}
       <fieldset hidden={Boolean(draftChoice)} disabled={saving || Boolean(pendingSale) || Boolean(draftChoice)} className="pos-workspace">
@@ -486,7 +470,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
               <button type="button" className="pos-primary pos-wide" onClick={()=>void checkout()} disabled={saving || !cart.length || !customerName.trim() || !currentBill}>{saving?<Loader2 className="animate-spin"/>:<Check/>}{saving?'Saving sale…':currentBill?`Confirm ${formatPHP(currentBill.payableNow)} received`:'Waiting for bill…'}</button>
               <p className="pos-hint pos-payment-note">Confirm after verifying payment was received.</p>
               <button type="button" className="pos-primary pos-wide" disabled={saving || !currentBill || !customerName.trim()} onClick={()=>void checkout('unpaid')}>Save unpaid invoice</button>
-              <p className="pos-hint">Send the invoice image and configured payment QR, then confirm the transfer after it arrives. Invoice payment is due within one hour.</p>
+              <p className="pos-hint">Send the invoice image and configured payment QR, then manage pending payments in Orders. Invoice payment is due within one hour.</p>
             </div></section>
           </>}
         </div>

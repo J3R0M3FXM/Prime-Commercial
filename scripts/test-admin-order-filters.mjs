@@ -13,6 +13,10 @@ assert.equal(matches({ status: 'Ready', workflow: { stage: 'Processing' } }, 're
 assert.equal(matches({ status: 'Packed' }, 'ready-dispatch'), true);
 assert.equal(matches({ status: 'Dispatched' }, 'ready-dispatch'), false);
 assert.equal(matches({ status: 'Ready', workflow: { stage: 'Processing' } }, 'ready'), true);
+assert.equal(matches({status:'Pending',paymentStatus:'Unpaid'},'pending-payments'),true);
+assert.equal(matches({status:'Held',paymentStatus:'Awaiting_Payment'},'pending-payments'),true);
+for(const status of ['Completed','Cancelled','Expired','Rejected','Delivered'])assert.equal(matches({status,paymentStatus:'Unpaid'},'pending-payments'),false);
+for(const paymentStatus of ['Paid','Pending Review','Payment Review'])assert.equal(matches({status:'Pending',paymentStatus},'pending-payments'),false);
 const page = readFileSync('app/admin/page.tsx', 'utf8');
 assert.match(page, /filter: "payment-review"/);
 assert.match(page, /filter: "ready-dispatch"/);

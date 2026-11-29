@@ -6,6 +6,7 @@ import { formatPHP, formatPHPWhole } from "@/lib/currency";
 import { matchesAdminOrderFilter } from '@/lib/admin-order-filters';
 import { callServerless, getTelegramServerlessSession, resolveTelegramMedia } from "@/lib/telegram-serverless-client";
 import { ReceiptSmsEvidence } from "./sms-bridge-panel";
+import PosInvoiceDialog from "./pos-invoice-dialog";
 import DeliverySlipDialog from "./delivery-slip-dialog";
 import SnapshotLocationMap from "./snapshot-location-map";
 import OrderWorkflowController,{type OrderWorkflow} from './order-workflow-controller';
@@ -45,6 +46,7 @@ type ServerlessOrder = {
   confirmedPaidAmount: number | null;
   paymentReceivedAmount: number | null;
   paymentMethodName: string;
+  paymentMethodId: string;
   paymentProofImage: string;
   ocrAnalysis: any;
   adjustmentDue: number;
@@ -124,6 +126,7 @@ function normalizeOrder(row: RawOrder): ServerlessOrder {
     confirmedPaidAmount: field(row, "confirmedPaidAmount", "confirmed_paid_amount", null) == null ? null : Number(field(row, "confirmedPaidAmount", "confirmed_paid_amount", null)),
     paymentReceivedAmount: field(row, "paymentReceivedAmount", "payment_received_amount", null) == null ? null : Number(field(row, "paymentReceivedAmount", "payment_received_amount", null)),
     paymentMethodName: String(field(row, "paymentMethodName", "payment_method_name")),
+    paymentMethodId: String(field(row, "paymentMethodId", "payment_method_id")),
     paymentProofImage: String(field(row, "paymentProofImage", "payment_proof_image")),
     ocrAnalysis: (() => { const value = field(row, "ocrAnalysis", "ocr_analysis", null); if (typeof value === "string") { try { return JSON.parse(value); } catch { return null; } } return value && typeof value === "object" ? value : null; })(),
     adjustmentDue: Number(field(row, "adjustmentDue", "adjustment_due", 0)) || 0,
@@ -274,6 +277,7 @@ export default function TelegramServerlessOrdersPanel({
   const [authLoading, setAuthLoading] = useState(true);
   const [orders, setOrders] = useState<ServerlessOrder[]>([]);
   const [detailOrder, setDetailOrder] = useState<ServerlessOrder | null>(null);
+  const [invoiceOrder,setInvoiceOrder] = useState<{orderNumber:string;paymentMethodId:string}|null>(null);
   const [slipOpen, setSlipOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
@@ -391,13 +395,16 @@ export default function TelegramServerlessOrdersPanel({
     return ()=>{active=false;};
   },[authorized,selectedId,detailRetry]);
   const selectedOrder = detailOrder && (detailOrder.id===selectedId || detailOrder.orderNumber===selectedId) ? detailOrder : null;
-  useEffect(() => { setSlipOpen(false); }, [selectedId]);
+  const invoiceDeadline=selectedOrder?timestampMs(selectedOrder.paymentDeadlineAt):null;
+  const invoiceExpired=!invoiceDeadline||invoiceDeadline<=Date.now();
+  useEffect(() => { setSlipOpen(false);setInvoiceOrder(null); }, [selectedId]);
   const slip = useMemo(() => selectedOrder ? ({
     orderNumber: selectedOrder.orderNumber,
     dateTime: displayDate(selectedOrder.createdAt),
     receiver: String(selectedOrder.deliveryAddress?.receiverName || selectedOrder.customerName || ""),
     phone: String(selectedOrder.deliveryAddress?.receiverPhone || selectedOrder.customerPhone || ""),
-    address: [...new Set([addressText(selectedOrder.deliveryAddress), selectedOrder.deliveryAddress?.unitDetails].filter(Boolean))].join(" · "),
+    address: addressText(selectedOrder.deliveryAddress&&typeof selectedOrder.deliveryAddress==='object'?{...selectedOrder.deliveryAddress,unitDetails:undefined}:selectedOrder.deliveryAddress),
+    notes: [...new Set([selectedOrder.deliveryAddress?.unitDetails,selectedOrder.deliveryAddress?.deliveryNotes||selectedOrder.deliveryAddress?.notes].map(value=>String(value||'').trim()).filter(value=>value&&!/^(none provided|none|n\/a)$/i.test(value)))].join(' · ')||'NONE PROVIDED',
     provider: selectedOrder.courierName,
     courierId: selectedOrder.courierId,
     collect: selectedOrder.deliveryAddress?.courierPaymentMode === "upon_delivery"
@@ -469,7 +476,11 @@ export default function TelegramServerlessOrdersPanel({
     setBusyAction(`${order.id}:${action}`);
     setError("");
     try {
-      await callServerless("manageOrders", { action, orderId: order.id, ...extra });
+      if(action==='confirmPosPayment') {
+        if(!window.confirm(`Have you verified receipt of ${formatPHP(order.payableNow)} for invoice ${order.orderNumber}?`))return false;
+        const result=await callServerless<{success?:boolean}>('sendPosInvoice',{action:'confirmPayment',orderNumber:order.orderNumber,confirmedAmount:order.payableNow,paymentVerified:true},30000);
+        if(!result?.success)throw new Error('Payment confirmation was not confirmed. Refresh this order before retrying.');
+      }else await callServerless("manageOrders", { action, orderId: order.id, ...extra });
       // Keep the action locked until fresh workflow permissions arrive.
       try {
         const response = await callServerless<unknown>("manageOrders", { action: "get", orderId: order.id }, 30_000);
@@ -636,6 +647,12 @@ export default function TelegramServerlessOrdersPanel({
               {selectedOrder.payableOnDelivery>0 && <div className="om-courier-due"><span>Pay Courier on Delivery</span><strong>{formatPHP(selectedOrder.payableOnDelivery)}</strong></div>}
               <small className="om-action-feedback" role="status" aria-live="polite">{busyAction ? "Saving action…" : detailLoading ? "Refreshing transaction…" : ""}</small>
             </section>
+            {selectedOrder.notes.startsWith('POS ·') && <section aria-label="Order invoice" className="om-invoice-actions-section border-b border-slate-200 py-2 space-y-2">
+              <div className="grid grid-cols-2 gap-2"><button type="button" className="serverless-action" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||['cancelled','expired','rejected'].includes(selectedOrder.status.toLowerCase())} onClick={()=>setInvoiceOrder({orderNumber:selectedOrder.orderNumber,paymentMethodId:selectedOrder.paymentMethodId})}>Invoice image</button>
+              {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<button type="button" className="serverless-action serverless-action--primary" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||invoiceExpired||selectedOrder.workflow?.editState==='pending'||selectedOrder.workflow?.cancellationRequested===true} onClick={()=>void runAction(selectedOrder,'confirmPosPayment')}>Confirm payment received</button>}</div>
+              {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<p className="text-xs font-mono">Due now: {formatPHP(selectedOrder.payableNow)} · {!invoiceExpired?`Payment deadline: ${displayDate(selectedOrder.paymentDeadlineAt)}`:'Expired or missing deadline — cancel this invoice before creating another.'}</p>}
+            </section>}
+            {invoiceOrder&&<PosInvoiceDialog {...invoiceOrder} onClose={()=>setInvoiceOrder(null)}/>}
             <OrderWorkflowController key={selectedOrder.id} order={selectedOrder} busy={busyAction!=='' || detailLoading || Boolean(detailError)} receiptReady={!receiptLoading} onAction={(action,extra)=>runAction(selectedOrder,action,extra)} onModify={()=>{beginEdit(selectedOrder);setOrderDetailTab('items');}} onReceipt={()=>{void openReceipt();}}/>
             <nav className="prime-order-tabs" role="tablist" aria-label="Order details">
               {(["items", "fulfillment", "snapshot", "flags"] as const).map((tab) => <button key={tab} type="button" role="tab"
@@ -877,11 +894,11 @@ export default function TelegramServerlessOrdersPanel({
             <div className="serverless-panel-toolbar grid grid-cols-2 gap-1.5">
               <label className="serverless-search min-w-0"><Search aria-hidden="true" className="w-4 h-4 shrink-0" /><input aria-label="Search orders" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search" /></label>
               <select aria-label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="w-full min-w-0 border border-slate-200 px-2 py-2 text-xs font-mono">
-                <option value="payment-review">Payment Review</option><option value="ready-dispatch">Ready to Dispatch</option>
+                <option value="pending-payments">Pending Payments</option><option value="payment-review">Payment Review</option><option value="ready-dispatch">Ready to Dispatch</option>
                 <option value="all">All Statuses</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="failed">Failed</option><option value="held">Held</option><option value="processing">Processing</option><option value="ready">Ready</option><option value="packed">Packed</option><option value="dispatched">Dispatched</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="expired">Expired</option>
               </select>
             </div>
-            {!error && <div className="om-list-caption"><span>{statusFilter==='all'?'All Orders':statusFilter[0].toUpperCase()+statusFilter.slice(1)}</span><small>{filteredOrders.length ? `${(currentPage-1)*15+1}–${Math.min(currentPage*15,filteredOrders.length)} of ${filteredOrders.length}` : '0 orders'}</small></div>}
+            {!error && <div className="om-list-caption"><span>{statusFilter==='all'?'All Orders':statusFilter==='pending-payments'?'Pending Payments':statusFilter==='payment-review'?'Payment Review':statusFilter==='ready-dispatch'?'Ready to Dispatch':statusFilter[0].toUpperCase()+statusFilter.slice(1)}</span><small>{filteredOrders.length ? `${(currentPage-1)*15+1}–${Math.min(currentPage*15,filteredOrders.length)} of ${filteredOrders.length}` : '0 orders'}</small></div>}
             {filteredOrders.length === 0 && !loading && !error ? (
               <div className="bg-white border border-slate-200 p-8 text-center text-sm text-slate-500"><Clock3 className="w-6 h-6 mx-auto mb-2 text-slate-300" />No orders match this filter.</div>
             ) : pageOrders.map((order) => (

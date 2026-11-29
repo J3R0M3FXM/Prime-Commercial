@@ -17,7 +17,7 @@ const monitorIcons: Record<string, typeof Activity> = {
 };
 function MonitorIcon({ name }: { name: string }) {
   const Icon = monitorIcons[name] || Activity;
-  return <Icon aria-hidden="true" className={`prime-monitor-icon ${name.startsWith("Cloudflare") ? "text-orange-500" : "text-blue-600"}`} />;
+  return <Icon aria-hidden="true" className="prime-monitor-icon text-blue-600" strokeWidth={2.6} />;
 }
 
 type DiagnosticResult = { name: string; status: "ok" | "degraded" | "error"; ms: number; detail: string; label?: string };

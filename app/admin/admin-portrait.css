@@ -455,8 +455,6 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 /* Invoice preview stays inside the portrait POS sheet. */
 #mobile-portrait-viewport .pos-invoice-dialog { max-height:90dvh; overflow-y:auto; text-align:left; }
 #mobile-portrait-viewport .pos-invoice-preview { display:block; width:100%; height:auto; margin:12px 0; border:1px solid #e2e8f0; }
-#mobile-portrait-viewport .pos-unpaid-invoice { display:flex; flex-direction:column; gap:5px; padding:10px 0; border-bottom:1px solid #e2e8f0; }
-#mobile-portrait-viewport .pos-invoice-actions { display:flex; flex-wrap:wrap; gap:8px 16px; }
 
 /* Compact portrait POS catalogue and variant popup. */
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-page[aria-label="Catalog workspace"] > .pos-card > .pos-card-heading { min-height:32px; padding:6px 8px; }
@@ -682,9 +680,8 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 }
 #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service:focus-visible { outline: 2px solid #0085ff; outline-offset: 1px; }
 #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-icon {
-  width: 31px; height: 31px; flex: 0 0 31px; padding: 4px; margin: 0; border-radius: 8px; background: linear-gradient(130deg,#f0f6ff,#dbe8f6); stroke-width: 1.9;
+  width: 31px; height: 31px; flex: 0 0 31px; padding: 4px; margin: 0; border-radius: 8px; background: linear-gradient(130deg,#f0f6ff,#dbe8f6); stroke-width: 2.6; color: #1557b0;
 }
-#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-icon.text-orange-500 { color: #ff8800; background: linear-gradient(130deg,#fff5ff,#eaece6); }
 #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-copy { display: block; min-width: 0; flex: 1; }
 #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-name { display: block; font-size: 9.5px; line-height: 1.12; font-weight: 700; overflow-wrap: normal; }
 #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-status { display: block; margin-top: 5px; white-space: nowrap; font-size: 9px; line-height: 1.1; font-weight: 600; }
@@ -723,14 +720,14 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 
 /* Independently phased live-service lights; failure indicators never blink green. */
 #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-light {
-  display: inline-block; width: 6px; height: 6px; margin-right: 2px; vertical-align: 0;
+  display: inline-block; width: 8px; height: 8px; margin-right: 3px; vertical-align: 0;
   border-radius: 50%; background: #ff354d; box-shadow: 0 0 4px #ff354d80;
 }
 #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-light--healthy {
-  background: #00ff44; box-shadow: 0 0 3px #00ef46,0 0 7px #00ff44a0;
+  background: #166534; box-shadow: 0 0 0 1px #14532d,0 0 4px #16653470;
   animation-name: prime-service-light; animation-timing-function: ease-in-out; animation-iteration-count: infinite;
 }
-@keyframes prime-service-light { 0%,35%,100% { opacity: 1; box-shadow: 0 0 3px #00ef46,0 0 7px #00ff44b0; } 65% { opacity: .28; box-shadow: 0 0 1px #00ef4650; } }
+@keyframes prime-service-light { 0%,35%,100% { opacity: 1; box-shadow: 0 0 0 1px #14532d,0 0 4px #16653480; } 65% { opacity: .55; box-shadow: 0 0 0 1px #16653450; } }
 @media(prefers-reduced-motion:reduce) { #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-light--healthy { animation: none !important; } }
 /* Media Manager adopts the reference theme without changing its upload workflow. */
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .serverless-panel-header { flex-wrap: wrap; }
@@ -805,3 +802,13 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 .prime-pricing-matrix__confirm {display:flex;align-items:flex-start;gap:8px;font-size:11px;}
 .prime-pricing-matrix [role=alert] {color:#b91c1c;}
 .prime-pricing-matrix [role=status] {color:#15803d;}
+
+/* The same invoice sheet is available in POS creation and Orders payment management. */
+#mobile-portrait-viewport .prime-invoice-backdrop {position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:#02061799;padding:12px;}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.serverless-pos-panel,.orders-register) .prime-invoice-backdrop .pos-invoice-dialog {position:relative;width:100%;max-width:406px;padding:24px 16px 16px;background:white;color:#153954;border-radius:8px;overflow-x:hidden;font-family:'Lato Condensed','Lato',sans-serif;}
+#mobile-portrait-viewport .prime-invoice-backdrop h2 {font-family:'Roboto Condensed',sans-serif;font-weight:400;font-size:22px;}
+#mobile-portrait-viewport .prime-invoice-backdrop .pos-dialog-close {position:absolute;top:8px;right:8px;}
+#mobile-portrait-viewport .prime-invoice-backdrop svg {width:18px;height:18px;flex-shrink:0;}
+#mobile-portrait-viewport .prime-invoice-backdrop .pos-primary {display:inline-flex;align-items:center;justify-content:center;gap:5px;background:#153954;color:white;padding:9px 6px;font-size:11px;min-width:0;}
+#mobile-portrait-viewport .prime-invoice-backdrop .pos-text-action {display:inline-flex;align-items:center;gap:5px;margin:8px 0;color:#174b83;font-size:12px;}
+#mobile-portrait-viewport .prime-invoice-backdrop .pos-hint {font-size:12px;margin:8px 0;}

@@ -67,10 +67,10 @@ run('node', ['scripts/test-sms-order-evidence.mjs'], 'automatic receipt and SMS 
 run('node', ['scripts/test-sms-evidence-ui.mjs'], 'late SMS matching while an order is open');
 run('node', ['scripts/test-checkout-delivery-quotes.mjs'], 'stable checkout quote and promo totals');
 run('node', ['scripts/test-checkout-safety.mjs'], 'checkout/inventory/loyalty/recovery safety');
+run('node', ['scripts/test-orders-pending-payments.mjs'], 'Orders pending payments and verified POS invoice confirmation');
 run('node', ['scripts/test-pos-invoice-ui.mjs'], 'rendered unpaid POS invoice flow');
 run('node', ['scripts/test-pos-invoice-image.mjs'], 'POS invoice image and configured QR');
 run('node', ['scripts/test-pos-invoice-delivery.mjs'], 'POS invoice delivery and payment confirmation');
-run('node', ['scripts/test-pos-native-shortcut.mjs'], 'native Telegram POS shortcut and launch preference');
 run('node', ['scripts/test-pos-launcher.mjs'], 'installed POS launcher and staff gate');
 run('node', ['scripts/test-pos-startup.mjs'], 'stable authentication startup and lightweight POS customers');
 run('node', ['scripts/test-session-connection.mjs'], 'session transport recovery and credential rejection');

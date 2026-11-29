@@ -78,7 +78,7 @@ async function nativeRuntime(input, ctx) {
     return await Promise.all(request.calls.map(async call=>{try{return {data:await nativeHandlers[call.name](call.input,ctx)};}catch(error){return {error:String(error?.message||'Admin read failed'),parameters:error?.parameters};}}));
   }
   if (data.name === 'getPosBootstrap') {
-    const calls=[['products','getCatalog',{}],['customers','manageCustomers',{action:'posList'}],['couriers','manageCouriers',{action:'list'}],['tenders','managePaymentMethods',{action:'list'}],['charges','getPublicCharges',{}],['invoices','sendPosInvoice',{action:'list'}]];
+    const calls=[['products','getCatalog',{}],['customers','manageCustomers',{action:'posList'}],['couriers','manageCouriers',{action:'list'}],['tenders','managePaymentMethods',{action:'list'}],['charges','getPublicCharges',{}]];
     const results=await Promise.allSettled(calls.map(([,name,args])=>nativeHandlers[name](args,ctx)));const output={errors:[]};
     results.forEach((result,i)=>{if(result.status==='fulfilled')output[calls[i][0]]=result.value;else output.errors.push(calls[i][0]+': '+String(result.reason?.message||'Could not load data'));});return output;
   }

@@ -107,6 +107,7 @@ let monitorTick;let monitorDelay;let clearedMonitor=false;
 const originalInterval=window.setInterval;const originalClearInterval=window.clearInterval;
 window.setInterval=(callback,delay)=>{monitorTick=callback;monitorDelay=delay;return 987;};
 window.clearInterval=id=>{if(id===987)clearedMonitor=true;else originalClearInterval(id);};
+const monitorStyles=document.createElement('style');monitorStyles.textContent=readFileSync('app/admin/admin-portrait.css','utf8');document.head.append(monitorStyles);
 const systemRoot=createRoot(document.getElementById('root'));const System=await bundle('app/components/admin/telegram-serverless-system-panel.tsx');
 await act(async()=>systemRoot.render(createElement(System,{onBack(){}})));
 assert.ok(document.querySelector('main.serverless-admin-panel.serverless-system-panel'),'System must participate in the bounded scrolling shell');
@@ -135,6 +136,9 @@ Object.defineProperty(document,'visibilityState',{value:'visible',configurable:t
 assert.equal(calls.some(call=>(call.name==='health'&&!['getStoreStatus','setStoreStatus'].includes(call.input.action))||call.name==='manageGeoapifySettings'),false,'Native diagnostics must use supported current-provider endpoints');
 assert.ok(calls.some(call=>call.name==='getCatalog'&&call.input.resolveMedia===false),'Diagnostics must avoid eager media resolution');
 const healthyLights=[...document.querySelectorAll('.prime-monitor-light--healthy')];
+assert.equal(window.getComputedStyle(healthyLights[0]).backgroundColor,'rgb(22, 101, 52)','Healthy lights use visible dark green');
+assert.equal(window.getComputedStyle(healthyLights[0]).width,'8px');
+for(const icon of document.querySelectorAll('.prime-monitor-icon')){assert.equal(icon.getAttribute('stroke-width'),'2.6');assert.ok(icon.classList.contains('text-blue-600'));assert.equal(window.getComputedStyle(icon).color,'rgb(21, 87, 176)');}
 assert.equal(healthyLights.length,21,'Every healthy service has a green light');
 assert.equal(new Set(healthyLights.map(light=>light.style.animationDelay)).size,21,'Service lights have independent phases');
 assert.ok(new Set(healthyLights.map(light=>light.style.animationDuration)).size>1,'Lights do not all pulse at one rate');

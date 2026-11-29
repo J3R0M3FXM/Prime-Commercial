@@ -1,7 +1,7 @@
 import { removeCourierLogoBackground } from './delivery-slip-logo';
 import JsBarcode from 'jsbarcode';
 import { PRIME_DOCUMENT_LOGO, loadDocumentArtwork, canvasToPngBlob, type DocumentArtworkImage } from './print-document-image';
-export type DeliverySlip = { orderNumber: string; dateTime: string; receiver: string; phone: string; address: string; provider: string; courierId?: string; courierLogo?: string; collect: number | null };
+export type DeliverySlip = { orderNumber: string; dateTime: string; receiver: string; phone: string; address: string; notes?: string; provider: string; courierId?: string; courierLogo?: string; collect: number | null };
 export const SLIP_NOTICE = 'DO NOT ACCEPT IF THIS LABEL IS TAMPERED WITH.';
 export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, artwork: {logo:DocumentArtworkImage;courierLogo:DocumentArtworkImage}): HTMLCanvasElement {
   for (const key of ['orderNumber','dateTime','receiver','phone','address','provider'] as const) {
@@ -44,8 +44,8 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
   };
   const separator = () => rows.push({text:'',size:2,gap:8,font:'',separator:true});
   add('#' + slip.orderNumber,18); add(slip.dateTime,16,8); separator();
-  add(slip.receiver.toLocaleUpperCase('en-PH'),25,8,'"Roboto Condensed", sans-serif'); add(slip.phone,20,8,'"IBM Plex Mono", monospace',600); add(slip.address,15,8,'"Lato", sans-serif'); separator();
-  rows.push({text:'PHP ' + (slip.collect ?? 0).toFixed(2),size:72,gap:12,font:'',collection:true});
+  add(slip.receiver.toLocaleUpperCase('en-PH'),25,8,'"IBM Plex Mono", monospace',600); add(slip.phone,20,8,'"IBM Plex Mono", monospace',600); add(slip.address,12,2,'"Lato", sans-serif'); add(slip.notes?.trim()||'NONE PROVIDED',12,8,'"Lato", sans-serif'); separator();
+  rows.push({text:'₱ ' + (slip.collect ?? 0).toFixed(2),size:72,gap:12,font:'',collection:true});
   // Keep the full notice on one line within the printable width.
   let noticeSize = 16;
   const noticeFont = () => `600 ${noticeSize}px "Roboto Condensed", sans-serif`;
@@ -127,7 +127,7 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
 /** Mirror invoice creation: await fonts/artwork, draw once, export a PNG Blob. */
 export async function createDeliverySlipImage(slip: DeliverySlip): Promise<{blob:Blob;width:number;height:number}> {
   const [,logo,courierLogo] = await Promise.all([
-    Promise.all([document.fonts?.ready, document.fonts?.load?.('400 25px "Roboto Condensed"', slip.receiver.toLocaleUpperCase('en-PH')), document.fonts?.load?.('600 20px "IBM Plex Mono"', slip.phone), document.fonts?.load?.('400 15px "Lato"', slip.address), document.fonts?.load?.('600 16px "Roboto Condensed"', SLIP_NOTICE)]),
+    Promise.all([document.fonts?.ready, document.fonts?.load?.('600 25px "IBM Plex Mono"', slip.receiver.toLocaleUpperCase('en-PH')), document.fonts?.load?.('600 20px "IBM Plex Mono"', slip.phone), document.fonts?.load?.('400 12px "Lato"', slip.address+' '+(slip.notes?.trim()||'NONE PROVIDED')+' ₱'), document.fonts?.load?.('600 16px "Roboto Condensed"', SLIP_NOTICE)]),
     loadDocumentArtwork(PRIME_DOCUMENT_LOGO, 'The official PRIME logo'),
     slip.courierLogo?.trim() ? loadDocumentArtwork(slip.courierLogo, 'The courier logo') : Promise.reject(new Error('Upload a logo for this courier in Admin → Couriers before generating a delivery slip.')),
   ]);
