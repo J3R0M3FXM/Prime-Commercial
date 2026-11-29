@@ -107,6 +107,7 @@ run('node', ['scripts/test-device-security.mjs'], 'device recognition ownership,
 run('node', ['scripts/test-device-collection.mjs'], 'launch GPS and fingerprint recovery');
 run('node', ['scripts/test-startup-capture.mjs'], 'bounded startup IP GPS capture and twelve-second splash');
 run('node', ['scripts/test-miniapp-bootstrap.mjs'], 'Mini App early ready and startup recovery');
+run('node', ['scripts/test-shop-launch-handoff.mjs'], 'Channel shop launch handoff and manual fallback');
 run('node', ['scripts/test-asset-library.mjs'], 'Assets picker and storage integration');
 run('node', ['scripts/test-device-security-ui.mjs'], 'device security customer and staff controls');
 run('node', ['scripts/test-r2-upload-limit.mjs'], '200 MiB R2 upload and offline boundaries');
