@@ -1,5 +1,15 @@
 # Channel Mini App launch investigation
 
+## Current production route: confirmed on phone
+
+The owner authorized one quiet public channel post, published as PRIME Core at https://t.me/PrimeCorePH/5. Its text is PRIME SHOP / Browse products, check prices, and place your order. Its OPEN SHOP URL is `https://t.me/primenetworkphbot?startapp=shop`.
+
+The owner confirmed this post's OPEN SHOP button opens the shop. After that confirmation, the saved Welcome ORDER NOW URL was switched to `https://t.me/PrimeCorePH/5`, preserving every other button and flow field. Current flow: channel inbox ORDER NOW -> public PRIME channel post -> OPEN SHOP -> Mini App. It uses two taps and avoids opening the bot chat or pressing Start. Direct one-tap launch from the channel inbox remains unresolved.
+
+Keep channel post 5 available while Secretary uses it. Previously delivered welcome messages retain their older buttons; new welcome messages receive the new route. The change is saved configuration, not an app/backend deployment. No extra post, pin or customer message was sent after the confirmed test.
+
+## Investigation and recovery history
+
 ## Confirmed phone behavior
 
 - The bot's normal SHOP menu opens the shop.
