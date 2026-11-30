@@ -9,7 +9,7 @@ let routeUrl;
 let providerAvailable=true;
 class EndpointError extends Error{constructor(message,{code}){super(message);this.code=code;}}
 const db={select(){let table;return {from(value){table=value;return this;},where(){return this;},orderBy(){return this;},async all(){return table==='warehouses'?warehouseRows:courierRows;},async get(){return {value:{apiKey:'private-key'}};}};}};
-const dependencies={db,EndpointError,fetch:async(url)=>{routeUrl=new URL(url);return {ok:providerAvailable,json:async()=>({routes:[{summary:{lengthInMeters:6000,travelTimeInSeconds:600,historicTrafficTravelTimeInSeconds:480,trafficDelayInSeconds:120}}]})};},asc:value=>value,desc:value=>value,eq:()=>null,couriers:'couriers',warehouses:'warehouses',systemSettings:{},calculateDeliveryFee,calculateRoadDistanceFallback,getCourierTimeRates:async()=>new Map([['banded',2]]),ensureCourierTimeRateColumn:async()=>{},getCourierPricing:async(id)=>({...pricing,maxDistanceKm:id==='limited'?3:8})};
+const dependencies={db,EndpointError,fetch:async(url)=>{routeUrl=new URL(url);return {ok:providerAvailable,json:async()=>({routes:[{legs:[{points:[{latitude:16.4,longitude:120.59},{latitude:16.413,longitude:120.597}]}],summary:{lengthInMeters:6000,travelTimeInSeconds:600,historicTrafficTravelTimeInSeconds:480,trafficDelayInSeconds:120}}]})};},asc:value=>value,desc:value=>value,eq:()=>null,couriers:'couriers',warehouses:'warehouses',systemSettings:{},calculateDeliveryFee,calculateRoadDistanceFallback,getCourierTimeRates:async()=>new Map([['banded',2]]),ensureCourierTimeRateColumn:async()=>{},getCourierPricing:async(id)=>({...pricing,maxDistanceKm:id==='limited'?3:8})};
 const source=readFileSync('tgcloud/lib/delivery.js','utf8').replace(/^import[^\n]*\n/gm,'').replace(/export /g,'');
 const quoteDelivery=new Function(...Object.keys(dependencies),source+';return quoteDelivery;')(...Object.values(dependencies));
 const quote=await quoteDelivery(16.413,120.597,'banded');
@@ -17,6 +17,8 @@ assert.match(decodeURIComponent(routeUrl.pathname),/16\.4,120\.59:16\.413,120\.5
 assert.equal(routeUrl.searchParams.get('travelMode'),'motorcycle');
 assert.equal(routeUrl.searchParams.get('traffic'),'true');
 assert.equal(quote.warehouse.id,'origin','Invalid warehouse coordinates must never become the route origin');
+assert.ok(!('_routePoints' in quote),'POS responses preserve their existing payload');
+assert.deepEqual((await quoteDelivery(16.413,120.597,'banded',null,true))._routePoints,[[16.4,120.59],[16.413,120.597]],'Checkout can retain actual road geometry server-side');
 assert.equal(quote.distanceKm,6);
 assert.equal(quote.routeTimeMinutes,10);
 assert.equal(quote.fee,145,'Saved cumulative bands and time fee must be charged through the shared calculator');

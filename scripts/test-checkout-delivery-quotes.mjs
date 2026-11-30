@@ -10,7 +10,11 @@ const db={run:async(sql,p={})=>sqlite.prepare(sql).run(p),get:async(sql,p={})=>s
 function load(file,names,deps){const source=readFileSync(file,'utf8').replace(/^import[\s\S]*?;\n/gm,'').replace(/export default async function\s*\(/,'async function handler(').replace(/export /g,'');return new Function(...Object.keys(deps),source+';return {'+names.join(',')+'};')(...Object.values(deps));}
 const quotes=load('tgcloud/lib/delivery-quotes.js',['saveDeliveryQuote','readDeliveryQuote'],{db,EndpointError});
 const original={courier:{id:'rider',name:'Rider',calculatedFee:140},couriers:[{id:'rider',name:'Rider',calculatedFee:140,coverageAvailable:true}],fee:140,distanceKm:10,routeTimeMinutes:10};
+original._routePoints=[[14.5,121],[14.6,121.1]];
 const quoted=await quotes.saveDeliveryQuote(original,14.5,121,'111');assert.ok(quoted.deliveryQuoteId);assert.equal(quoted.couriers[0].deliveryQuoteId,quoted.deliveryQuoteId);
+assert.ok(!('_routePoints' in quoted),'Route geometry stays server-side');
+assert.ok(!('_routePoints' in await quotes.saveDeliveryQuote(original,14.5,121,null)));
+assert.deepEqual((await quotes.readDeliveryQuote(quoted.deliveryQuoteId,'111',14.5,121,'rider'))._routePoints,original._routePoints);
 assert.equal((await quotes.readDeliveryQuote(quoted.deliveryQuoteId,'111',14.5,121,'rider')).fee,140);
 for(const args of [[quoted.deliveryQuoteId,'999',14.5,121,'rider'],[quoted.deliveryQuoteId,'111',14.6,121,'rider']])await assert.rejects(quotes.readDeliveryQuote(...args),{code:'DELIVERY_QUOTE_EXPIRED'});
 await assert.rejects(quotes.readDeliveryQuote(quoted.deliveryQuoteId,'111',14.5,121,'other'),{code:'COURIER_OUTSIDE_COVERAGE'});

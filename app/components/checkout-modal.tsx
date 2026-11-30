@@ -41,6 +41,7 @@ import { formatPHP, formatPHPWhole } from "@/lib/currency";
 import { calculateChargesBreakdown, type ComputedCharge } from "@/lib/charges";
 import { getClientFingerprint, getOrCreateSessionToken, getFreshClientLocation, getLatestPhysicalGpsLocation } from "./fingerprint-collector";
 import { validateAddressLocally, type AddressValidationResult } from "@/lib/address-validation";
+import DeliveryConditionsNotice, { type DeliveryConditions } from "./delivery-conditions-notice";
 import TelegramMediaImage from "./telegram-media-image";
 import SecuredPaymentLink, { openSecuredPaymentLink } from "./secured-payment-link";
 import { readCheckoutDraft, saveCheckoutDraft, clearCheckoutDraft } from "@/lib/checkout-draft";
@@ -334,11 +335,26 @@ export default function CheckoutModal({
   const [selectedCourierId, setSelectedCourierId] = useState<string>("");
   const [calculatedDistance, setCalculatedDistance] = useState<number>(0);
   const [estimatedTravelMinutes, setEstimatedTravelMinutes] = useState<number | null>(null);
+  const [deliveryConditions, setDeliveryConditions] = useState<DeliveryConditions | null>(null);
+  const [conditionsLoading, setConditionsLoading] = useState(false);
+  const [conditionsRequest, setConditionsRequest] = useState<{ deliveryQuoteId:string; courierId:string; destinationLat:number; destinationLon:number } | null>(null);
   const [trafficEstimateType, setTrafficEstimateType] = useState<string>("unavailable");
   const [isLoadingCouriers, setIsLoadingCouriers] = useState<boolean>(false);
   const [courierFetchError, setCourierFetchError] = useState<string>("");
   const [deliveryPaymentMethod, setDeliveryPaymentMethod] = useState<"upon_checkout" | "upon_delivery" | "">("");
   const courierQuoteRequestRef = useRef(0);
+
+  // Advisory requests are independent of prices and cannot block checkout.
+  useEffect(() => {
+    if (!isOpen || currentStep !== 3 || !conditionsRequest) { setConditionsLoading(false); return; }
+    let active = true;
+    setConditionsLoading(true);
+    void callServerless<DeliveryConditions>("getDeliveryQuote", { action:"conditions", ...conditionsRequest }, 20_000)
+      .then(result => { if (active) setDeliveryConditions(result); })
+      .catch(() => { if (active) setDeliveryConditions(null); })
+      .finally(() => { if (active) setConditionsLoading(false); });
+    return () => { active = false; };
+  }, [isOpen, currentStep, conditionsRequest]);
 
   // Step 4: Admin Charges State
   const [activeCharges, setActiveCharges] = useState<any[]>([]);
@@ -957,6 +973,8 @@ export default function CheckoutModal({
     try {
       setIsLoadingCouriers(true);
       setCourierFetchError("");
+      setDeliveryConditions(null);
+      setConditionsRequest(null);
       setAvailableCouriers([]);
       setCalculatedDistance(0);
       setEstimatedTravelMinutes(null);
@@ -969,6 +987,7 @@ export default function CheckoutModal({
       setCalculatedDistance(data.distanceKm || 0);
       setEstimatedTravelMinutes(Number.isFinite(Number(data.routeTimeMinutes)) ? Number(data.routeTimeMinutes) : null);
       setTrafficEstimateType(String(data.trafficModel || "unavailable"));
+      if (data.deliveryQuoteId && data.courier?.id) setConditionsRequest({ deliveryQuoteId:data.deliveryQuoteId, courierId:String(data.courier.id), destinationLat:lat, destinationLon:lon });
 
       const couriersList = Array.isArray(data.couriers) && data.couriers.length > 0
         ? data.couriers
@@ -1953,6 +1972,8 @@ export default function CheckoutModal({
                 </div>
                 <p className="col-span-2 text-center text-[10.5px] leading-tight text-slate-500 font-mono">{trafficEstimateType === "current-traffic" ? "Based on traffic when this route was checked." : trafficEstimateType === "typical-traffic" ? "Based on typical traffic; live traffic is unavailable." : "Road travel time is currently unavailable."} Preparation and courier pickup time are additional. This is not a promised arrival time; conditions may change.</p>
               </div>
+
+              <DeliveryConditionsNotice data={deliveryConditions} loading={conditionsLoading || isLoadingCouriers} />
 
               {courierFetchError && (
                 <div className="text-xs font-mono text-red-600 flex items-center gap-1.5 py-1">
