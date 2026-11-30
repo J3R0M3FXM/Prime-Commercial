@@ -33,14 +33,14 @@ export default function DeliveryConditionsNotice({data,loading}:{data:DeliveryCo
   if (loading) return <p role="status" className="border-b border-slate-200 py-2 text-xs text-slate-500 font-mono">Checking weather advisories and road reports…</p>;
   const weather=data?.weather, roads=data?.roads;
   const available=(value?:string)=>value==='available'||value==='stale';
-  return <section aria-label="Delivery conditions" className="space-y-2 border-b border-slate-200 pb-2 text-xs font-mono text-slate-700">
-    <div className="flex items-center gap-1.5"><CloudRain className="h-4 w-4 shrink-0 text-blue-700" strokeWidth={2.5}/><h3 className="font-heading font-normal text-slate-900">Delivery update</h3></div>
+  return <section aria-label="Active Weather Bulletin" className="space-y-2 border-b border-slate-200 pb-2 text-xs font-mono text-slate-700">
+    <div className="flex items-center gap-1.5"><CloudRain className="h-4 w-4 shrink-0 text-blue-700" strokeWidth={2.5}/><h3 className="font-heading font-normal text-slate-900">Active Weather Bulletin</h3></div>
     <p className="text-sm leading-snug text-slate-900">{weatherSummary(weather)}</p>
     <p className="leading-snug">{roadSummary(roads)}</p>
     {(weather?.status==='stale' || roads?.status==='stale') && <p className="text-amber-800">Some updates are older saved reports. Current conditions may differ.</p>}
     <p className="text-[11px] text-slate-500">Conditions can change. Your courier will confirm the route.</p>
     <details className="group">
-      <summary className="cursor-pointer py-1 font-heading font-normal text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-700">View weather and road details</summary>
+      <summary className="cursor-pointer py-1 font-heading font-normal text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-700">View Weather and Road Details</summary>
       <div className="space-y-2 pt-1">
     <div>
       <p className="text-[10px] text-slate-500">PAGASA / PANaHON · {timestamp(weather?.checkedAt ?? null)} · Philippine time{weather?.status==='stale'?' · Last saved update':''}</p>
