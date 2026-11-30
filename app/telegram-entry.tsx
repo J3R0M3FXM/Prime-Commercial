@@ -1,4 +1,3 @@
-import "@fontsource/ibm-plex-mono/600.css";
 import NativeRuntimeLink from './components/admin/native-runtime-link';
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";

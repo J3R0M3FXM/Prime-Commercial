@@ -23,8 +23,9 @@ const liveOnlyTests = new Set([
   'test-native-pos-live-latency.mjs',
 ]);
 const validationSource = readFileSync(new URL(import.meta.url), 'utf8');
+const registeredTests = new Set([...validationSource.matchAll(/run\('node', \[[^\]]*'scripts\/(test-[^']+\.mjs)'[^\]]*\]/g)].map(match => match[1]));
 for (const file of readdirSync('scripts').filter(file => /^test-.*\.mjs$/.test(file))) {
-  if (!liveOnlyTests.has(file) && !validationSource.includes("['scripts/" + file + "']")) {
+  if (!liveOnlyTests.has(file) && !registeredTests.has(file)) {
     throw new Error('Regression missing from release gate: ' + file);
   }
 }
@@ -52,6 +53,13 @@ run('node', ['scripts/test-support-rich-ui.mjs'], 'Support formatting, attachmen
 run('node', ['scripts/test-support-tabs.mjs'], 'customer and staff Support sub-tabs');
 run('node', ['scripts/test-support-backend.mjs'], 'Support ownership, replies and FAQ capacity');
 run('node', ['scripts/test-promo-codec.mjs'], 'promo regressions');
+run('node', ['scripts/test-pricing-catalog.mjs'], 'test-pricing-catalog.mjs');
+run('node', ['scripts/test-pricing-matrix-ui.mjs'], 'test-pricing-matrix-ui.mjs');
+run('node', ['scripts/test-pricing-matrix.mjs'], 'test-pricing-matrix.mjs');
+run('node', ['scripts/test-product-bulk-backend.mjs'], 'test-product-bulk-backend.mjs');
+run('node', ['scripts/test-product-spreadsheet-ui.mjs'], 'test-product-spreadsheet-ui.mjs');
+run('node', ['scripts/test-product-spreadsheet.mjs'], 'test-product-spreadsheet.mjs');
+run('node', ['scripts/test-store-status.mjs'], 'test-store-status.mjs');
 run('node', ['scripts/test-customer-promo.mjs'], 'customer-specific promo enforcement');
 run('node', ['scripts/test-promo-requirements-ui.mjs'], 'Promo product requirements editor');
 run('node', ['scripts/test-voucher-generator.mjs'], 'voucher generation and PNG export');
@@ -104,6 +112,8 @@ run('node', ['scripts/test-customers-profiles.mjs'], 'compact Customer profile q
 run('node', ['scripts/test-customers-ui.mjs'], 'rendered Customer profiles and refresh recovery');
 run('node', ['scripts/test-shopfront-queue.mjs'], 'shopfront queue ownership and ordering');
 run('node', ['scripts/test-shopfront-payment-link.mjs'], 'shopfront secure payment link');
+run('node', ['scripts/test-payment-method-policy-ui.mjs'], 'supported payment editor and legacy presentation');
+run('node', ['scripts/test-payment-method-policy.mjs'], 'server-enforced supported payment methods');
 run('node', ['scripts/test-payment-method-links.mjs'], 'Admin payment link runtime and persistence');
 run('node', ['scripts/test-order-delivery-payment.mjs'], 'saved delivery-payment timing in history');
 run('node', ['scripts/test-order-history-dates.mjs'], 'customer order history dates and ordering');
@@ -129,6 +139,7 @@ run('node_modules/.bin/rolldown', ['cloudflare/prime-media/src/index.mjs', '--pl
 run('node', ['scripts/test-receipt-cache-upgrade.mjs'], 'Cached receipt evidence upgrades without repeat OCR');
 run('node', ['scripts/test-receipt-binding.mjs'], 'Receipt scan authority and stale SMS clearing');
 run('node', ['scripts/test-payment-evidence.mjs'], 'Exact receipt and payment SMS reference rules');
+run('python', ['-B', 'android-sms-bridge/tests/test-queue-upgrade.py'], 'SMS queue upgrade preservation');
 run('node', ['cloudflare/prime-media/test-sms-bridge.mjs'], 'SMS pairing, ingestion and revocation');
 run('python', ['-B', 'cloudflare/prime-media/test-bucket-cors.py'], 'Android R2 bucket CORS preservation');
 run('node', ['cloudflare/prime-media/test-worker.mjs'], 'R2 Worker auth/metadata/range/unpublish safety');

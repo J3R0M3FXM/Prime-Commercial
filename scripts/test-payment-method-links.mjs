@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 
 class EndpointError extends Error { constructor(message, options) { super(message); this.code = options?.code; } }
 let saved;
-const db = { update: () => ({ set: values => { saved = values; return { where: () => ({ returning: () => ({ run: async () => [{ id: 'method', ...values }] }) }) }; } }) };
+const db = { select:()=>({from(){return this},where(){return this},async get(){return {id:'method',paymentType:'secured_payment_link',isActive:false}}}), update: () => ({ set: values => { saved = values; return { where: () => ({ returning: () => ({ run: async () => [{ id: 'method', ...values }] }) }) }; } }) };
 const requireAdmin = async ctx => { if (!ctx?.admin) throw new EndpointError('Admin required', { code: 'ADMIN_REQUIRED' }); };
 const source = readFileSync('tgcloud/endpoints/managePaymentMethods.js', 'utf8').replace(/^import[^\n]*\n/gm, '').replace('export default async function', 'async function handler');
-const handler = new Function('URL', 'db', 'EndpointError', 'requireAdmin', 'paymentMethods', 'eq', source + '\nreturn handler;')(undefined, db, EndpointError, requireAdmin, { id: 'id' }, () => true);
+const handler = new Function('URL', 'db', 'EndpointError', 'requireAdmin', 'paymentMethods', 'eq', 'and', 'isCheckoutPaymentType', source + '\nreturn handler;')(undefined, db, EndpointError, requireAdmin, { id: 'id' }, () => true, ()=>true, type=>['manual_transfer','qr_code','secured_payment_link'].includes(type));
 const update = link => ({ action: 'update', id: 'method', paymentType: 'secured_payment_link', paymentLinkUrl: link, publicKey: '', isActive: false });
 await assert.rejects(handler(update('https://paymaya.me/BTXN'), {}), error => error.code === 'ADMIN_REQUIRED');
 for (const link of ['https://paymaya.me/BTXN', 'https://checkout.example.com/pay?id=123&ref=a%2Fb#receipt', 'HTTPS://example.com:443/pay']) {

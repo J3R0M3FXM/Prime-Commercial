@@ -87,3 +87,8 @@ export async function requireStoreOpen() {
     throw new EndpointError('STORE IS CLOSED | NOT ACCEPTING ORDERS. Your cart is saved; please return when the store opens.', { code: 'STORE_CLOSED' });
   }
 }
+
+/** Only implemented instruction/proof flows may be offered in checkout. */
+export function isCheckoutPaymentType(value) {
+  return ['manual_transfer', 'qr_code', 'secured_payment_link'].includes(value);
+}

@@ -1,8 +1,9 @@
 import { db, EndpointError } from 'sdk';
-import { asc, eq } from 'sdk/db';
+import { asc, eq, and } from 'sdk/db';
 import { paymentMethods } from '../schema.js';
-import { requireAdmin } from '../lib/auth.js';
+import { requireAdmin, isCheckoutPaymentType } from '../lib/auth.js';
 
+const knownPaymentTypes = new Set(['manual_transfer', 'qr_code', 'secured_payment_link', 'api', 'crypto']);
 const stringFields = new Set(['name', 'logo', 'paymentType', 'qrCodeImage', 'webhookUrl', 'publicKey', 'secretKey', 'walletAddress', 'accountName', 'accountNumber']);
 const writable = new Set([...stringFields, 'paymentLinkUrl', 'sortOrder', 'isActive']);
 
@@ -17,8 +18,9 @@ function validPaymentLink(value) {
   return host.length <= 253 && host.split('.').every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label));
 }
 
-function normalize(input, creating) {
+function normalize(input, creating, currentPaymentType) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new EndpointError('Invalid payment method payload.', { code: 'INVALID_INPUT' });
+  const effectiveType = input.paymentType ?? currentPaymentType;
   const output = {};
   for (const [key, value] of Object.entries(input)) {
     if (key === 'action' || key === 'id') continue;
@@ -29,7 +31,7 @@ function normalize(input, creating) {
       if (normalized && !validPaymentLink(normalized)) throw new EndpointError('Payment link must be a valid HTTPS URL.', { code: 'INVALID_PAYMENT_LINK' });
       // payment_methods has no payment_link_url column in the deployed schema.
       // The existing public_key slot is repurposed only for this link method.
-      if (input.paymentType !== 'api' || normalized) output.publicKey = normalized;
+      if (effectiveType !== 'api' || normalized) output.publicKey = normalized;
       continue;
     }
     if (stringFields.has(key)) {
@@ -49,9 +51,10 @@ function normalize(input, creating) {
     }
   }
   // The explicit link wins regardless of JSON field order; it shares public_key.
-  if (input.paymentType !== 'api' && Object.prototype.hasOwnProperty.call(input, 'paymentLinkUrl')) output.publicKey = input.paymentLinkUrl == null ? '' : String(input.paymentLinkUrl).trim();
+  if (effectiveType !== 'api' && Object.prototype.hasOwnProperty.call(input, 'paymentLinkUrl')) output.publicKey = input.paymentLinkUrl == null ? '' : String(input.paymentLinkUrl).trim();
   if (creating && (!output.name || !output.paymentType)) throw new EndpointError('name and paymentType are required.', { code: 'INVALID_INPUT' });
   if (!creating && Object.keys(output).length === 0) throw new EndpointError('No editable fields supplied.', { code: 'INVALID_INPUT' });
+  if (output.paymentType && !knownPaymentTypes.has(output.paymentType)) throw new EndpointError('Unsupported payment method type.', { code: 'INVALID_PAYMENT_TYPE' });
   output.updatedAt = new Date();
   return output;
 }
@@ -72,6 +75,7 @@ export default async function (input, ctx) {
 
   if (action === 'create') {
     const values = normalize(input, true);
+    if (!isCheckoutPaymentType(values.paymentType)) throw new EndpointError('This payment type has no supported checkout flow.', { code: 'PAYMENT_TYPE_UNAVAILABLE' });
     values.createdAt = new Date();
     const [created] = await db.insert(paymentMethods).values(values).returning().run();
     return { success: true, paymentMethod: publicAdminView(created) };
@@ -79,9 +83,17 @@ export default async function (input, ctx) {
 
   if (action === 'update') {
     if (typeof input?.id !== 'string' || !input.id.trim()) throw new EndpointError('A payment method ID is required.', { code: 'INVALID_INPUT' });
-    const values = normalize(input, false);
-    const [updated] = await db.update(paymentMethods).set(values).where(eq(paymentMethods.id, input.id)).returning().run();
-    if (!updated) throw new EndpointError('Payment method not found.', { code: 'NOT_FOUND' });
+    const current = await db.select().from(paymentMethods).where(eq(paymentMethods.id, input.id)).get();
+    if (!current) throw new EndpointError('Payment method not found.', { code: 'NOT_FOUND' });
+    const values = normalize(input, false, current.paymentType);
+    const effectiveType = values.paymentType ?? current.paymentType;
+    if (!isCheckoutPaymentType(effectiveType)) {
+      if (values.isActive === true) throw new EndpointError('This payment type cannot be activated.', { code: 'PAYMENT_TYPE_UNAVAILABLE' });
+      // Preserve legacy credentials, but never leave an unsupported method active.
+      values.isActive = false;
+    }
+    const [updated] = await db.update(paymentMethods).set(values).where(and(eq(paymentMethods.id, input.id), eq(paymentMethods.paymentType, current.paymentType))).returning().run();
+    if (!updated) throw new EndpointError('Payment method changed. Refresh and try again.', { code: 'PAYMENT_METHOD_CHANGED' });
     return { success: true, paymentMethod: publicAdminView(updated) };
   }
 

@@ -48,8 +48,8 @@ assert.ok(text.join(' ').includes(SLIP_NOTICE));
 assert.equal(text.at(-2),base.orderNumber);
 assert.equal(text.at(-1),SLIP_NOTICE,'Tamper notice follows barcode and order number as a single line');
 const name=slip.ops.find(op=>op[1]==='JUAN DELA CRUZ');
-assert.equal(name.at(-2),'600 25px "IBM Plex Mono", monospace');assert.equal(name.at(-1),'center');
-assert.equal(slip.ops.find(op=>op[1]===base.phone).at(-2),'600 20px "IBM Plex Mono", monospace');
+assert.equal(name.at(-2),'600 25px "Lato Condensed", Lato, sans-serif');assert.equal(name.at(-1),'center');
+assert.equal(slip.ops.find(op=>op[1]===base.phone).at(-2),'600 20px "Lato Condensed", Lato, sans-serif');
 assert.equal(text.includes(base.provider),false,'Courier name is removed from the slip');
 assert.equal(slip.ops.find(op=>op[0]==='text'&&op[1].startsWith('Unit 10')).at(-2),'400 12px "Lato", sans-serif');
 const notes=slip.ops.find(op=>op[0]==='text'&&op[1]===base.notes);assert.ok(notes);assert.equal(notes[2],152);assert.equal(notes.at(-1),'center');assert.ok(notes[3]>slip.ops.filter(op=>op[0]==='text'&&op[1].startsWith('Unit 10')).at(-1)[3],'Notes start on their own line below the address');
@@ -74,7 +74,7 @@ assert.equal(slip.ops.filter(op=>op[0]==='text').at(-2)[3],images.at(-1)[3]+barc
 assert.equal(barcode.height,53,'Compact barcode has its top quiet margin and no bottom margin');
 const footer=slip.ops.filter(op=>op[0]==='text');
 assert.equal(footer.at(-1)[3]-footer.at(-2)[3],48,'Notice starts after the order number plus two blank 16px lines');
-assert.match(footer.at(-1).at(-2),/^600 [\d.]+px "Roboto Condensed", sans-serif$/);
+assert.match(footer.at(-1).at(-2),/^400 [\d.]+px "Lato Condensed", Lato, sans-serif$/);
 const noticeSize=Number(footer.at(-1).at(-2).match(/([\d.]+)px/)[1]);assert.ok(SLIP_NOTICE.length*noticeSize*0.45<=272,'Full notice fits the printable width');
 assert.ok(barcode.width<=272);assert.ok(barcode.ops.filter(op=>op[0]==='rect').length>20,'Real Code 128 bars rendered');
 assert.ok(slip.height>barcode.height);
@@ -87,7 +87,7 @@ await assert.rejects(renderDeliverySlip({...base,orderNumber:'A'.repeat(100)}),/
 const generated=await createDeliverySlipImage(base);
 assert.equal(generated.blob.type,'image/png');assert.equal(generated.width,304);assert.equal(generated.height,slip.height);
 assert.deepEqual(loadedArtwork,['/prime-header-brand-refined.png',base.courierLogo]);
-assert.deepEqual(loadedFonts, [['600 25px "IBM Plex Mono"','JUAN DELA CRUZ'], ['600 20px "IBM Plex Mono"',base.phone], ['400 12px "Lato"',base.address+' '+base.notes+' ₱'], ['600 16px "Roboto Condensed"',SLIP_NOTICE]]);
+assert.deepEqual(loadedFonts, [['600 25px "Lato"','JUAN DELA CRUZ'], ['600 20px "Lato"',base.phone], ['400 12px "Lato"',base.address+' '+base.notes+' ₱'], ['400 16px "Lato"',SLIP_NOTICE]]);
 await assert.rejects(createDeliverySlipImage({...base,courierLogo:''}),/Upload a logo/);
 pixelsBlocked=true;await assert.rejects(renderDeliverySlip(base),/background could not be removed/);pixelsBlocked=false;
 emptyExport=true;await assert.rejects(createDeliverySlipImage(base),/Could not generate/);emptyExport=false;

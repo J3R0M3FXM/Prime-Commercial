@@ -1,3 +1,5 @@
+> Current-state notice (1 December 2026): the release entries below are historical. Use [Current Capability Inventory](docs/CURRENT_CAPABILITY_INVENTORY.md), the current Git commits and fresh cloud verification. The scheduler manifest and published automation ref must match the deployed dependency closure.
+
 # Next Agent Instructions
 
 Latest release: app8830494959 revision **536**, 2026-11-18. Source9f388d1 / Checkout f931c96 corrects Order History defaulting to Pay Upon Checkout for saved PUD orders. getMyOrders now includes deliveryFeePaymentMethod derived from persisted deliveryAddress.courierPaymentMode; a shared pure helper also normalizes cached/legacy history and storefront recovery. Saved PUD takes precedence even with a waived zero delivery balance. Missing timing stays unknown rather than being labelled checkout. No financial amounts/customer/order rows are rewritten; existing orders correct on refresh. Full validation and2380-module build passed; all9 source files and119 exact build files matched, three backend modules were scoped-deployed, fresh92-module cloud snapshot and23 public hash checks passed. Scheduler closure remains unchanged and valid.
