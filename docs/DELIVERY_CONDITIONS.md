@@ -1,6 +1,6 @@
 # Delivery weather and road notices
 
-Customer checkout's Delivery step loads notices separately from courier prices. Pricing, payment timing, store status, POS and order submission retain their existing rules. Notices do not add an invented weather-delay estimate or establish that a road is passable.
+Customer checkout's Delivery step leads with a short plain-language weather and road summary, including possible delivery delays and missing or stale updates. Duplicate warehouse/address advisories are combined only when they describe the same event type. Full source bulletins, timestamps, coverage and safety details remain in a closed-by-default, keyboard-accessible ‘View weather and road details’ disclosure. Notices load separately from courier prices. Pricing, payment timing, store status, POS and order submission retain their existing rules. Notices do not add an invented weather-delay estimate or establish that a road is passable.
 
 The existing `getDeliveryQuote` endpoint accepts `action: "conditions"` with the saved quote ID, courier and destination. It verifies the Telegram user, quote expiry, exact destination and active courier before accessing providers. The server retains actual TomTom route geometry in the saved quote and excludes it from the customer response. POS does not request this additional geometry.
 
