@@ -252,14 +252,15 @@ button, input, select, textarea, optgroup {
   z-index: 39;
   top: var(--prime-checkout-top, 0px);
   right: 0;
-  bottom: var(--prime-checkout-bottom, 108px);
+  bottom: auto;
+  height: var(--prime-checkout-height, calc(100dvh - var(--prime-checkout-top, 0px) - 108px));
   left: 0;
   width: min(100%, 430px);
   margin: 0 auto;
   overflow: hidden;
   background: #f9fafb;
 }
-.prime-checkout__dialog { display: flex; flex-direction: column; width: 100%; max-width: 430px; height: 100%; max-height: 100%; min-height: 0; overflow: hidden; border: 0; padding-bottom: 0; }
+.prime-checkout__dialog { display: grid; grid-template-rows: auto minmax(0,1fr) auto; width: 100%; max-width: 430px; height: 100%; max-height: 100%; min-height: 0; overflow: hidden; border: 0; padding-bottom: 0; }
 .prime-checkout__scroll { flex: 1 1 0%; min-height: 0; overflow-y: auto; padding-bottom: 16px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .prime-checkout__notice { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid #dbe3ed; border-left: 4px solid #315782; border-radius: 10px; background: linear-gradient(110deg, #f4f7fb 0%, #fff 100%); box-shadow: 0 2px 8px rgb(15 23 42 / 5%); }
 .prime-checkout__notice--warning { border-color: #f1d7a1; border-left-color: #b7791f; background: linear-gradient(110deg, #fffaf0 0%, #fff 100%); }
@@ -2437,7 +2438,7 @@ h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title
   min-height: 0 !important;
   overflow-y: visible !important;
 }
-#mobile-portrait-viewport .prime-shopfront-shell .prime-page-shell [class*="overflow-y-auto"] {
+#mobile-portrait-viewport .prime-shopfront-shell .prime-page-shell [class*="overflow-y-auto"]:not(.prime-checkout__scroll) {
   max-height: none !important;
   overflow-y: visible !important;
 }
@@ -2449,7 +2450,7 @@ h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title
   min-height: 0 !important;
   overflow: visible !important;
 }
-#mobile-portrait-viewport .prime-shopfront-shell .prime-cart > div:not(.prime-checkout) [class*="overflow-y-auto"] {
+#mobile-portrait-viewport .prime-shopfront-shell .prime-cart > div:not(.prime-checkout) [class*="overflow-y-auto"]:not(.prime-checkout__scroll) {
   max-height: none !important;
   overflow-y: visible !important;
 }
@@ -2897,15 +2898,20 @@ html, body { background-color: #020617 !important; }
 #mobile-portrait-viewport .prime-checkout .prime-checkout__section-title { margin:0; color:#172b45; font:400 14px/1.3 'Roboto Condensed',sans-serif !important; }
 #mobile-portrait-viewport .prime-submission__success p { margin:0; }
 
+/* Checkout owns one bounded scroller; header and actions stay outside it. */
+#mobile-portrait-viewport .prime-shopfront-shell .prime-checkout__dialog { height:100%; max-height:100%; min-height:0; overflow:hidden; }
+#mobile-portrait-viewport .prime-shopfront-shell .prime-checkout__scroll { min-height:0; max-height:100% !important; overflow-y:auto !important; overflow-x:hidden; overscroll-behavior:contain; }
+#mobile-portrait-viewport .prime-shopfront-shell :is(.prime-checkout__header,.prime-checkout__actions) { flex-shrink:0; }
+
 /* One full-width bulletin: structured facts, one impact line and optional reports. */
 #mobile-portrait-viewport .prime-checkout .prime-weather-bulletin { min-width:0; margin-block:10px; padding:10px 10px 8px; border-left:3px solid #2563a8; background:#f5f8fc; color:#24364d; font:400 12px/1.4 'Lato Condensed','Lato',sans-serif !important; overflow-wrap:anywhere; }
 #mobile-portrait-viewport .prime-weather-bulletin__header { display:flex; align-items:center; gap:6px; padding-bottom:8px; border-bottom:1px solid #dce5f0; }
 #mobile-portrait-viewport .prime-weather-bulletin__header > svg { flex:0 0 17px; width:17px; height:17px; color:#2563a8; }
 #mobile-portrait-viewport .prime-weather-bulletin__header h3 { flex:1; min-width:0; margin:0; color:#16365b; font:400 14px/1.2 'Roboto Condensed',sans-serif !important; }
 #mobile-portrait-viewport .prime-weather-bulletin__header time { color:#64748b; font-size:10px; white-space:nowrap; }
-#mobile-portrait-viewport .prime-weather-bulletin__overview { margin:8px 0 0; }
-#mobile-portrait-viewport .prime-weather-bulletin__overview > div { display:grid; grid-template-columns:45px minmax(0,1fr); gap:8px; margin-top:5px; }
-#mobile-portrait-viewport .prime-weather-bulletin__overview dt { color:#64748b; }
+#mobile-portrait-viewport .prime-weather-bulletin__overview { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:5px 8px; margin:8px 0 0; }
+#mobile-portrait-viewport .prime-weather-bulletin__overview > div { display:contents; }
+#mobile-portrait-viewport .prime-weather-bulletin__overview dt { min-width:52px; white-space:nowrap; overflow-wrap:normal; word-break:normal; color:#64748b; }
 #mobile-portrait-viewport .prime-weather-bulletin__overview dd { margin:0; }
 #mobile-portrait-viewport .prime-weather-bulletin__impact { margin:8px 0 0; padding-top:7px; border-top:1px solid #dce5f0; color:#80520f; }
 #mobile-portrait-viewport .prime-weather-bulletin__saved { margin:5px 0 0; color:#80520f; font-size:11px; }

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
+import { bindCheckoutViewport } from "@/lib/checkout-viewport";
 import { 
   X, 
   ArrowRight, 
@@ -195,35 +196,7 @@ export default function CheckoutModal({
 
   useEffect(() => {
     if (!isOpen || !overlayRef.current) return;
-    const checkoutRoot = overlayRef.current;
-    const pageHeader = document.querySelector("body > div header") || document.querySelector("header");
-    const navigation = document.querySelector("nav.fixed");
-    const visualViewport = window.visualViewport;
-
-    const updateBounds = () => {
-      const headerBottom = pageHeader?.getBoundingClientRect().bottom ?? 0;
-      const navigationTop = navigation?.getBoundingClientRect().top;
-      const baseBottom = typeof navigationTop === "number"
-        ? Math.max(0, window.innerHeight - navigationTop + 8)
-        : 108;
-      const keyboardInset = visualViewport
-        ? Math.max(0, window.innerHeight - (visualViewport.offsetTop + visualViewport.height))
-        : 0;
-      checkoutRoot.style.setProperty("--prime-checkout-top", `${Math.max(0, headerBottom)}px`);
-      checkoutRoot.style.setProperty("--prime-checkout-bottom", `${Math.max(baseBottom, keyboardInset)}px`);
-    };
-
-    updateBounds();
-    window.addEventListener("resize", updateBounds);
-    visualViewport?.addEventListener("resize", updateBounds);
-    visualViewport?.addEventListener("scroll", updateBounds);
-    return () => {
-      window.removeEventListener("resize", updateBounds);
-      visualViewport?.removeEventListener("resize", updateBounds);
-      visualViewport?.removeEventListener("scroll", updateBounds);
-      checkoutRoot.style.removeProperty("--prime-checkout-top");
-      checkoutRoot.style.removeProperty("--prime-checkout-bottom");
-    };
+    return bindCheckoutViewport(overlayRef.current);
   }, [isOpen]);
 
   // Scroll to top when step changes
