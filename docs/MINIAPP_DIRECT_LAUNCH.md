@@ -1,8 +1,21 @@
 # Channel Mini App launch investigation
 
-## Current saved route: named Mini App, Telegram rejection confirmed
+## Current entry: two-button pinned channel post
 
-The owner completed BotFather registration and supplied the named Mini App link `https://t.me/primenetworkphbot/Shop` (short name `Shop`, preserving case). The saved Welcome ORDER NOW button now uses that exact link directly, without an intermediate channel post. A compare-and-set update changed only that button URL and the flow update timestamp; readback verified every other flow field and button was preserved. No app/backend deployment was required and no test message was sent.
+The owner authorized setup of one pinned post and explicitly requested no emojis on buttons. Existing public post https://t.me/PrimeCorePH/5 was edited in place, retaining its text and adding one row of two plain buttons:
+
+| Button | Destination |
+| --- | --- |
+| CHAT WITH US | https://t.me/PrimeCorePH?direct |
+| OPEN SHOP | https://t.me/primenetworkphbot?startapp=shop |
+
+The bot's edit authority was checked, the edited reply markup was verified, and post 5 was pinned with disable_notification=true. A fresh getChat readback confirmed post 5 is pinned with both exact button labels and URLs. No new post was published and no emoji was used. The shop URL is the previously phone-confirmed link from the public channel post; the chat button uses Telegram's documented direct-inbox link.
+
+Secretary's shared Welcome ORDER NOW URL was restored to https://t.me/PrimeCorePH/5 through a compare-and-set update, with readback verifying all other flow fields and buttons unchanged. Already delivered welcome messages retain their older URLs. Telegram-only shop authentication remains intact. This is the owner-selected channel entry design; direct one-tap Mini App launch inside channel DMs remains rejected by Telegram as documented below. These were live post/pin/configuration changes only; no app bundle or backend module deployment was needed.
+
+## Previous named Mini App route: Telegram rejection confirmed
+
+The owner completed BotFather registration and supplied the named Mini App link `https://t.me/primenetworkphbot/Shop` (short name `Shop`, preserving case). At that stage, the saved Welcome ORDER NOW button used that exact link directly, without an intermediate channel post. A compare-and-set update changed only that button URL and the flow update timestamp; readback verified every other flow field and button was preserved. No app/backend deployment was required and no test message was sent.
 
 The owner tested this named link: it still opens a blank window from channel Direct Messages, while the BotFather link opens the app successfully and routes the owner to POS. Named Mini App registration therefore did not resolve the channel-context launch failure. Do not describe this route as fixed. Previously delivered welcome messages retain their old buttons; an existing message linking to the public post does not test this change. The shared Welcome flow affects new welcome messages in both Secretary entry points.
 
@@ -97,4 +110,4 @@ Six lines explicitly identify `TL_messages_requestAppWebView` and `got error 400
 
 This confirms Telegram rejects the named Mini App launch request for the supplied channel direct-message context. It is no longer merely an inferred RPC error. The client callback shown above does not render that error, accounting for the unchanged loading placeholder. Application React routing, a different app short name, or an earlier ready() call cannot repair this rejected request before the app page is loaded. This evidence does not establish every Telegram client's behavior or prove that Telegram cannot fix the limitation.
 
-Available product paths: retain the phone-confirmed two-tap public-channel-post Mini App route, or add a browser storefront with independently verified Telegram login. Browser support changes the current Telegram-WebApp-only authentication requirement and needs an explicit product decision; a first-time Telegram login may still require confirmation. The owner has been asked which route to use. Until that answer, the saved named-app URL remains unchanged and no unverified replacement is deployed. Diagnosis is confirmed; the original one-tap channel-to-Mini-App objective remains unmet.
+Available product paths: retain the phone-confirmed two-tap public-channel-post Mini App route, or add a browser storefront with independently verified Telegram login. Browser support changes the current Telegram-WebApp-only authentication requirement and needs an explicit product decision; a first-time Telegram login may still require confirmation. The owner has been asked which route to use. The owner subsequently chose and authorized the two-button pinned channel post described at the top of this document. Diagnosis is confirmed; the original one-tap channel-to-Mini-App objective remains unmet.
