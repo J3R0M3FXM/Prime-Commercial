@@ -261,6 +261,7 @@ export default function CheckoutModal({
 
   // Step 2: Address & Geolocation State
   const [addressSearch, setAddressSearch] = useState("");
+  const [addressSearchMode, setAddressSearchMode] = useState<"address" | "business">("address");
   const [addressSuggestions, setAddressSuggestions] = useState<any[]>([]);
   const [isSearchingAddress, setIsSearchingAddress] = useState(false);
   const [selectedAddress, setSelectedAddress] = useState<string>("");
@@ -277,6 +278,8 @@ export default function CheckoutModal({
   const [addressValidation, setAddressValidation] = useState<AddressValidationResult | null>(null);
   const [isValidatingAddress, setIsValidatingAddress] = useState<boolean>(false);
   const searchDebounceRef = useRef<NodeJS.Timeout | null>(null);
+  const addressSearchSequence = useRef(0);
+  useEffect(() => () => { addressSearchSequence.current++; if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current); }, []);
 
   // Optional precise location. This is only captured when the customer explicitly
   // taps "Use My Location". No GPS permission is requested elsewhere.
@@ -778,8 +781,10 @@ export default function CheckoutModal({
   }, [currentStep, selectedAddress, addressSearch, unitDetails, coords, hasSelectedAddress]);
 
   // Address Autocomplete Search
-  const handleAddressSearch = (query: string) => {
+  const handleAddressSearch = (query: string, mode = addressSearchMode) => {
+    const sequence = ++addressSearchSequence.current;
     setAddressSearch(query);
+    setAddressSuggestions([]);
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
 
     if (!query || query.trim().length < 3) {
@@ -792,22 +797,25 @@ export default function CheckoutModal({
     searchDebounceRef.current = setTimeout(async () => {
       try {
         const data = await callServerless<{ results?: any[] }>("geoapifyAddress", {
-          action: "autocomplete",
+          action: mode === "business" ? "businessAutocomplete" : "autocomplete",
           text: query,
           lat: coords.lat,
           lon: coords.lon,
         }, 20_000);
-        setAddressSuggestions(Array.isArray(data?.results) ? data.results : []);
+        if (sequence === addressSearchSequence.current) setAddressSuggestions(Array.isArray(data?.results) ? data.results : []);
       } catch (err) {
         console.error("Autocomplete fetch error:", err);
       } finally {
-        setIsSearchingAddress(false);
+        if (sequence === addressSearchSequence.current) setIsSearchingAddress(false);
       }
-    }, 350);
+    }, mode === "business" ? 700 : 350);
   };
 
   // Select Address Suggestion
   const handleSelectSuggestion = (item: any) => {
+    addressSearchSequence.current++;
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    setIsSearchingAddress(false);
     const formatted = item.formatted || `${item.name || ""}, ${item.city || item.county || ""}, ${item.country || "Philippines"}`.replace(/^, /, "");
     setSelectedAddress(formatted);
     setAddressSearch(formatted);
@@ -1816,11 +1824,14 @@ export default function CheckoutModal({
                 </div>
               )}
 
-              {/* Address Search with TomTom Autocomplete */}
+              {/* Address and business search share the confirmed delivery pin. */}
               <div className="space-y-1 relative z-50">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 font-heading">
-                  Search Street Address / Landmark
+                  Search Address or Business
                 </label>
+                <div className="flex gap-3 pb-1 text-xs font-mono" role="group" aria-label="Search type">
+                  {([['address', 'Street address'], ['business', 'Business name']] as const).map(([mode, label]) => <button key={mode} type="button" aria-pressed={addressSearchMode === mode} className={`border-b-2 py-1 ${addressSearchMode === mode ? 'border-slate-800 text-slate-900' : 'border-transparent text-slate-500'}`} onClick={() => { setAddressSearchMode(mode); handleAddressSearch(addressSearch, mode); }}>{label}</button>)}
+                </div>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                     <Search className="w-4 h-4" />
@@ -1829,7 +1840,7 @@ export default function CheckoutModal({
                     type="text"
                     value={addressSearch}
                     onChange={(e) => handleAddressSearch(e.target.value)}
-                    placeholder="Type address, street, building, or landmark in the Philippines..."
+                    placeholder={addressSearchMode === "business" ? "Company, shop or building name in the Philippines…" : "Street, building or landmark in the Philippines…"}
                     className="w-full pl-9 pr-9 py-2.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-mono text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-black transition-all"
                   />
                   {isSearchingAddress && (
@@ -1852,10 +1863,10 @@ export default function CheckoutModal({
                         <MapPin className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-bold text-gray-900 truncate">
-                            {item.name || item.formatted}
+                            {item.name || item.address_line1 || item.formatted}
                           </p>
                           <p className="text-[11px] text-gray-500 truncate font-mono">
-                            {item.formatted}
+                            {item.address_line2 || item.formatted}
                           </p>
                         </div>
                       </button>
@@ -1937,10 +1948,10 @@ export default function CheckoutModal({
                   <span className="block text-sm font-mono font-bold text-slate-900">{calculatedDistance > 0 ? `${calculatedDistance} km` : "Calculating"}</span>
                 </div>
                 <div className="min-w-0 border border-slate-200 bg-slate-50 px-2.5 py-2 text-center">
-                  <span className="block text-[9px] uppercase tracking-wide text-slate-500 font-heading">Estimated travel time</span>
+                  <span className="block text-[9px] uppercase tracking-wide text-slate-500 font-heading">Road travel estimate</span>
                   <span className="block text-sm font-mono font-bold text-slate-900">{estimatedTravelMinutes !== null ? `~${estimatedTravelMinutes} min` : "Unavailable"}</span>
                 </div>
-                <p className="col-span-2 text-center text-[10.5px] leading-tight text-slate-500 font-mono">Our algorithm constantly pools road traffic data every 30 minutes. The indicated travel time is still an estimate and may change depending on actual traffic conditions.</p>
+                <p className="col-span-2 text-center text-[10.5px] leading-tight text-slate-500 font-mono">{trafficEstimateType === "current-traffic" ? "Based on traffic when this route was checked." : trafficEstimateType === "typical-traffic" ? "Based on typical traffic; live traffic is unavailable." : "Road travel time is currently unavailable."} Preparation and courier pickup time are additional. This is not a promised arrival time; conditions may change.</p>
               </div>
 
               {courierFetchError && (
