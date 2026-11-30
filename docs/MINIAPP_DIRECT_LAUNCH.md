@@ -1,6 +1,6 @@
 # Channel Mini App launch investigation
 
-## Current saved route: named Mini App, channel phone test failed
+## Current saved route: named Mini App, Telegram rejection confirmed
 
 The owner completed BotFather registration and supplied the named Mini App link `https://t.me/primenetworkphbot/Shop` (short name `Shop`, preserving case). The saved Welcome ORDER NOW button now uses that exact link directly, without an intermediate channel post. A compare-and-set update changed only that button URL and the flow update timestamp; readback verified every other flow field and button was preserved. No app/backend deployment was required and no test message was sent.
 
@@ -59,7 +59,7 @@ Telegram documents that `messages.requestAppWebView.peer` is the current chat wh
 
 The owner confirmed that **both** a customer account messaging the channel and an admin account viewing its inbox get the blank launch. This rules out an admin-only failure in these phone tests. The owner account's separate successful BotFather-to-POS launch remains consistent with the existing admin routing.
 
-A fresh review of Telegram's documented Main and named Mini App link parameters found no supported parameter to override the launch chat peer. The inspected Android named-app path passes the current ChatActivity user/chat as `requestAppWebView.peer` and leaves its error callback empty. Changing the app's own React route cannot repair a request failure that occurs before its page loads; whether this is the actual failing request still needs a captured client error. An existing adb installation found no connected debugging devices, so no Telegram client RPC log was obtained. No app source, deployed assets, launch settings or customer messages were changed for this comparison.
+A fresh review of Telegram's documented Main and named Mini App link parameters found no supported parameter to override the launch chat peer. The inspected Android named-app path passes the current ChatActivity user/chat as `requestAppWebView.peer` and leaves its error callback empty. Changing the app's own React route cannot repair a request failure that occurs before its page loads; the later captured client log below confirms this request is rejected with CHANNEL_MONOFORUM_UNSUPPORTED. An existing adb installation found no connected debugging devices, so no Telegram client RPC log was obtained. No app source, deployed assets, launch settings or customer messages were changed for this comparison.
 
 ## Capture the hidden Telegram launch error
 
@@ -72,10 +72,29 @@ Phone capture procedure:
 4. Return to Settings and use Send Logs; save the generated logs.zip to the phone Downloads folder through the system share sheet. No report needs to be sent to another person or service.
 5. Disable Logs after capture. Inspect locally for requestAppWebView/requestMainWebView errors and the control request; report only the relevant error code/text, keeping unrelated account data out of output.
 
-`ProfileActivity.sendLogs` creates a ZIP and opens the Android share sheet. No diagnostics archive is currently present in Downloads, and no device-debugging connection is available. This is the outstanding input before a targeted fix can be chosen. No production code or configuration changed during this investigation.
+`ProfileActivity.sendLogs` creates a ZIP and opens the Android share sheet. At the time of the capture instructions no diagnostic file was present and no device-debugging connection was available. The owner subsequently saved the extracted text logs in Downloads; the confirmed result follows. No production code or configuration changed during this investigation.
 
 Verified upstream paths:
 - https://github.com/DrKLO/Telegram/blob/master/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
 - https://github.com/DrKLO/Telegram/blob/master/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
 - https://github.com/DrKLO/Telegram/blob/master/TMessagesProj/src/main/java/org/telegram/ui/DebugSettingsActivity.java
 - https://github.com/DrKLO/Telegram/blob/master/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+
+## Confirmed error from owner-saved logs
+
+The owner supplied extracted Telegram logs in Downloads: `30_11_2026_07_58_27.txt` (198913 bytes; SHA-256 `70d2a0a4df9cb37b70f4379b2317d236558b5d4a2a742fd1b3e1d35f8fcb13b3`). The raw file remains on the owner's phone and was not copied into either repository. Only request names, timestamps and error text are recorded here.
+
+Six lines explicitly identify `TL_messages_requestAppWebView` and `got error 400 CHANNEL_MONOFORUM_UNSUPPORTED`:
+
+| Log line | Recorded local time on 2026-11-30 | Method | Result |
+| --- | --- | --- | --- |
+| 1008 | 07:59:49.324 | messages.requestAppWebView | 400 CHANNEL_MONOFORUM_UNSUPPORTED |
+| 1038 | 08:00:00.341 | messages.requestAppWebView | 400 CHANNEL_MONOFORUM_UNSUPPORTED |
+| 1073 | 08:00:10.781 | messages.requestAppWebView | 400 CHANNEL_MONOFORUM_UNSUPPORTED |
+| 1267 | 08:02:43.556 | messages.requestAppWebView | 400 CHANNEL_MONOFORUM_UNSUPPORTED |
+| 1314 | 08:02:54.216 | messages.requestAppWebView | 400 CHANNEL_MONOFORUM_UNSUPPORTED |
+| 1327 | 08:02:59.287 | messages.requestAppWebView | 400 CHANNEL_MONOFORUM_UNSUPPORTED |
+
+This confirms Telegram rejects the named Mini App launch request for the supplied channel direct-message context. It is no longer merely an inferred RPC error. The client callback shown above does not render that error, accounting for the unchanged loading placeholder. Application React routing, a different app short name, or an earlier ready() call cannot repair this rejected request before the app page is loaded. This evidence does not establish every Telegram client's behavior or prove that Telegram cannot fix the limitation.
+
+Available product paths: retain the phone-confirmed two-tap public-channel-post Mini App route, or add a browser storefront with independently verified Telegram login. Browser support changes the current Telegram-WebApp-only authentication requirement and needs an explicit product decision; a first-time Telegram login may still require confirmation. The owner has been asked which route to use. Until that answer, the saved named-app URL remains unchanged and no unverified replacement is deployed. Diagnosis is confirmed; the original one-tap channel-to-Mini-App objective remains unmet.
