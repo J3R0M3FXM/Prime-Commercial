@@ -72,7 +72,7 @@ const AddressPickerMap = dynamic(() => import("./address-picker-map"), {
 });
 
 import OrderSubmissionConfirmation from './order-submission-confirmation';
-import CheckoutPaymentReminder, { DeliveryFeeReminder } from './checkout-payment-reminder';
+import CheckoutPaymentReminder from './checkout-payment-reminder';
 import CheckoutPaymentSwitch from './checkout-payment-switch';
 import ReceiptAnalysisCard from './receipt-analysis-card';
 import ReceiptProofPreview from './receipt-proof-preview';
@@ -543,7 +543,7 @@ export default function CheckoutModal({
         setActiveCharges(data);
       } catch (e) {
         console.warn("Could not fetch active charges", e);
-        setChargesLoadError("Could not load the current configured charges. Retry checkout before submitting to avoid an inaccurate total.");
+        setChargesLoadError("Charges could not refresh. Please retry checkout before paying.");
       } finally {
         setIsLoadingCharges(false);
       }
@@ -1963,14 +1963,14 @@ export default function CheckoutModal({
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2 border-b border-gray-100 pb-2">
                 <div className="min-w-0 border border-slate-200 bg-slate-50 px-2.5 py-2 text-center">
-                  <span className="block text-[9px] uppercase tracking-wide text-slate-500 font-heading">Estimated distance</span>
+                  <span className="block text-[9px] uppercase tracking-wide text-slate-500 font-heading">Estimated Distance</span>
                   <span className="block text-sm font-mono font-bold text-slate-900">{calculatedDistance > 0 ? `${calculatedDistance} km` : "Calculating"}</span>
                 </div>
                 <div className="min-w-0 border border-slate-200 bg-slate-50 px-2.5 py-2 text-center">
-                  <span className="block text-[9px] uppercase tracking-wide text-slate-500 font-heading">Road travel estimate</span>
+                  <span className="block text-[9px] uppercase tracking-wide text-slate-500 font-heading">Road Travel Estimate</span>
                   <span className="block text-sm font-mono font-bold text-slate-900">{estimatedTravelMinutes !== null ? `~${estimatedTravelMinutes} min` : "Unavailable"}</span>
                 </div>
-                <p className="col-span-2 text-center text-[10.5px] leading-tight text-slate-500 font-mono">{trafficEstimateType === "current-traffic" ? "Based on traffic when this route was checked." : trafficEstimateType === "typical-traffic" ? "Based on typical traffic; live traffic is unavailable." : "Road travel time is currently unavailable."} Preparation and courier pickup time are additional. This is not a promised arrival time; conditions may change.</p>
+                <p className="col-span-2 text-center text-[10.5px] leading-tight text-slate-500 font-mono">{trafficEstimateType === "current-traffic" ? "Current traffic estimate." : trafficEstimateType === "typical-traffic" ? "Typical traffic; live updates unavailable." : "Travel time unavailable."} Preparation and courier pickup time are additional.</p>
               </div>
 
               <DeliveryConditionsNotice data={deliveryConditions} loading={conditionsLoading || isLoadingCouriers} />
@@ -2078,7 +2078,7 @@ export default function CheckoutModal({
               )}
 
               {/* Delivery Information */}
-              <div className="p-2.5 rounded-none border border-slate-200 bg-slate-50 space-y-2.5 text-xs font-mono">
+              <div className="prime-checkout__review-delivery space-y-2 text-xs font-mono">
                 <div className="flex justify-between items-start">
                   <span className="prime-checkout__review-label text-gray-500 uppercase text-[10px]">Receiver</span>
                   <span className="prime-checkout__review-value prime-checkout__contact-value font-heading font-semibold text-[11px] text-gray-900 text-right">
@@ -2090,7 +2090,7 @@ export default function CheckoutModal({
                   <span className="prime-checkout__review-label text-gray-500 uppercase text-[10px]">Address</span>
                   <span className="prime-checkout__review-value prime-checkout__contact-value font-heading font-semibold text-[11px] text-gray-900 text-right max-w-xs break-words">
                     {selectedAddress}
-                    <span className="block text-gray-500 text-[10px] font-heading font-semibold">Unit/Landmark: {unitDetails.trim() || "NONE PROVIDED"}</span>
+                    {unitDetails.trim() && <span className="block text-gray-500 text-[10px]">Unit/Landmark: {unitDetails.trim()}</span>}
                   </span>
                 </div>
 
@@ -2100,7 +2100,7 @@ export default function CheckoutModal({
                     {selectedCourier?.name} ({calculatedDistance} km)
                   </span>
                 </div>
-                <div className="flex justify-between items-start pt-1 border-t border-gray-200"><span className="prime-checkout__review-label text-gray-500 uppercase text-[10px]">Rider Notes</span><span className="prime-checkout__review-value prime-checkout__contact-value text-right">{customerNotes.trim() || "NONE PROVIDED"}</span></div>
+                {customerNotes.trim() && <div className="flex justify-between items-start pt-1 border-t border-gray-200"><span className="prime-checkout__review-label text-gray-500 text-[10px]">Rider Notes</span><span className="prime-checkout__review-value prime-checkout__contact-value text-right">{customerNotes.trim()}</span></div>}
               </div>
 
 
@@ -2110,7 +2110,7 @@ export default function CheckoutModal({
                 <span className="text-xs font-bold uppercase tracking-wider text-gray-500 font-heading">
                   Selected Items ({selectedItems.length})
                 </span>
-                <div className="divide-y divide-gray-100 border border-gray-200 rounded-none bg-gray-50/50 p-2 max-h-48 overflow-y-auto">
+                <div className="divide-y divide-gray-100 border-b border-gray-200">
                   {selectedItems.map((item) => {
                     const isFreeItem = Boolean(item.isFree || Number(item.price) === 0);
                     const itemName = String(item?.name || item?.productName || "Product");
@@ -2147,7 +2147,7 @@ export default function CheckoutModal({
                               </div>
                             </div>
                             <p className="prime-checkout__review-value text-[11px] font-mono text-gray-500">
-                              {item.quantity} × {isFreeItem ? <span className="text-emerald-600 font-bold">FREE</span> : formatPHP(item.price || 0)}
+                              Qty {item.quantity}{item.quantity > 1 && <> × {isFreeItem ? <span className="text-emerald-600 font-bold">FREE</span> : formatPHP(item.price || 0)}</>}
                             </p>
                           </div>
                         </div>
@@ -2163,16 +2163,16 @@ export default function CheckoutModal({
 
 
               {/* Comprehensive Charges Breakdown */}
-              <div className="prime-checkout__charges border border-gray-200 rounded-none p-2.5 bg-white space-y-1.5">
-                <h4 className="text-xs font-bold tracking-wider text-gray-900 font-heading uppercase border-b border-gray-100 pb-2">
-                  Breakdown of charges
+              <div className="prime-checkout__charges border-b border-gray-200 pb-2 bg-white space-y-1.5">
+                <h4 className="prime-checkout__section-title border-b border-gray-100 pb-2">
+                  Order Summary
                 </h4>
                 {chargesLoadError && <p className="border border-red-200 bg-red-50 p-2 text-xs text-red-700">{chargesLoadError}</p>}
                 {isLoadingCharges && <p className="text-xs text-slate-500">Refreshing configured charges…</p>}
 
                 {/* Subtotal */}
                 <div className="flex justify-between items-center text-xs font-mono">
-                  <span className="prime-checkout__charge-label">Items Subtotal:</span>
+                  <span className="prime-checkout__charge-label">Items Subtotal</span>
                   <span className="prime-checkout__charge-value font-semibold text-gray-900">{formatPHP(itemsSubtotal)}</span>
                 </div>
 
@@ -2180,7 +2180,7 @@ export default function CheckoutModal({
                 {computedCharges.map((charge) => (
                   <div key={charge.id} className="flex justify-between items-center text-xs font-mono">
                     <span className="prime-checkout__charge-label flex items-center gap-1">
-                      {charge.name}:
+                      {charge.name}
                       {charge.type === "percentage" && (
                         <span className="text-[10px] text-gray-400">({charge.rate || (charge as any).amount}%)</span>
                       )}
@@ -2193,11 +2193,11 @@ export default function CheckoutModal({
                 <div className="flex justify-between items-start text-xs font-mono pt-1 border-t border-gray-100">
                   <div>
                     <span className="prime-checkout__charge-label block">
-                      Delivery Fee ({selectedCourier?.name ? formatCourierName(selectedCourier.name) : "Courier"}):
+                      Delivery Fee
                     </span>
                     {deliveryPaymentMethod === "upon_delivery" && (
-                      <span className="prime-checkout__charge-label text-[10px] bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 inline-block mt-0.5">
-                        To be paid upon delivery
+                      <span className="text-[10px] text-slate-500 block mt-0.5">
+                        Pay courier on arrival
                       </span>
                     )}
                   </div>
@@ -2310,16 +2310,14 @@ export default function CheckoutModal({
                 <div className="pt-3 border-t border-gray-200 space-y-1.5">
                   <div className="flex justify-between items-center">
                     <span className="font-heading font-bold uppercase tracking-wide text-gray-900 text-sm">
-                      Total Payable Now:
+                      Pay Now
                     </span>
                     <span className="prime-checkout__review-value text-2xl text-black font-mono">
                       {formatPHP(payableNow)}
                     </span>
                   </div>
 
-                  {deliveryPaymentMethod === "upon_delivery" && (
-                    <DeliveryFeeReminder amount={payableOnDelivery} />
-                  )}
+
                 </div>
               </div>
 
@@ -2356,8 +2354,7 @@ export default function CheckoutModal({
                   <CheckoutPaymentSwitch showPicker={!selectedPaymentMethod || isChoosingPaymentMethod}
                     picker={<>
                       <div className="prime-checkout__payment-method-heading">
-                        <span>Choose your preferred payment method</span>
-                        <span>Select one method below</span>
+                        <h3>Payment Method</h3>
                       </div>
                       {(() => {
                         const itemsPerPage = 6;

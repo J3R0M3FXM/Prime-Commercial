@@ -2583,20 +2583,19 @@ h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title
 #mobile-portrait-viewport .prime-payment-editor-status { margin: 0; color: #64748b; font-size: 11px; }
 #mobile-portrait-viewport .order-history__filters { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 6px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; }
 #mobile-portrait-viewport .prime-submission { display: grid; gap: 10px; min-width: 0; color: #081c3a; background: #fff; }
-#mobile-portrait-viewport .prime-submission__success { text-align: center; padding: 4px 0; }
-#mobile-portrait-viewport .prime-submission__success > svg { display: block; width: 40px; height: 40px; margin: 0 auto 8px; color: #07966b; }
-#mobile-portrait-viewport .prime-submission :is(h3,h4) { margin: 0; font-family: 'Roboto Condensed', sans-serif !important; font-weight: 400 !important; text-transform: uppercase; }
+#mobile-portrait-viewport .prime-submission__success { display:flex; align-items:center; gap:9px; text-align:left; padding:0; }
+#mobile-portrait-viewport .prime-submission__success > svg { display:block; flex:0 0 24px; width:24px; height:24px; margin:0; color:#07966b; }
+#mobile-portrait-viewport .prime-submission :is(h3,h4) { margin: 0; font-family: 'Roboto Condensed', sans-serif !important; font-weight: 400 !important; text-transform: none; }
 #mobile-portrait-viewport .prime-submission h3 { font-size: 17px; line-height: 1.2; }
 #mobile-portrait-viewport .prime-submission h4 { font-size: 12px; line-height: 1.35; }
 #mobile-portrait-viewport .prime-submission p { margin: 5px 0 0; font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 400 !important; font-size: 12px; line-height: 1.45; color: #475569; }
 #mobile-portrait-viewport .prime-submission__table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
-#mobile-portrait-viewport .prime-submission__table :is(th,td) { padding: 9px 8px; border-bottom: 1px solid #dce2e9; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-#mobile-portrait-viewport .prime-submission__table th { width: 42%; font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 600 !important; color: #475569; text-transform: uppercase; }
-#mobile-portrait-viewport .prime-submission__table td { font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 600 !important; color: #081c3a; font-variant-numeric: tabular-nums; }
+#mobile-portrait-viewport .prime-submission__table :is(th,td) { padding: 7px 0; border-bottom: 1px solid #dce2e9; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+#mobile-portrait-viewport .prime-submission__table th { width: 45%; padding-right:8px; font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 600 !important; color: #475569; text-transform: none; }
+#mobile-portrait-viewport .prime-submission__table td { text-align:right; font-family: 'Lato Condensed', 'Lato', sans-serif !important; font-weight: 600 !important; color: #081c3a; font-variant-numeric: tabular-nums; }
 #mobile-portrait-viewport .prime-submission > .prime-submission__table tr:first-child td { color: #1254b5; }
 #mobile-portrait-viewport .prime-submission .prime-submission__estimate { margin-top: -5px; font-size: 11px; }
-#mobile-portrait-viewport .prime-submission__payment { padding: 9px 10px; border-left: 2px solid #1254b5; background: #f3f5f8; }
-#mobile-portrait-viewport .prime-submission__courier { padding-inline: 8px; }
+#mobile-portrait-viewport .prime-submission__payment { padding: 7px 9px; border-left: 2px solid #1254b5; background: #f3f5f8; }
 #mobile-portrait-viewport .prime-submission section .prime-submission__table td { font-weight: 400 !important; }
 #mobile-portrait-viewport .prime-submission :is(td,p) strong { font-weight: 700 !important; }
 #mobile-portrait-viewport .prime-submission__actions { display: flex; gap: 6px; }
@@ -2884,90 +2883,44 @@ html, body { background-color: #020617 !important; }
   margin-block: 2px 0 !important;
 }
 
-/* Checkout payment instructions: distinguish the transfer from the courier fee. */
-#mobile-portrait-viewport .prime-checkout .checkout-reminders {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder {
-  min-width: 0;
-  max-width: 430px;
-  padding: 14px;
-  border: 1px solid #dbe3ed;
-  border-radius: 14px;
-  overflow-wrap: anywhere;
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder--payment {
-  color: #f8fafc;
-  border-color: #263f5d;
-  background: linear-gradient(125deg, #14283f, #213e5c);
-  box-shadow: 0 4px 12px rgb(15 23 42 / 10%);
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder__heading {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder__heading h3 {
-  margin: 0;
-  color: inherit;
-  font: 400 15px/1.25 'Roboto Condensed', sans-serif !important;
-  letter-spacing: 0;
-  text-transform: none;
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder__icon {
-  display: grid;
-  flex: 0 0 30px;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 9px;
-  background: rgb(255 255 255 / 8%);
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder__icon svg { width: 16px; height: 16px; }
-#mobile-portrait-viewport .prime-checkout .checkout-reminder__amount-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin-top: 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgb(255 255 255 / 16%);
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder__amount-row > span {
-  color: inherit;
-  font: 400 13px/1.3 'Lato Condensed', 'Lato', sans-serif !important;
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder__amount-row > .checkout-reminder__amount {
-  font-size: 27px !important;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.03em;
-  white-space: nowrap;
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder p {
-  margin: 9px 0 0;
-  color: #d6e2ef;
-  font: 400 13px/1.5 'Lato Condensed', 'Lato', sans-serif !important;
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder--delivery {
-  color: #6b4517;
-  border-color: #ead8b9;
-  background: #fffaf1;
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder--delivery .checkout-reminder__icon {
-  border-color: #ecdbbc;
-  background: #fff;
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder--delivery .checkout-reminder__amount-row {
-  margin-top: 9px;
-  padding-bottom: 8px;
-  border-bottom-color: #ecdfc9;
-}
-#mobile-portrait-viewport .prime-checkout .checkout-reminder--delivery .checkout-reminder__amount { font-size: 22px !important; }
-#mobile-portrait-viewport .prime-checkout .checkout-reminder--delivery p { color: #775b36; }
+/* Checkout summaries use compact ledger rows, without nested reminder cards. */
+#mobile-portrait-viewport .prime-checkout .checkout-reminders { min-width:0; padding:8px 0; border-block:1px solid #dce3ed; }
+#mobile-portrait-viewport .prime-checkout :is(.checkout-reminder__amount-row,.checkout-reminder__courier) { display:flex; align-items:baseline; justify-content:space-between; gap:12px; min-width:0; }
+#mobile-portrait-viewport .prime-checkout .checkout-reminder__amount-row h3 { margin:0; font:400 14px/1.3 'Roboto Condensed',sans-serif !important; }
+#mobile-portrait-viewport .prime-checkout .checkout-reminder__amount-row strong { color:#102a56; font:600 22px/1.2 'Lato Condensed','Lato',sans-serif !important; font-variant-numeric:tabular-nums; }
+#mobile-portrait-viewport .prime-checkout .checkout-reminder__courier { margin-top:7px; padding-top:7px; border-top:1px solid #edf0f4; color:#475569; font-size:12px; }
+#mobile-portrait-viewport .prime-checkout .checkout-reminder__courier strong { color:#102a56; font-size:15px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+#mobile-portrait-viewport .prime-checkout .checkout-reminders p { margin:7px 0 0; color:#64748b; font:400 12px/1.35 'Lato Condensed','Lato',sans-serif !important; }
+#mobile-portrait-viewport .prime-checkout .prime-checkout__payment-method-heading h3 { margin:0; color:#172b45; font:400 14px/1.2 'Roboto Condensed',sans-serif !important; }
+#mobile-portrait-viewport .prime-checkout .prime-checkout__review-delivery { padding:0 0 10px; border-bottom:1px solid #dce3ed; }
+#mobile-portrait-viewport .prime-checkout .prime-checkout__review-page :is(.prime-checkout__review-label,.font-heading,.prime-checkout__section-title) { text-transform:none !important; font-weight:400 !important; }
+#mobile-portrait-viewport .prime-checkout .prime-checkout__section-title { margin:0; color:#172b45; font:400 14px/1.3 'Roboto Condensed',sans-serif !important; }
+#mobile-portrait-viewport .prime-submission__success p { margin:0; }
+
+/* One full-width bulletin: structured facts, one impact line and optional reports. */
+#mobile-portrait-viewport .prime-checkout .prime-weather-bulletin { min-width:0; margin-block:10px; padding:10px 10px 8px; border-left:3px solid #2563a8; background:#f5f8fc; color:#24364d; font:400 12px/1.4 'Lato Condensed','Lato',sans-serif !important; overflow-wrap:anywhere; }
+#mobile-portrait-viewport .prime-weather-bulletin__header { display:flex; align-items:center; gap:6px; padding-bottom:8px; border-bottom:1px solid #dce5f0; }
+#mobile-portrait-viewport .prime-weather-bulletin__header > svg { flex:0 0 17px; width:17px; height:17px; color:#2563a8; }
+#mobile-portrait-viewport .prime-weather-bulletin__header h3 { flex:1; min-width:0; margin:0; color:#16365b; font:400 14px/1.2 'Roboto Condensed',sans-serif !important; }
+#mobile-portrait-viewport .prime-weather-bulletin__header time { color:#64748b; font-size:10px; white-space:nowrap; }
+#mobile-portrait-viewport .prime-weather-bulletin__overview { margin:8px 0 0; }
+#mobile-portrait-viewport .prime-weather-bulletin__overview > div { display:grid; grid-template-columns:45px minmax(0,1fr); gap:8px; margin-top:5px; }
+#mobile-portrait-viewport .prime-weather-bulletin__overview dt { color:#64748b; }
+#mobile-portrait-viewport .prime-weather-bulletin__overview dd { margin:0; }
+#mobile-portrait-viewport .prime-weather-bulletin__impact { margin:8px 0 0; padding-top:7px; border-top:1px solid #dce5f0; color:#80520f; }
+#mobile-portrait-viewport .prime-weather-bulletin__saved { margin:5px 0 0; color:#80520f; font-size:11px; }
+#mobile-portrait-viewport .prime-weather-bulletin__details summary { display:flex; align-items:center; justify-content:space-between; min-height:36px; color:#215997; cursor:pointer; list-style:none; font:400 12px/1.3 'Roboto Condensed',sans-serif !important; }
+#mobile-portrait-viewport .prime-weather-bulletin__details summary::-webkit-details-marker { display:none; }
+#mobile-portrait-viewport .prime-weather-bulletin__details summary:focus-visible { outline:2px solid #2563a8; outline-offset:2px; }
+#mobile-portrait-viewport .prime-weather-bulletin__details summary svg { width:14px; height:14px; }
+#mobile-portrait-viewport .prime-weather-bulletin__details[open] summary svg { transform:rotate(180deg); }
+#mobile-portrait-viewport .prime-weather-bulletin__reports { padding-bottom:8px; }
+#mobile-portrait-viewport .prime-weather-bulletin__reports h4 { margin:8px 0 3px; font:400 12px/1.3 'Roboto Condensed',sans-serif !important; }
+#mobile-portrait-viewport .prime-weather-bulletin__reports article { margin-top:6px; padding-top:5px; border-top:1px solid #dce5f0; }
+#mobile-portrait-viewport .prime-weather-bulletin__reports p { margin:2px 0; }
+#mobile-portrait-viewport .prime-weather-bulletin__reports .prime-weather-bulletin__meta { color:#64748b; font-size:10px; }
+#mobile-portrait-viewport .prime-weather-bulletin__footnote { margin:0; color:#64748b; font-size:10px; }
+#mobile-portrait-viewport .prime-weather-bulletin__loading { margin:8px 0 0; color:#64748b; }
 
 .prime-receipt-analysis-scan { --receipt-scan-height: 166px; position: relative; display: grid; height: var(--receipt-scan-height); place-items: center; overflow: hidden; border: 1px solid #dbe3ed; border-radius: 12px; background: repeating-linear-gradient(0deg, #f8fafc, #f8fafc 23px, #eef2f6 24px); }
 .prime-receipt-analysis-scan img { height: 100%; max-width: 100%; object-fit: contain; padding: 10px; }
