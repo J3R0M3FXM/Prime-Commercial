@@ -10,7 +10,13 @@ html[data-prime-personalized="true"] #mobile-portrait-viewport,
 html[data-prime-personalized="true"] #mobile-portrait-viewport .prime-shopfront-shell {background:var(--prime-surface)!important;color:var(--prime-text);}
 html[data-prime-theme="dark"] #mobile-portrait-viewport :is(.prime-shopfront-global-header,.prime-admin-global-header,.command-fixed-header) .prime-identity-header,
 html[data-prime-personalized="true"] #mobile-portrait-viewport :is(.prime-shopfront-global-header,.prime-admin-global-header,.command-fixed-header) .prime-identity-header {background:var(--prime-raised)!important;color:var(--prime-text)!important;}
-html[data-prime-theme="dark"] .prime-identity-header__logo {background:#f4f6f9;border-radius:2px;}
+/* Recolor only the transparent monochrome brand marks, never product/media images. */
+html[data-prime-theme="dark"] #mobile-portrait-viewport .prime-identity-header__logo,
+html[data-prime-theme="dark"] .prime-splash-footer-brand {
+  background:transparent!important;
+  filter:brightness(0) invert(1)!important;
+  border-radius:0;
+}
 .prime-identity-header {position:relative;}
 .prime-appearance-trigger {display:flex;align-items:center;justify-content:center;flex:0 0 28px;min-width:28px;min-height:44px;border:0;background:transparent;color:var(--prime-link);cursor:pointer;}
 #mobile-portrait-viewport .prime-identity-header__logo {max-width:36%;}

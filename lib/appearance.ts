@@ -1,10 +1,12 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from '@capacitor/core';
 export type AppearancePreference = 'auto' | 'light' | 'dark';
 type Palette = Record<string, string>;
 type TelegramAppearance = { initData?:string; platform?:string; colorScheme?:string; themeParams?:Palette; onEvent?:(event:string,cb:()=>void)=>void; offEvent?:(event:string,cb:()=>void)=>void; setHeaderColor?:(color:string)=>void; setBackgroundColor?:(color:string)=>void; setBottomBarColor?:(color:string)=>void };
 const native = registerPlugin<{getSystemTheme():Promise<{dark:boolean}>;setChrome(options:{background:string;dark:boolean}):Promise<void>;addListener(event:string,cb:(event:{dark:boolean})=>void):Promise<{remove():Promise<void>}>}>('PrimeAppearance');
 export const APPEARANCE_KEY='prime_appearance_v1';
 let preference:AppearancePreference='auto', dark=false, systemDark=false, initialized=false, saveFailed=false;
+let chromeRevision=0;
+let chromeUpdate:Promise<void>=Promise.resolve();
 const subscribers=new Set<()=>void>();
 export const validColor=(color:unknown):color is string=>typeof color==='string'&&/^#[\da-f]{6}$/i.test(color);
 const luminance=(hex:string)=>{const channels=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);return channels[0]*.2126+channels[1]*.7152+channels[2]*.0722;};
@@ -36,7 +38,17 @@ function apply(){
   let meta=document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if(!meta){meta=document.createElement('meta');meta.name='theme-color';document.head.append(meta);}meta.content=palette.surface;
   if(isTelegram(tg))for(const method of ['setHeaderColor','setBackgroundColor','setBottomBarColor'] as const){try{tg?.[method]?.(palette.surface);}catch{/* Older Telegram clients may not support chrome setters. */}}
-  if(Capacitor.isNativePlatform())void native.setChrome({background:palette.surface,dark}).catch(()=>{});
+  if(Capacitor.isNativePlatform()){
+    const revision=++chromeRevision;
+    // Capacitor's core plugin also owns icon style and resets the decor background.
+    // Keep its remembered style in sync, then paint our background last.
+    chromeUpdate=chromeUpdate.catch(()=>{}).then(async()=>{
+      if(revision!==chromeRevision)return;
+      await SystemBars.setStyle({style:dark?SystemBarsStyle.Dark:SystemBarsStyle.Light}).catch(()=>{});
+      if(revision!==chromeRevision)return;
+      await native.setChrome({background:palette.surface,dark}).catch(()=>{});
+    });
+  }
   subscribers.forEach(fn=>fn());
 }
 export function appearanceSnapshot(){return {preference,dark,saveFailed};}
@@ -61,5 +73,5 @@ export function startAppearance(){
   window.addEventListener('storage',onStorage);window.addEventListener('focus',refresh);
   if(Capacitor.isNativePlatform())void native.addListener('systemThemeChanged',event=>{if(disposed)return;systemRevision++;systemDark=event.dark;apply();}).then(listener=>{if(disposed)void listener.remove();else nativeListener=listener;}).catch(()=>{});
   refresh();
-  return ()=>{disposed=true;initialized=false;subscribers.clear();tg?.offEvent?.('themeChanged',refresh);if(media?.removeEventListener)media.removeEventListener('change',onMedia);else media?.removeListener?.(onMedia);window.removeEventListener('storage',onStorage);window.removeEventListener('focus',refresh);void nativeListener?.remove();};
+  return ()=>{disposed=true;chromeRevision++;initialized=false;subscribers.clear();tg?.offEvent?.('themeChanged',refresh);if(media?.removeEventListener)media.removeEventListener('change',onMedia);else media?.removeListener?.(onMedia);window.removeEventListener('storage',onStorage);window.removeEventListener('focus',refresh);void nativeListener?.remove();};
 }
