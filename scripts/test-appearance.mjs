@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import { build } from 'rolldown';
+import postcss from 'postcss';
+import { JSDOM } from 'jsdom';
+import appearanceColors from './postcss-appearance.mjs';
+const require=createRequire(import.meta.url);
+const dom=new JSDOM('<div id="root"></div>',{url:'https://local.example'});
+for(const key of ['window','document','navigator','HTMLElement','Event','KeyboardEvent','StorageEvent'])Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true});
+Object.defineProperty(globalThis,'localStorage',{value:window.localStorage,configurable:true});
+globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+let mediaChange,themeChange,removedTheme,nativeChange,nativeRemoved=0,nativeDark=true,chrome=[];
+window.matchMedia=()=>({matches:false,addEventListener(name,fn){mediaChange=fn;},removeEventListener(name,fn){assert.equal(fn,mediaChange);}});
+window.Telegram={WebApp:{platform:'android',initData:'signed-test-display-data',colorScheme:'dark',themeParams:{bg_color:'#182838',secondary_bg_color:'#223344',text_color:'#eeeeee',hint_color:'#334455',link_color:'#8fc4ff',button_color:'#fafafa',button_text_color:'#eeeeee'},onEvent(name,fn){assert.equal(name,'themeChanged');themeChange=fn;},offEvent(name,fn){removedTheme=fn;},setHeaderColor(color){chrome.push(color);},setBackgroundColor(){},setBottomBarColor(){throw Error('old Telegram version');}}};
+globalThis.__native=false;
+globalThis.__plugin={async getSystemTheme(){return {dark:nativeDark};},async setChrome(value){chrome.push(value);},async addListener(name,fn){nativeChange=fn;return {async remove(){nativeRemoved++;}};}};
+const bundle=await build({input:'fixture.tsx',write:false,platform:'node',tsconfig:false,resolve:{alias:{'@':process.cwd()}},transform:{jsx:{runtime:'automatic'}},plugins:[{name:'appearance-fixture',resolveId(id){if(id==='fixture.tsx')return '\0fixture';if(id==='@capacitor/core')return '\0capacitor';if(id==='react'||id.startsWith('react/')||id==='react-dom'||id==='lucide-react')return {id:pathToFileURL(require.resolve(id)).href,external:true};},load(id){if(id==='\0fixture')return `export * from '${process.cwd()}/lib/appearance.ts';export {default as Control} from '${process.cwd()}/app/components/appearance-control.tsx';`;if(id==='\0capacitor')return 'export const Capacitor={isNativePlatform:()=>globalThis.__native};export const registerPlugin=()=>globalThis.__plugin;';}}],output:{format:'esm'}});
+const appearance=await import('data:text/javascript;base64,'+Buffer.from(bundle.output[0].code).toString('base64'));
+let stop=appearance.startAppearance();assert.equal(document.documentElement.dataset.primeTheme,'dark');assert.equal(document.documentElement.style.getPropertyValue('--prime-surface'),'#182838');
+const palette=appearance.paletteFor(true,window.Telegram.WebApp.themeParams);
+for(const fg of ['text','muted','link'])for(const bg of ['surface','raised'])assert.ok(appearance.contrast(palette[fg],palette[bg])>=4.5,`${fg}/${bg} contrast`);
+assert.ok(appearance.contrast(palette.buttonText,palette.button)>=4.5,'Telegram pale button remains readable');
+assert.equal(appearance.validColor('url(javascript:x)'),false);assert.equal(appearance.validColor('#fff; color:red'),false);
+appearance.setAppearance('light');assert.equal(document.documentElement.dataset.primeTheme,'light');assert.equal(localStorage.getItem(appearance.APPEARANCE_KEY),'light');window.Telegram.WebApp.colorScheme='dark';themeChange();assert.equal(document.documentElement.dataset.primeTheme,'light','Explicit preference wins over Telegram');
+appearance.setAppearance('auto');window.Telegram.WebApp.colorScheme='light';window.Telegram.WebApp.themeParams={bg_color:'#fffbea',secondary_bg_color:'#f0ead0',text_color:'#101820'};themeChange();assert.equal(document.documentElement.dataset.primeTheme,'light');assert.equal(document.documentElement.style.getPropertyValue('--prime-surface'),'#fffbea');
+window.dispatchEvent(new StorageEvent('storage',{key:appearance.APPEARANCE_KEY,newValue:'dark'}));assert.equal(document.documentElement.dataset.primeTheme,'dark');
+stop();assert.equal(removedTheme,themeChange);
+// Native Android ignores the Telegram SDK and uses the actual Android configuration.
+globalThis.__native=true;localStorage.setItem(appearance.APPEARANCE_KEY,'auto');stop=appearance.startAppearance();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(document.documentElement.dataset.primeTheme,'dark');nativeChange({dark:false});assert.equal(document.documentElement.dataset.primeTheme,'light');appearance.setAppearance('dark');nativeChange({dark:false});assert.equal(document.documentElement.dataset.primeTheme,'dark');assert.equal(chrome.at(-1).dark,true);
+const {createElement,act}=await import('react'),{createRoot}=await import('react-dom/client');const root=createRoot(document.getElementById('root'));
+await act(async()=>root.render(createElement(appearance.Control)));
+await act(async()=>document.querySelector('[aria-label="Appearance"]').click());assert.ok(document.querySelector('[role="dialog"]'));assert.equal(document.activeElement.getAttribute('aria-label'),'Close appearance');
+const buttons=[...document.querySelectorAll('[role="group"] button')];await act(async()=>buttons[1].click());assert.equal(buttons[1].getAttribute('aria-pressed'),'true');assert.equal(document.documentElement.dataset.primeTheme,'light');
+await act(async()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));assert.equal(document.querySelector('[role="dialog"]'),null);assert.equal(document.activeElement.getAttribute('aria-label'),'Appearance');
+const originalSet=dom.window.Storage.prototype.setItem;dom.window.Storage.prototype.setItem=()=>{throw Error('storage disabled');};await act(async()=>appearance.setAppearance('dark'));assert.equal(appearance.appearanceSnapshot().saveFailed,true);assert.equal(document.documentElement.dataset.primeTheme,'dark');dom.window.Storage.prototype.setItem=originalSet;
+await act(async()=>root.unmount());stop();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(nativeRemoved,1);
+const stoppedTheme=document.documentElement.dataset.primeTheme;nativeChange({dark:false});assert.equal(document.documentElement.dataset.primeTheme,stoppedTheme,'Removed native listener cannot repaint');
+globalThis.__native=false;delete window.Telegram;localStorage.setItem(appearance.APPEARANCE_KEY,'auto');stop=appearance.startAppearance();assert.equal(document.documentElement.dataset.primeTheme,'light');mediaChange({matches:true});assert.equal(document.documentElement.dataset.primeTheme,'dark','Browser fallback follows live system appearance');appearance.setAppearance('light');mediaChange({matches:true});assert.equal(document.documentElement.dataset.primeTheme,'light');stop();
+// CSS conversion covers authored and Tailwind colors without altering media or paper.
+const sample=':root{--admin-ink:#12161c;--admin-panel:#fff;--tw-gradient-from:var(--color-white)} .surface{background:#fff;color:#17212b;border-color:#cbd5e1;background-image:url("data:image/svg+xml,%23fff")} .button{background:var(--color-blue-600);color:var(--color-white)} .soft{background:rgb(255 255 255 / 92%)} .mapboxgl-popup{background:#fff;color:#000} @media print{.paper{background:#fff;color:#000}}';
+const css=(await postcss([appearanceColors()]).process(sample,{from:'fixture.css'})).css;
+assert.match(css,/--admin-ink:var\(--prime-p-fg-/);assert.match(css,/--admin-panel:var\(--prime-p-bg-/);assert.match(css,/--tw-gradient-from:var\(--prime-p-bg-/);assert.match(css,/background:var\(--prime-p-bg-/);assert.match(css,/color:var\(--prime-p-fg-/);assert.match(css,/92%, transparent/);assert.match(css,/data:image\/svg\+xml,%23fff/);assert.match(css,/\.mapboxgl-popup\{background:#fff;color:#000\}/);assert.match(css,/@media print\{\.paper\{background:#fff;color:#000\}\}/);assert.match(css,/#ffffff/,'Button white text is retained');assert.match(css,/data-prime-personalized/);
+for(const file of ['app/globals.css','app/admin/admin-portrait.css']){const result=await postcss([appearanceColors()]).process(readFileSync(file,'utf8'),{from:file});assert.match(result.css,/data-prime-theme="dark"/);assert.match(result.css,/var\(--prime-p-/);}
+const native=readFileSync('android/app/src/main/java/ph/primenetwork/prime/AppearancePlugin.java','utf8');assert.match(native,/UI_MODE_NIGHT_MASK/);assert.match(native,/handleOnConfigurationChanged/);assert.match(native,/handleOnResume/);assert.match(native,/flags & ~lightIcons : flags \| lightIcons/);
+const activity=readFileSync('android/app/src/main/java/ph/primenetwork/prime/MainActivity.java','utf8');for(const plugin of ['SecureAdminAuthPlugin','ThermalPrintPlugin','AppearancePlugin'])assert.ok(activity.includes('registerPlugin('+plugin+'.class)'));
+dom.window.close();console.log('PASS: Telegram live colors, contrast, manual/automatic persistence, cross-tab changes, native system events, storage failure, appearance dialog/focus, CSS coverage and preservation of maps/images/print.');

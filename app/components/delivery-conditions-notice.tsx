@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { CloudRain, ChevronDown } from 'lucide-react';
 
 type Advisory = { id:string; title:string; event:string; level:string; location:string; scope:string; issuedAt:number; expiresAt:number; publisher:string };
@@ -30,7 +31,19 @@ const roadSummary = (roads?:DeliveryConditions['roads']) => {
   return `${what} ${roads.scope === 'route' ? 'near the planned route' : 'in the surrounding area'}.`;
 };
 export default function DeliveryConditionsNotice({data,loading}:{data:DeliveryConditions|null;loading:boolean}) {
-  const weather=data?.weather, roads=data?.roads;
+  const [now,setNow]=useState(Date.now);
+  const activeAlerts=(data?.weather.alerts || []).filter(a=>a.scope==='destination' && Number.isFinite(a.issuedAt) && a.issuedAt<=now && Number.isFinite(a.expiresAt) && a.expiresAt>now);
+  useEffect(()=>{setNow(Date.now());},[data]);
+  useEffect(()=>{
+    const expiry=Math.min(...(data?.weather.alerts || []).filter(a=>a.scope==='destination' && a.expiresAt>Date.now()).map(a=>a.expiresAt));
+    if(!Number.isFinite(expiry))return;
+    const timer=window.setTimeout(()=>setNow(Date.now()),Math.min(Math.max(1,expiry-Date.now()+1),2147483647));
+    return ()=>window.clearTimeout(timer);
+  },[data,now]);
+  // Only current advisories matched to the searched destination open this panel.
+  // Loading, provider errors, warehouse-only and road-only reports remain silent.
+  if(loading || !data || !['available','stale'].includes(data.weather.status) || !activeAlerts.length)return null;
+  const weather={...data.weather,alerts:activeAlerts}, roads=data.roads;
   const available=(value?:string)=>value==='available'||value==='stale';
   const hasHazards=!!(weather?.alerts?.length || roads?.reports?.length);
   const saved=weather?.status==='stale'||roads?.status==='stale';

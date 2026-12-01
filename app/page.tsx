@@ -353,7 +353,7 @@ export default function Shopfront() {
 
       {/* Fixed global header and queue monitor */}
       <header className="prime-shopfront-global-header bg-white border-b border-gray-100 shadow-[0_3px_5px_rgba(15,23,42,0.2)]">
-        <PrimeIdentityHeader storeStatus={<p className="prime-store-status font-mono" role="status" style={{ color: store.status ? store.status.acceptingOrders ? "#15803d" : "#dc2626" : "#64748b" }}>{store.status ? storeStatusLabel(store.status.acceptingOrders) : store.error ? "STORE STATUS UNAVAILABLE" : "CHECKING STORE STATUS…"}</p>}>
+        <PrimeIdentityHeader storeStatus={<p className="prime-store-status font-mono" role="status" style={{ color: store.status ? store.status.acceptingOrders ? "var(--prime-success, #15803d)" : "var(--prime-danger, #dc2626)" : "var(--prime-muted, #64748b)" }}>{store.status ? storeStatusLabel(store.status.acceptingOrders) : store.error ? "STORE STATUS UNAVAILABLE" : "CHECKING STORE STATUS…"}</p>}>
           {isAdmin && (
             <button
               onClick={() => router.push("/admin")}

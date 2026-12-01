@@ -319,6 +319,7 @@ export default function CheckoutModal({
 
   // Advisory requests are independent of prices and cannot block checkout.
   useEffect(() => {
+    setDeliveryConditions(null);
     if (!isOpen || currentStep !== 3 || !conditionsRequest) { setConditionsLoading(false); return; }
     let active = true;
     setConditionsLoading(true);

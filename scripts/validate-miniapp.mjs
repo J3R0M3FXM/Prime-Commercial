@@ -69,6 +69,7 @@ run('node', ['scripts/test-mapbox-ui.mjs'], 'Mapbox views and pin lifecycle');
 run('node', ['scripts/test-business-address.mjs'], 'authenticated cached business-name lookup and address fallback');
 run('node', ['scripts/test-delivery-conditions.mjs'], 'PAGASA/Waze matching, cache, quota and quote authorization');
 run('node', ['scripts/test-checkout-viewport.mjs'], 'checkout keyboard bounds, document scroll isolation and bulletin label sizing');
+run('node', ['scripts/test-appearance.mjs'], 'shared Telegram and native appearance, contrast and CSS coverage');
 run('node', ['scripts/test-delivery-conditions-ui.mjs'], 'weather and road notice rendering and asynchronous checkout lifecycle');
 run('node', ['scripts/test-business-picker-ui.mjs'], 'business selection, stale searches and road estimate wording');
 run('node', ['scripts/test-receipt-transfer.mjs'], 'receipt image transfer and stable cache');

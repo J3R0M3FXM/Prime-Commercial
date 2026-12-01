@@ -10,6 +10,8 @@ import "@fontsource/poppins/600.css";
 import "@fontsource/saira-condensed/800.css";
 import "./globals.css";
 import "./admin/admin-portrait.css";
+import "./appearance.css";
+import { startAppearance } from "../lib/appearance";
 import CartProvider from "./components/cart-context";
 import SystemFooter from "./components/system-footer";
 import Shopfront from "./page";
@@ -21,6 +23,8 @@ import SplashScreen, { StartupProgressContext } from "./components/splash-screen
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import VideoGalleryModal from "./components/video-gallery-modal";
+
+startAppearance();
 
 function MiniApp() {
   const [path, setPath] = useState(() => {

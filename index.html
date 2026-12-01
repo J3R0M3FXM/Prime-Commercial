@@ -3,11 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#0f172a" />
     <meta name="referrer" content="no-referrer" />
     <title>PRIME Shop</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin="anonymous" />
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script>
+      (() => {
+        let mode = 'auto';
+        try { mode = localStorage.getItem('prime_appearance_v1') || 'auto'; } catch {}
+        const tg = window.Telegram && window.Telegram.WebApp;
+        const inTelegram = location.protocol !== 'capacitor:' && tg && (tg.initData || tg.platform && tg.platform !== 'unknown');
+        const dark = mode === 'dark' || mode !== 'light' && (inTelegram ? tg.colorScheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.primeTheme = dark ? 'dark' : 'light';
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      })();
+    </script>
   </head>
   <body class="bg-slate-950">
     <div id="root"></div>
