@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { calculateFeeReward, promoGiftItems, checkPromoItems, calculatePromoDiscount, deserializePromo, generatePromoCode, serializePromoDescription } from '../tgcloud/lib/promos.js';
+import { calculateFreeItemRedemption, calculateFeeReward, promoGiftItems, checkPromoItems, calculatePromoDiscount, deserializePromo, generatePromoCode, serializePromoDescription } from '../tgcloud/lib/promos.js';
 
 function load(path, dependencies) {
   const source = readFileSync(path, 'utf8').replace(/^import[\s\S]*?;\n/gm, '').replace(/export default async function\s*\(/, 'async function handler(');
@@ -38,8 +38,8 @@ class EndpointError extends Error { constructor(message, info) { super(message);
 const requireAdmin = async ctx => { if (ctx?.initData?.user?.id !== 999) throw new EndpointError('Admin required', { code: 'ADMIN_REQUIRED' }); };
 const manage = load('tgcloud/endpoints/managePromos.js', { db, EndpointError, desc: field => field, eq, sql, requireAdmin, deserializePromo, generatePromoCode, serializePromoDescription, promoRedemptions, promos });
 let unavailableGift=false;
-const canonicalizeOrderItems=async items=>{if(unavailableGift)throw Error('Unavailable variant');return {items:items.map(item=>({...item,name:'Gift '+item.variantId}))}};
-const validate = load('tgcloud/endpoints/validatePromo.js', {charges, calculateFeeReward, promoGiftItems, canonicalizeOrderItems, calculateChargesBreakdown:()=>({totalChargesAmount:47}), db, and, asc: field => field, eq, isNull: field => row => row[field] == null, or, sql, calculateCustomerTier: () => ({ tier: 'Silver' }), resolveTrustedFingerprint: (_customer, submitted) => submitted, checkPromoItems, calculatePromoDiscount, deserializePromo, customers, orders, promoRedemptions, promos });
+const canonicalizeOrderItems=async items=>{if(unavailableGift)throw Error('Unavailable variant');return {items:items.map(item=>({...item,name:'Gift '+item.variantId,price:2999,isFree:false}))}};
+const validate = load('tgcloud/endpoints/validatePromo.js', {charges, calculateFreeItemRedemption, calculateFeeReward, promoGiftItems, canonicalizeOrderItems, calculateChargesBreakdown:()=>({totalChargesAmount:47}), db, and, asc: field => field, eq, isNull: field => row => row[field] == null, or, sql, calculateCustomerTier: () => ({ tier: 'Silver' }), resolveTrustedFingerprint: (_customer, submitted) => submitted, checkPromoItems, calculatePromoDiscount, deserializePromo, customers, orders, promoRedemptions, promos });
 const validateReferral = load('tgcloud/endpoints/validateReferral.js', { db, eq, customers, orders });
 const publicPromos = load('tgcloud/endpoints/getActivePromos.js', { db, desc: field => field, eq, deserializePromo, promos });
 const context = id => ({ initData: { user: { id } } });
@@ -186,3 +186,12 @@ for (const target of ['both','delivery','charges']) {
  assert.equal(result.valid,true);assert.equal(result.discountAmount,0);assert.equal(result.shippingSubsidy,target==='charges'?0:140);assert.equal(result.chargeSubsidy,target==='delivery'?0:47,'Fee preview ignores client-submitted charge amounts');
 }
 console.log('PASS: free-item reward round-trip, quantities, unavailable variants, empty/duplicate rejection and authoritative fee targets.');
+
+await manage({...input,id:'cartgift',code:'CARTGIFT',customerEligibility:'all',eligibleCustomerId:'',discountType:'free_product',freeItemMode:'cart_items',freeItems:[{productId:'coffee',variantId:'large',quantity:1}]},context(999));
+let cartReward=await validate({code:'CARTGIFT',itemsSubtotal:2999,items:[{productId:'coffee',variantId:'large',quantity:1,price:0}]},context(111));
+assert.equal(cartReward.valid,true);assert.equal(cartReward.discountAmount,2999,'Redemption uses authoritative catalog price, not client price');assert.equal(cartReward.freeItemMode,'cart_items');
+assert.equal((await validate({code:'CARTGIFT',itemsSubtotal:2999,items:[{productId:'coffee',variantId:'small',quantity:1}]},context(111))).valid,false);
+assert.equal((await validate({code:'CARTGIFT',itemsSubtotal:2999},context(111))).valid,false);
+await manage({action:'update',id:'cartgift',freeItemMode:'bonus_items'},context(999));
+cartReward=await validate({code:'CARTGIFT',itemsSubtotal:2999},context(111));assert.equal(cartReward.valid,true);assert.equal(cartReward.discountAmount,0,'Explicit bonus mode keeps paid subtotal');
+console.log('PASS: authoritative cart redemption, missing/wrong variant rejection and explicit bonus preservation.');

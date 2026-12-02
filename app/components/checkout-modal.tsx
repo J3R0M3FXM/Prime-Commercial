@@ -359,6 +359,7 @@ export default function CheckoutModal({
     shippingSubsidy?: number;
     cashbackPoints?: number;
     freeProductName?: string;
+    freeItemMode?: string;
     feeTarget?: string;
     feeDiscountMode?: string;
   } | null>(null);
@@ -1210,7 +1211,7 @@ export default function CheckoutModal({
         isFreeShipping: Boolean(data.isFreeShipping),
         shippingSubsidy: Number(data.shippingSubsidy) || 0,
         cashbackPoints: Number(data.cashbackPoints) || 0,
-        feeTarget:data.feeTarget, feeDiscountMode:data.feeDiscountMode,
+        freeItemMode:data.freeItemMode, feeTarget:data.feeTarget, feeDiscountMode:data.feeDiscountMode,
         freeProductName: String(data.freeProductName || "")
       };
       confirmedPromo.current = validatedPromo;
@@ -2262,7 +2263,7 @@ export default function CheckoutModal({
 
                 {appliedPromo?.discountType === "free_product" && (
                   <div className="flex justify-between items-center text-xs font-mono text-emerald-700 pt-1 border-t border-gray-100">
-                    <span>Free product: {appliedPromo.freeProductName || "selected item"}</span><span>₱0</span>
+                    <span>{appliedPromo.freeItemMode === "cart_items" ? "Covered by Voucher" : "Additional Free Gift"}: {appliedPromo.freeProductName || "selected item"}</span><span>₱0</span>
                   </div>
                 )}
 

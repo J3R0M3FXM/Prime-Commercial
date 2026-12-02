@@ -47,7 +47,7 @@ export async function pricePosSale(input, nativeRoute = null) {
     promo = await validatePromo({ code: input.promoCode, itemsSubtotal: cart.subtotal, itemQuantity: cart.itemQuantity, items: cart.items, deliveryFee, paymentMethod: delivery ? deliveryPaymentMethod : 'upon_checkout', courierId: delivery?.courier.id || '' }, { initData: { user: { id: customer.tgUserId } } });
     if (!promo.valid) throw new EndpointError(promo.error || 'Voucher unavailable.');
     if (!delivery && ['free_shipping', 'shipping_discount'].includes(promo.discountType)) throw new EndpointError('Delivery vouchers require a delivery transaction.');
-    if (promo.discountType === 'free_product') {
+    if (promo.discountType === 'free_product' && promo.freeItemMode !== 'cart_items') {
       const raw = await db.select().from(promos).where(eq(promos.id, promo.promoId)).get();
       const config = deserializePromo(raw);
       const gift = await canonicalizeOrderItems(promoGiftItems(config));

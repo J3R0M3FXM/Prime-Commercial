@@ -285,7 +285,7 @@ async function makeCanonicalSnapshot(request, customer, submittedAt) {
     if (!promo?.valid) throw new EndpointError(promo?.error || 'Promo code is no longer valid.', { code: 'PROMO_INVALID' });
   }
 
-  if (promo?.discountType === 'free_product') {
+  if (promo?.discountType === 'free_product' && promo.freeItemMode !== 'cart_items') {
     // The gift is selected from current Serverless catalog data, priced at zero,
     // and held by the same inventory reservation/compensation path as paid lines.
     const gift = await canonicalizeOrderItems(promoGiftItems(promo));
@@ -356,7 +356,7 @@ async function makeCanonicalSnapshot(request, customer, submittedAt) {
     promo: promo ? { id: promo.promoId, code: promo.code, discount: promoDiscount,
       discountType: promo.discountType, title: promo.title, isFreeShipping: Boolean(promo.isFreeShipping),
       shippingSubsidy, cashbackPoints: Number(promo.cashbackPoints) || 0,
-      chargeSubsidy: feeReward.chargeSubsidy, freeItems: promo.freeItems,
+      chargeSubsidy: feeReward.chargeSubsidy, freeItemMode: promo.freeItemMode, freeItems: promo.freeItems,
       freeProductId: promo.freeProductId || '', freeVariantId: promo.freeVariantId || '' } : null,
     rewardPointsAmount,
     rewardTier,

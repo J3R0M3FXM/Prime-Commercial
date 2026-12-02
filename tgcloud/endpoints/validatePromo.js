@@ -2,7 +2,7 @@ import { db } from 'sdk';
 import { and, asc, eq, isNull, or, sql } from 'sdk/db';
 import { calculateCustomerTier } from '../lib/loyalty.js';
 import { resolveTrustedFingerprint } from '../lib/fingerprints.js';
-import { calculatePromoDiscount, deserializePromo, checkPromoItems, calculateFeeReward, promoGiftItems } from '../lib/promos.js';
+import { calculatePromoDiscount, deserializePromo, checkPromoItems, calculateFeeReward, promoGiftItems, calculateFreeItemRedemption } from '../lib/promos.js';
 import { canonicalizeOrderItems } from '../lib/orders.js';
 import { calculateChargesBreakdown } from '../lib/charges.js';
 import { customers, orders, promoRedemptions, promos, charges } from '../schema.js';
@@ -183,6 +183,13 @@ export default async function (input, ctx) {
     try {
       const gift = await canonicalizeOrderItems(selected);
       freeItems = gift.items.map(item => ({productId:item.productId, variantId:item.variantId, quantity:item.quantity}));
+      if (promo.freeItemMode === 'cart_items') {
+        if (!Array.isArray(input?.items) || !input.items.length) return fail('Add the eligible product and variant to your cart before applying this voucher.');
+        const paidCart = await canonicalizeOrderItems(input.items);
+        const redemption = calculateFreeItemRedemption(gift.items,paidCart.items);
+        if (!redemption.valid) return fail(redemption.error);
+        discount.discount = redemption.discountAmount;
+      }
       freeProductName = gift.items.map(item => item.quantity + ' × ' + item.name + (item.variantName ? ' · ' + item.variantName : '')).join(', ');
     } catch { return fail('A free item or variant is unavailable or out of stock.'); }
   }
@@ -207,7 +214,7 @@ export default async function (input, ctx) {
     maxDiscountAmount: promo.maxDiscountAmount || null,
     minSpend: promo.minSpend || 0,
     minItemQuantity: promo.minItemQuantity || 0,
-    freeItems, freeProductName,
+    freeItems, freeProductName, freeItemMode: promo.freeItemMode,
     freeProductId: promo.freeProductId, freeVariantId: promo.freeVariantId,
     feeTarget: promo.feeTarget, feeDiscountMode: promo.feeDiscountMode,
     ...feeReward,

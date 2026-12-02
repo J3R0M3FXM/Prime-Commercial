@@ -17,3 +17,7 @@ Order notifications track status, payment state, and workflow stage, rather than
 ## Issued Credit Reversal
 
 Customers → Staff Tools → Store Credit audit exposes Reverse Credit on positive compensation, received-credit, and refund entries. A reason and confirmation are required. Reversal deducts the full original amount only when the available balance covers it. The original entry remains; an admin-attributed reversal entry records its ID. A deterministic ledger ID and SQLite trigger commit the deduction and reversal atomically, preventing duplicate/concurrent reversals and negative balances. Transfers between customers are excluded.
+
+## Cart Redemption and Additional Gifts
+
+Free Item Application distinguishes Make Cart Item(s) Free from Add Extra Bonus Gift(s). New vouchers default to cart redemption. Existing vouchers keep their original bonus-gift behavior until explicitly changed. Cart redemption requires the exact configured product, variant and quantity in the paid basket, deducts its authoritative catalog price and reserves the purchased quantity once. It does not add a duplicate gift. Other products, extra units, configured fees and delivery remain payable unless separately covered. Bonus gifts keep the paid basket unchanged and add zero-priced, inventory-reserved lines. Customer review labels distinguish covered cart items from additional gifts.

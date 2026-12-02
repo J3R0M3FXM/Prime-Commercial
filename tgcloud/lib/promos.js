@@ -15,6 +15,7 @@ export function deserializePromo(row) {
     description: hasMeta ? String(meta.realDescription || '') : rawDescription,
     voucherType: hasMeta ? meta.voucherType ?? 'shop_voucher' : 'shop_voucher',
     discountType: row.discountType,
+    freeItemMode: hasMeta && meta.freeItemMode === 'cart_items' ? 'cart_items' : 'bonus_items',
     freeItems: hasMeta && Array.isArray(meta.freeItems) ? meta.freeItems : [],
     feeTarget: hasMeta ? meta.feeTarget || 'both' : 'both',
     feeDiscountMode: hasMeta ? meta.feeDiscountMode || 'fixed' : 'fixed',
@@ -78,6 +79,7 @@ export function serializePromoDescription(promo, existingDescription = '') {
     flashHourEnd: promo.flashHourEnd !== undefined ? promo.flashHourEnd : null,
     cappedShippingDiscount: promo.cappedShippingDiscount !== undefined ? promo.cappedShippingDiscount : null,
     cashbackPercentage: promo.cashbackPercentage !== undefined ? promo.cashbackPercentage : null,
+    freeItemMode: promo.freeItemMode === 'cart_items' ? 'cart_items' : 'bonus_items',
     freeItems: Array.isArray(promo.freeItems) ? promo.freeItems : [],
     feeTarget: promo.feeTarget || 'both',
     feeDiscountMode: promo.feeDiscountMode || 'fixed',
@@ -209,4 +211,26 @@ export function discountChargeLines(lines, subsidy) {
     return applied ? {...line, originalAmount: line.originalAmount ?? original / 100, promoDiscountAmount: Math.round(((Number(line.promoDiscountAmount) || 0) + applied / 100) * 100) / 100,
       computedAmount: (original - applied) / 100} : line;
   });
+}
+
+// Redeem the configured quantity already in the basket; reserve it once, never add a second gift.
+export function calculateFreeItemRedemption(gifts, cartItems) {
+  const available = new Map();
+  for (const line of cartItems || []) {
+    if (line.isFree) continue;
+    const key=JSON.stringify([line.productId,line.variantId || 'default']);
+    const entry=available.get(key) || {quantity:0,price:Number(line.price) || 0};
+    entry.quantity+=Number(line.quantity) || 0;available.set(key,entry);
+  }
+  let discountAmount=0;
+  for (const gift of gifts || []) {
+    const key=JSON.stringify([gift.productId,gift.variantId || 'default']);
+    const entry=available.get(key),quantity=Number(gift.quantity);
+    if(!Number.isSafeInteger(quantity)||quantity<1||!entry||entry.quantity<quantity) {
+      return {valid:false,discountAmount:0,error:'Add '+(Number.isSafeInteger(quantity)?quantity:1)+' × '+(gift.name || 'the selected free item')+' in the exact eligible variant to use this voucher.'};
+    }
+    entry.quantity-=quantity;discountAmount+=Math.max(0,entry.price)*quantity;
+  }
+  if(!gifts?.length)return {valid:false,discountAmount:0,error:'This voucher has no configured free items.'};
+  return {valid:true,discountAmount:Math.round(discountAmount*100)/100};
 }

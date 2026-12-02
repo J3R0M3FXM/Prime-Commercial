@@ -64,14 +64,16 @@ for(const value of ['free_product','fee_discount','fee_waiver'])assert.ok([...re
 const change=async(selector,value)=>act(async()=>{const node=document.querySelector(selector);node.value=value;node.dispatchEvent(new Event('change',{bubbles:true}));});
 await change('[aria-label="Reward Type"]','free_product');
 assert.ok(document.querySelector('[aria-label="Free item rewards"]'));
+assert.equal(document.querySelector('[aria-label="Free Item Application"]').value,'cart_items');
 await act(async()=>button('Add Free Item').click());
 await change('[aria-label="Free product 1"]','coffee');
 await change('[aria-label="Free variant 1"]','large');
 await act(async()=>{const node=document.querySelector('[aria-label="Free quantity 1"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(node,'2');node.dispatchEvent(new Event('input',{bubbles:true}));});
 await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
 const giftPayload=calls.at(-2).input; // save then refreshed list
-assert.equal(giftPayload.discountType,'free_product');assert.deepEqual(giftPayload.freeItems,[{productId:'coffee',variantId:'large',quantity:2}]);
+assert.equal(giftPayload.freeItemMode,'cart_items');assert.equal(giftPayload.discountType,'free_product');assert.deepEqual(giftPayload.freeItems,[{productId:'coffee',variantId:'large',quantity:2}]);
 await act(async()=>document.querySelector('[aria-label="Edit configuration"]').click());
+assert.equal(document.querySelector('[aria-label="Free Item Application"]').value,'cart_items');
 assert.equal(document.querySelector('[aria-label="Free variant 1"]').value,'large');
 await change('[aria-label="Reward Type"]','fee_waiver');
 assert.equal(document.querySelector('[aria-label="Free item rewards"]'),null);

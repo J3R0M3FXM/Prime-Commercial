@@ -5,7 +5,7 @@ import { deserializePromo, generatePromoCode, serializePromoDescription } from '
 import { promoRedemptions, promos } from '../schema.js';
 
 const fields = new Set([
-  'freeItems', 'freeProductId', 'freeVariantId', 'feeTarget', 'feeDiscountMode',
+  'freeItemMode', 'freeItems', 'freeProductId', 'freeVariantId', 'feeTarget', 'feeDiscountMode',
   'code', 'title', 'description', 'voucherType', 'discountType', 'discountValue',
   'maxDiscountAmount', 'cappedShippingDiscount', 'cashbackPercentage', 'minSpend',
   'requiredItemsMatch', 'requiredItems', 'minItemQuantity', 'customerEligibility', 'eligibleCustomerId', 'minPreviousOrders', 'eligibleTiers',
@@ -13,7 +13,7 @@ const fields = new Set([
   'flashHourStart', 'flashHourEnd', 'totalUsageLimit', 'usageCount',
   'usageLimitPerCustomer', 'isActive', 'startDate', 'endDate',
 ]);
-const stringFields = new Set(['freeProductId', 'freeVariantId', 'feeTarget', 'feeDiscountMode', 'code', 'title', 'description', 'voucherType', 'discountType', 'customerEligibility', 'eligibleCustomerId']);
+const stringFields = new Set(['freeItemMode', 'freeProductId', 'freeVariantId', 'feeTarget', 'feeDiscountMode', 'code', 'title', 'description', 'voucherType', 'discountType', 'customerEligibility', 'eligibleCustomerId']);
 const arrayFields = new Set(['eligibleTiers', 'allowedPaymentMethods', 'allowedCourierIds', 'activeDaysOfWeek']);
 
 function numberValue(value, field, { integer = false, nullable = false, min = 0, max = Infinity } = {}) {
@@ -99,6 +99,7 @@ function normalize(input, current = {}) {
     }
   }
   const promo = { ...current, ...values };
+  if (promo.freeItemMode != null && !['cart_items','bonus_items'].includes(promo.freeItemMode)) throw new EndpointError('Choose cart item redemption or an additional bonus gift.',{code:'INVALID_INPUT'});
   if (!['shop_voucher','shipping_voucher','new_buyer_voucher','category_voucher','cashback_voucher'].includes(promo.voucherType) ||
       !['fixed','percentage','free_shipping','shipping_discount','coins_cashback','free_product','fee_discount','fee_waiver'].includes(promo.discountType)) throw new EndpointError('Choose a supported voucher and reward type.', {code:'INVALID_INPUT'});
   if (['percentage','coins_cashback'].includes(promo.discountType) && Number(promo.discountValue) > 100) throw new EndpointError('Percentage cannot exceed 100.', {code:'INVALID_INPUT'});

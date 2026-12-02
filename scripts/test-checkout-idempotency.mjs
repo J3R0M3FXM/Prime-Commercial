@@ -166,6 +166,11 @@ for(const method of ['upon_checkout','upon_delivery']) {
 }
 console.log('PASS: POS direct fee waiver, fixed/shared cap, percentage, delivery payment timing and invalid values.');
 
+
+const cartGiftPricing=load('tgcloud/lib/pos-pricing.js',['pricePosSale'],{...promoMath,...canonical,...charges,...loyalty,eq,asc:x=>x,charges:table('charges'),customers:table('customers'),orders:table('orders'),resolveTrustedFingerprint:()=>({}),validatePromo:async()=>({valid:true,promoId:'cart-gift',code:'CARTFREE',discountType:'free_product',freeItemMode:'cart_items',discountAmount:50,freeItems:[{productId:'multi',variantId:'default',quantity:1}]})});
+const cartGift=await cartGiftPricing.pricePosSale({mode:'store',customerId:'customer',items:[{productId:'multi',quantity:2}],promoCode:'CARTFREE'});
+assert.equal(cartGift.promoDiscount,50);assert.equal(cartGift.total,50);assert.equal(cartGift.cart.items.length,1);assert.equal(cartGift.cart.reservations.length,1);assert.equal(cartGift.cart.reservations[0].quantity,2,'Existing paid basket is reserved once; no extra free unit');
+console.log('PASS: POS cart-item redemption reduces payable and never duplicates stock reservations.');
 sqlite.close();
 
 const bundled=await build({input:'lib/pos-checkout-attempt.ts',write:false,platform:'node',output:{format:'esm'}});
