@@ -66,6 +66,7 @@ run('node', ['scripts/test-voucher-generator.mjs'], 'voucher generation and PNG 
 run('node', ['scripts/test-voucher-delivery.mjs'], 'voucher delivery authorization and retries');
 run('node', ['scripts/test-order-location-pipeline.mjs'], 'IP and GPS snapshot provider pipeline');
 run('node', ['scripts/test-mapbox-ui.mjs'], 'Mapbox views and pin lifecycle');
+run('node', ['scripts/test-prime-places.mjs'], 'private Luzon address index and provider fallback');
 run('node', ['scripts/test-business-address.mjs'], 'authenticated cached business-name lookup and address fallback');
 run('node', ['scripts/test-delivery-conditions.mjs'], 'PAGASA/Waze matching, cache, quota and quote authorization');
 run('node', ['scripts/test-checkout-viewport.mjs'], 'checkout keyboard bounds, document scroll isolation and bulletin label sizing');

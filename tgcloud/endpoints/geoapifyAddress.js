@@ -12,6 +12,29 @@ async function getTomTomKey() {
   return key;
 }
 
+// Search the private Luzon index before consuming any third-party lookup quota.
+async function primePlacesSuggestions(input) {
+  const text = String(input?.text || '').trim();
+  if (text.length < 3 || text.length > 240) throw new EndpointError('Enter a search between 3 and 240 characters.', { code: 'INVALID_INPUT' });
+  try {
+    const row = await db.select({ value: systemSettings.value }).from(systemSettings).where(eq(systemSettings.key, 'prime_places_config')).get();
+    const config = row?.value;
+    if (!config || typeof config !== 'object' || config.enabled !== true || !config.apiKey) return null;
+    // Fixed service origin prevents a database setting from becoming an arbitrary fetch proxy.
+    const url = 'https://prime-places.jerome-businessplatform.workers.dev/search?' + qs({
+      q: text, kind: input?.action === 'businessAutocomplete' ? 'business' : 'all',
+      ...(input?.lat != null && input?.lon != null && Number.isFinite(Number(input.lat)) && Number.isFinite(Number(input.lon)) ? {lat:Number(input.lat),lon:Number(input.lon)} : {}),
+    });
+    const response = await fetch(url, {headers:{Authorization:'Bearer ' + config.apiKey}});
+    if (!response.ok) return null;
+    const body = await response.json();
+    const results = Array.isArray(body?.results) ? body.results.filter(item => item?.provider === 'PRIME Places' &&
+      typeof item.formatted === 'string' && item.formatted.length <= 1500 && item.lat != null && item.lon != null &&
+      Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon)) && Number(item.lat) >= 7 && Number(item.lat) <= 22 && Number(item.lon) >= 112 && Number(item.lon) <= 127).slice(0,8) : [];
+    return results.length ? { results, attribution: '© OpenStreetMap contributors', attributionUrl: 'https://www.openstreetmap.org/copyright', datasetUrl: 'https://prime-places.jerome-businessplatform.workers.dev/data/luzon.jsonl.gz' } : null;
+  } catch { return null; }
+}
+
 // Explicit business searches use a server-held key; ordinary addresses stay on TomTom.
 async function businessSuggestions(input, telegramId) {
   const text = String(input?.text || '').trim();
@@ -75,6 +98,10 @@ export default async function (input, ctx) {
   const isCustomer = /^[0-9]+$/.test(telegramId) && await db.select({ id: customers.id }).from(customers).where(eq(customers.tgUserId, telegramId)).get();
   if (!isCustomer && !(await isAdminUser(ctx))) throw new EndpointError('Open the Mini App with your Telegram account before looking up an address.', { code: 'AUTH_REQUIRED' });
   let action = String(input?.action || '');
+  if (action === 'autocomplete' || action === 'businessAutocomplete') {
+    const local = await primePlacesSuggestions(input);
+    if (local) return local;
+  }
   if (action === 'businessAutocomplete') {
     const results = await businessSuggestions(input, telegramId);
     if (results) return { results };

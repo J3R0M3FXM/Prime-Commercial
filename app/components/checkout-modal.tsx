@@ -1,4 +1,5 @@
 "use client";
+import PlaceDataAttribution from './place-data-attribution';
 import { calculateFeeReward } from "@/lib/promos";
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
@@ -1874,6 +1875,8 @@ export default function CheckoutModal({
                   </div>
                 )}
               </div>
+
+              <PlaceDataAttribution />
 
               {/* Keep unit and landmark details beside address search, before the map. */}
               <div className="space-y-1 pt-0.5">

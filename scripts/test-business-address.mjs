@@ -5,7 +5,7 @@ const sqlite=new DatabaseSync(':memory:');
 let authorized=true,configured=true,providerStatus=200,providerCalls=0,tomtomCalls=0;
 class EndpointError extends Error {constructor(message,options){super(message);this.code=options?.code;}}
 const db={
- select(){let table,predicate;return {from(t){table=t;return this;},where(p){predicate=p;return this;},async get(){if(table==='customers')return authorized?{id:'customer'}:null;return {value:predicate[1]==='openwebninja_api_key'?(configured?{apiKey:'private-test-key'}:null):{apiKey:'tomtom-test-key'}};}};},
+ select(){let table,predicate;return {from(t){table=t;return this;},where(p){predicate=p;return this;},async get(){if(table==='customers')return authorized?{id:'customer'}:null;if(predicate[1]==='prime_places_config')return {value:null};return {value:predicate[1]==='openwebninja_api_key'?(configured?{apiKey:'private-test-key'}:null):{apiKey:'tomtom-test-key'}};}};},
  async run(sql,p={}){const statement=sqlite.prepare(sql);const result=statement.run(p);return {rowsAffected:Number(result.changes)};},
  async get(sql,p={}){return sqlite.prepare(sql).get(p);},
 };

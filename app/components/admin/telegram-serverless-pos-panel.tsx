@@ -1,5 +1,6 @@
 "use client";
 
+import PlaceDataAttribution from '../place-data-attribution';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, ChevronRight, Loader2, Minus, Plus, RefreshCw, Search, ShoppingCart, Store, Truck, X } from "lucide-react";
 import { callServerless, getTelegramServerlessSession } from "@/lib/telegram-serverless-client";
@@ -421,6 +422,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
                     <input id="pos-delivery-address" className="pos-address-input" value={deliveryAddress} onChange={event=>{setDeliveryAddress(event.target.value);setDestination(null);setCourierId('');setDeliveryQuote(null);}} maxLength={240} placeholder="Search street, building or barangay" autoComplete="off" aria-controls="pos-address-results" aria-expanded={suggestions.length>0}/>
                     {addressBusy && <p role="status" className="pos-hint">Searching addresses…</p>}
                     {addressError && <p role="alert" className="pos-hint">{addressError}</p>}
+                    <PlaceDataAttribution />
                     {addressSearched && !addressBusy && !addressError && !suggestions.length && !destination && <p role="status" className="pos-hint">No matching addresses. Add the city or barangay and try again.</p>}
                     {suggestions.length>0 && <div id="pos-address-results" className="pos-address-results" aria-label="Address suggestions">{suggestions.map((item,index)=><button type="button" className="prime-address-suggestion" key={index} onClick={()=>{setDeliveryAddress(item.formatted);setDestination({lat:Number(item.lat),lon:Number(item.lon)});setSuggestions([]);}}>{item.formatted}<ChevronRight/></button>)}</div>}
                     {destination && <p className="pos-address-selected"><Check/>Address selected</p>}
