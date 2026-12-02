@@ -79,6 +79,9 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
   const [manualCharges, setManualCharges] = useState<Array<{name:string;type:string;amount:string}>>([]);
   const [promoCode, setPromoCode] = useState('');
   const [discountMode, setDiscountMode] = useState('none');
+  const [staffFeeMode,setStaffFeeMode] = useState('none');
+  const [staffFeeTarget,setStaffFeeTarget] = useState('both');
+  const [staffFeeValue,setStaffFeeValue] = useState('0');
   const [discountValue, setDiscountValue] = useState('0');
   const [storeCreditsUsed, setStoreCreditsUsed] = useState('0');
   const [bill, setBill] = useState<any>(null);
@@ -94,7 +97,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
     setMode(draft.mode);setCustomerType(draft.customerType);setSelectedCustomerId(draft.selectedCustomerId);setTelegramId(draft.telegramId);
     setCart(draft.cart);setCustomerName(draft.customerName);setCustomerPhone(draft.customerPhone);setDeliveryAddress(draft.deliveryAddress);
     setCourierId(draft.courierId);setDeliveryFee(draft.deliveryFee);setPaymentMethodName(draft.paymentMethodName);setPaymentMethodId(draft.paymentMethodId);
-    setDeliveryPaymentMethod(draft.deliveryPaymentMethod);setChargeIds(draft.chargeIds);setManualCharges(draft.manualCharges);setPromoCode(draft.promoCode);
+    setDeliveryPaymentMethod(draft.deliveryPaymentMethod);setChargeIds(draft.chargeIds);setManualCharges(draft.manualCharges);setPromoCode(draft.promoCode);setStaffFeeMode(draft.staffFeeMode || 'none');setStaffFeeTarget(draft.staffFeeTarget || 'both');setStaffFeeValue(draft.staffFeeValue || '0');
     setDiscountMode(draft.discountMode);setDiscountValue(draft.discountValue);setStoreCreditsUsed(draft.storeCreditsUsed);setCashReceived(draft.cashReceived);
     setDestination(draft.destination || null);setWorkspaceTab(draft.mode==='delivery'&&!draft.destination?'sale':draft.workspaceTab);
     draftRestored.current=true;setDraftChoice(null);setNotice('Unfinished transaction restored. Review the current bill before saving.');
@@ -105,7 +108,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
     clearPosDraft(staffId);setDraftChoice(null);draftRestored.current=true;
     setCart([]);setMode('store');setCustomerType('guest');setSelectedCustomerId('');setTelegramId('');setCustomerName('');setCustomerPhone('');
     setDeliveryAddress('');setDestination(null);setCourierId('');setDeliveryFee('0');setDeliveryQuote(null);setDeliveryPaymentMethod('upon_checkout');
-    setPaymentMethodName('Cash');setPaymentMethodId('');setChargeIds([]);setManualCharges([]);setPromoCode('');setDiscountMode('none');setDiscountValue('0');setStoreCreditsUsed('0');setCashReceived('');
+    setPaymentMethodName('Cash');setPaymentMethodId('');setChargeIds([]);setManualCharges([]);setPromoCode('');setDiscountMode('none');setDiscountValue('0');setStaffFeeMode('none');setStaffFeeTarget('both');setStaffFeeValue('0');setStoreCreditsUsed('0');setCashReceived('');
     setBill(null);setQuoteResult({key:'',total:0});setSearch('');setSelectedCategory(null);setSelectedProductId(null);setWorkspaceTab('catalog');setError('');setNotice('New transaction started.');
   };
   const loadingData = useRef(false);
@@ -173,10 +176,10 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
     const timer = window.setTimeout(() => writePosDraft(staffId, {
       savedAt: Date.now(), mode, customerType, selectedCustomerId, telegramId, cart, customerName, customerPhone,
       deliveryAddress, destination, courierId, deliveryFee, paymentMethodName, paymentMethodId, deliveryPaymentMethod, chargeIds,
-      manualCharges, promoCode, discountMode, discountValue, storeCreditsUsed, cashReceived, workspaceTab,
+      manualCharges, promoCode, staffFeeMode, staffFeeTarget, staffFeeValue, discountMode, discountValue, storeCreditsUsed, cashReceived, workspaceTab,
     }), 250);
     return () => window.clearTimeout(timer);
-  }, [authorized, staffId, draftChoice, mode, customerType, selectedCustomerId, telegramId, cart, customerName, customerPhone, deliveryAddress, destination, courierId, deliveryFee, paymentMethodName, paymentMethodId, deliveryPaymentMethod, chargeIds, manualCharges, promoCode, discountMode, discountValue, storeCreditsUsed, cashReceived, workspaceTab]);
+  }, [authorized, staffId, draftChoice, mode, customerType, selectedCustomerId, telegramId, cart, customerName, customerPhone, deliveryAddress, destination, courierId, deliveryFee, paymentMethodName, paymentMethodId, deliveryPaymentMethod, chargeIds, manualCharges, promoCode, staffFeeMode, staffFeeTarget, staffFeeValue, discountMode, discountValue, storeCreditsUsed, cashReceived, workspaceTab]);
 
   useEffect(() => {
     if (!selectedProductId) return;
@@ -222,9 +225,9 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
   const quoteRequest = useMemo(() => ({
     action: 'quote', mode, deliveryFee: 0, destination, courierId, deliveryPaymentMethod,
     customerId: customerType === 'existing' ? selectedCustomerId : '',
-    chargeIds, manualCharges, promoCode, discountMode, discountValue: Number(discountValue), storeCreditsUsed: Number(storeCreditsUsed),
+    chargeIds, manualCharges, promoCode, staffFeeMode, staffFeeTarget, staffFeeValue:Number(staffFeeValue), discountMode, discountValue: Number(discountValue), storeCreditsUsed: Number(storeCreditsUsed),
     items: cart.map((line) => ({ productId: line.productId, variantId: line.variantId, quantity: line.quantity })),
-  }), [cart, mode, destination, courierId, deliveryPaymentMethod, customerType, selectedCustomerId, chargeIds, manualCharges, promoCode, discountMode, discountValue, storeCreditsUsed]);
+  }), [cart, mode, destination, courierId, deliveryPaymentMethod, customerType, selectedCustomerId, chargeIds, manualCharges, promoCode, staffFeeMode, staffFeeTarget, staffFeeValue, discountMode, discountValue, storeCreditsUsed]);
   const quoteKey = JSON.stringify(quoteRequest);
 
   useEffect(() => {
@@ -308,7 +311,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
       setNotice(`Order ${result.orderNumber} saved in the shared Orders list.`);
       setRetryKey("");
       setCart([]); setCustomerName(""); setCustomerPhone(""); setTelegramId(""); setSelectedCustomerId(""); setCustomerType("guest"); setDeliveryAddress(""); setDeliveryFee("0");
-      setChargeIds([]);setManualCharges([]);setPromoCode('');setDiscountMode('none');setDiscountValue('0');setStoreCreditsUsed('0');setDestination(null);setDeliveryQuote(null);setCashReceived('');setBill(null);setWorkspaceTab('catalog');
+      setChargeIds([]);setManualCharges([]);setPromoCode('');setDiscountMode('none');setDiscountValue('0');setStaffFeeMode('none');setStaffFeeTarget('both');setStaffFeeValue('0');setStoreCreditsUsed('0');setDestination(null);setDeliveryQuote(null);setCashReceived('');setBill(null);setWorkspaceTab('catalog');
       clearPosDraft(staffId);
       await load();
     } catch (err: any) {
@@ -344,7 +347,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
   const activeProduct = products.find(product => product.id === selectedProductId);
   const automaticCharges = chargeOptions.filter(charge => isChargeApplicable(charge));
   const optionalCharges = chargeOptions.filter(charge => !isChargeApplicable(charge));
-  const savingsCount = (discountMode !== 'none' ? 1 : 0) + (promoCode.trim() ? 1 : 0) + (Number(storeCreditsUsed) > 0 ? 1 : 0);
+  const savingsCount = (discountMode !== 'none' ? 1 : 0) + (staffFeeMode !== 'none' ? 1 : 0) + (promoCode.trim() ? 1 : 0) + (Number(storeCreditsUsed) > 0 ? 1 : 0);
 
   return <main ref={panelRef} className="serverless-admin-panel serverless-pos-panel mx-auto w-full max-w-[430px]" aria-label="Point of sale">
     <header className="serverless-panel-header pos-header">
@@ -440,10 +443,10 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
               <div className="pos-card-heading"><div><h2>{customerName || 'Current sale'}</h2><small>{mode==='delivery'?'Delivery':'Store sale'} · {itemCount} {itemCount===1?'item':'items'}</small></div><button type="button" className="pos-text-action" onClick={()=>goTo('sale')}>Edit ticket</button></div>
               {currentBill ? <div className="pos-card-body">
                 <div className="pos-totals-row"><span>Items subtotal</span><span>{formatPHP(currentBill.cart.subtotal)}</span></div>
-                <details className="pos-receipt-charges"><summary><span>Charges <small>{currentBill.chargeResult.computedCharges.length}</small></span><span>{formatPHP(currentBill.chargeResult.totalChargesAmount || 0)}</span></summary><div>{currentBill.chargeResult.computedCharges.map((charge:any)=><div key={charge.id} className="pos-totals-row"><span>{charge.name}</span><span>{formatPHP(charge.computedAmount)}</span></div>)}</div></details>
+                <details className="pos-receipt-charges"><summary><span>Charges <small>{currentBill.chargeResult.computedCharges.length}</small></span><span>{formatPHP(currentBill.chargeResult.totalChargesAmount || 0)}</span></summary><div>{currentBill.chargeResult.computedCharges.map((charge:any)=><div key={charge.id} className="pos-totals-row"><span>{charge.name}</span><span>{formatPHP(charge.originalAmount ?? charge.computedAmount)}</span></div>)}</div></details>
                 {currentBill.deliveryFee>0 && <div className="pos-totals-row"><span>Delivery</span><span>{formatPHP(currentBill.deliveryFee)}</span></div>}
-                {[['Voucher',currentBill.promoDiscount],['Delivery voucher',currentBill.shippingSubsidy],['Staff discount',currentBill.staffDiscount],['Store Credits',currentBill.creditsUsed]].map(([label,value])=>Number(value)>0?<div key={String(label)} className="pos-totals-row pos-saving"><span>{label}</span><span>−{formatPHP(Number(value))}</span></div>:null)}
-                {currentBill.cart.items.filter((item:any)=>item.isFree).map((item:any)=><div key={item.id} className="pos-totals-row pos-saving"><span>{item.name}</span><span>Free</span></div>)}
+                {[['Voucher',currentBill.promoDiscount],['Delivery voucher',currentBill.voucherShippingSubsidy ?? currentBill.shippingSubsidy],['Charges voucher',currentBill.chargeSubsidy],['Staff fee savings',Number(currentBill.staffFeeShippingSubsidy || 0)+Number(currentBill.staffFeeChargeSubsidy || 0)],['Staff discount',currentBill.staffDiscount],['Store Credits',currentBill.creditsUsed]].map(([label,value])=>Number(value)>0?<div key={String(label)} className="pos-totals-row pos-saving"><span>{label}</span><span>−{formatPHP(Number(value))}</span></div>:null)}
+                {currentBill.cart.items.filter((item:any)=>item.isFree).map((item:any)=><div key={item.id} className="pos-totals-row pos-saving"><span>{item.quantity} × {item.name}</span><span>Free</span></div>)}
                 <div className="pos-due"><span>Due now</span><strong>{formatPHP(currentBill.payableNow)}</strong></div>
                 {currentBill.payableOnDelivery>0 && <div className="pos-courier-due"><span>Pay courier on delivery</span><strong>{formatPHP(currentBill.payableOnDelivery)}</strong></div>}
               </div>:<div className="pos-card-body"><p className="pos-hint" role={billError?'alert':'status'}>{billError || (billLoading?'Updating bill…':'Bill unavailable. Select a delivery address and retry.')}</p>{!billLoading&&<button type="button" className="pos-primary" onClick={()=>setBillRetry(value=>value+1)}>Retry Bill</button>}</div>}
@@ -458,6 +461,10 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
               </div></details>
               <details className="pos-card pos-disclosure" aria-label="Savings editor"><summary><span>Discounts & Credits</span><small>{savingsCount ? `${savingsCount} selected` : 'Optional'}</small><ChevronRight/></summary><div className="pos-card-body">
                 <div className="pos-field-grid"><label className="pos-field">Staff Discount<select value={discountMode} onChange={event=>setDiscountMode(event.target.value)}><option value="none">None</option><option value="fixed">PHP Amount</option><option value="percentage">Percentage</option></select></label>{discountMode!=='none' && <label className="pos-field">Discount Value<input type="number" min="0" step="0.01" inputMode="decimal" max={discountMode==='percentage'?100:undefined} value={discountValue} onChange={event=>setDiscountValue(event.target.value)}/></label>}
+                <label className="pos-field">Fee Discount / Waiver<select aria-label="POS Fee Reward" value={staffFeeMode} onChange={e=>setStaffFeeMode(e.target.value)}><option value="none">None</option><option value="fixed">Fixed Discount</option><option value="percentage">Percentage Discount</option><option value="waiver">Waive Fees</option></select></label>
+                {staffFeeMode!=='none' && <label className="pos-field">Apply To<select aria-label="POS Fee Target" value={staffFeeTarget} onChange={e=>setStaffFeeTarget(e.target.value)}><option value="both">Delivery + All Charges</option><option value="delivery">Delivery Fee Only</option><option value="charges">All Charges</option></select></label>}
+                {['fixed','percentage'].includes(staffFeeMode) && <label className="pos-field">{staffFeeMode==='percentage'?'Fee Discount (%)':'Fee Discount (₱)'}<input aria-label="POS Fee Value" type="number" min="0" max={staffFeeMode==='percentage'?100:undefined} step="0.01" value={staffFeeValue} onChange={e=>setStaffFeeValue(e.target.value)}/></label>}
+                {staffFeeMode!=='none' && <p className="pos-hint">Applied after voucher savings. Products stay at their current price.</p>}
                 {account ? <><label className="pos-field">Voucher Code<input value={promoCode} onChange={event=>setPromoCode(event.target.value.toUpperCase())} placeholder="Enter voucher code" maxLength={100}/></label><label className="pos-field">Store Credits to Apply<input type="number" min="0" step="0.01" inputMode="decimal" value={storeCreditsUsed} onChange={event=>setStoreCreditsUsed(event.target.value)}/><small className="font-mono">Available: {formatPHP(Number(account.storeCredits)||0)} · Applied: {formatPHP(currentBill?.creditsUsed || 0)}</small></label></>:<p className="pos-hint">Link an existing customer in Ticket to use vouchers and Store Credits.</p>}
                 </div>
               </div></details>

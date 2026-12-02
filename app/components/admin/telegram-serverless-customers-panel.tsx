@@ -68,6 +68,7 @@ export default function TelegramServerlessCustomersPanel({ onBack }: { onBack: (
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [repairing, setRepairing] = useState(false);
+  const [reversalDraft,setReversalDraft]=useState<{id:string;reason:string}|null>(null);
   const [adjustingCredit, setAdjustingCredit] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -111,14 +112,11 @@ export default function TelegramServerlessCustomersPanel({ onBack }: { onBack: (
 
   const reverseCredit = async (transaction: any) => {
     const amount = Math.abs(Number(transaction.amount || 0));
-    if (!transaction.orderId || amount <= 0 || !String(transaction.description || "").toLowerCase().includes("verified overpayment")) return;
-    if (!window.confirm(`Reverse ${formatPHP(amount)} from this Store Credit entry? This is allowed only when it was the pay-on-delivery amount recorded as an overpayment.`)) return;
+    if (!reversalDraft?.reason.trim() || amount<=0) {setError("Enter a reason for reversing this credit.");return;}
     setAdjustingCredit(transaction.id); setError("");
     try {
-      await callServerless("manageCustomers", {
-        action: "reverseErroneousOverpaymentCredit", orderId: transaction.orderId, amount,
-        reason: "Reversed: pay-on-delivery delivery fee was incorrectly credited as verified overpayment.",
-      }, 30_000);
+      await callServerless("manageCustomers", {action:"reverseIssuedCredit",id:selected.id,transactionId:transaction.id,reason:reversalDraft.reason.trim()},30_000);
+      setReversalDraft(null);
       await openCustomer({ id: selected.id });
     } catch (err: any) { setError(err?.message || "Could not reverse this Store Credit entry."); }
     finally { setAdjustingCredit(null); }
@@ -235,18 +233,18 @@ export default function TelegramServerlessCustomersPanel({ onBack }: { onBack: (
         {(selected.storeCreditTransactions || []).map((transaction: any) => {
           const amount = Number(transaction.amount || 0);
           const typeLabel = transaction.type === "store_credit_compensation" ? "Compensation credit" : transaction.type === "store_credit_received" ? "Credit added"
-            : transaction.type === "store_credit_usage" ? "Credit used"
+            : transaction.type === "store_credit_reversal" ? "Credit reversed" : transaction.type === "store_credit_usage" ? "Credit used"
               : transaction.type === "store_credit_refund" ? "Credit returned" : transaction.type;
           const order = (selected.orders || []).find((item: any) => item.id === transaction.orderId);
           return <article key={transaction.id} className="serverless-record p-2">
             <div className="flex items-center justify-between gap-2"><strong className="text-xs">{typeLabel}</strong><strong className={`text-xs ${amount < 0 ? "text-rose-700" : "text-emerald-700"}`}>{amount > 0 ? "+" : ""}{formatPHP(amount)}</strong></div>
             <p className="mt-1 text-[10px] text-slate-500">{date(transaction.createdAt)}{order ? ` · Order #${order.orderNumber || order.id}` : ""}</p>
             {transaction.description && <p className="mt-1 break-words text-[11px]">{transaction.description}</p>}
-            {transaction.type === "store_credit_received" && String(transaction.description || "").toLowerCase().includes("verified overpayment") && <button type="button" disabled={Boolean(adjustingCredit)} onClick={() => void reverseCredit(transaction)} className="mt-2 border border-rose-300 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-800 disabled:opacity-50">{adjustingCredit === transaction.id ? "Reversing…" : "Reverse Erroneous Credit"}</button>}
+            {amount>0 && ["store_credit_compensation","store_credit_received","store_credit_refund"].includes(transaction.type) && (transaction.reversed ? <p className="text-xs text-slate-500">Reversed</p> : reversalDraft?.id===transaction.id ? <div className="mt-2 grid gap-2"><label className="serverless-field">Reversal Reason<textarea aria-label="Credit Reversal Reason" maxLength={500} value={reversalDraft?.reason || ""} disabled={Boolean(adjustingCredit)} onChange={e=>setReversalDraft({id:transaction.id,reason:e.target.value})}/></label><p className="text-xs text-slate-500">Remove {formatPHP(amount)} from the available balance. The original entry remains in the audit trail.</p><div className="grid grid-cols-2 gap-2"><button type="button" disabled={Boolean(adjustingCredit)} className="serverless-action" onClick={()=>setReversalDraft(null)}>Cancel</button><button type="button" disabled={Boolean(adjustingCredit)||!reversalDraft?.reason.trim()} className="serverless-action serverless-action--danger" onClick={()=>void reverseCredit(transaction)}>{adjustingCredit===transaction.id?"Reversing…":"Confirm Reversal"}</button></div></div> : <button type="button" disabled={Boolean(adjustingCredit)} className="serverless-action serverless-action--danger mt-2" onClick={()=>setReversalDraft({id:transaction.id,reason:""})}>Reverse Credit</button>)}
           </article>;
         })}
         {!selected.storeCreditTransactions?.length && <p className="text-xs text-slate-500">No Store Credit transactions were found in the available ledger history.</p>}
-        <p className="px-1 text-[10px] text-slate-500">Read-only ledger view. It shows up to the 200 most recent Store Credit entries and does not change the balance.</p>
+        <p className="px-1 text-[10px] text-slate-500">Up to 200 recent entries. Reversals require a reason and sufficient available balance. Original entries are retained.</p>
       </div></details>
       <details className="serverless-disclosure"><summary>Full staff order register ({selected.orders?.length || 0})</summary><div className="serverless-disclosure__body serverless-record-list">
         {(selected.orders || []).map((order: any) => <article key={order.id} className="serverless-record p-2"><strong className="text-xs">#{order.orderNumber || order.id} · {order.status}</strong><p className="text-[10px] text-slate-500">{date(order.createdAt)} · {order.paymentStatus} · {formatPHP(Number(order.totalAmount || 0))}</p></article>)}

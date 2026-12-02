@@ -94,6 +94,7 @@ run('node', ['scripts/test-pos-ui.mjs'], 'rendered POS register controls');
 run('node', ['scripts/test-checkout-idempotency.mjs'], 'checkout and POS collision/retry hardening');
 run('node', ['scripts/test-credit-operations.mjs'], 'points conversion and Store Credit transfer safety');
 run('node', ['scripts/test-admin-auth.mjs'], 'Telegram and native Admin authorization');
+run('node', ['scripts/test-admin-alerts.mjs'], 'native alert deduplication and meaningful order updates');
 run('node', ['scripts/test-admin-compensation.mjs'], 'audited atomic compensation credits');
 run('node', ['scripts/test-native-read-batching.mjs'], 'native authenticated read batching');
 run('node', ['scripts/test-native-admin-parity.mjs'], 'complete shared Admin endpoint coverage');

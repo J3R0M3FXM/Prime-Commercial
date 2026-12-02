@@ -85,6 +85,15 @@ await act(async()=>document.querySelector('[aria-label="Remove manual charge 1"]
 assert.equal(document.querySelector('.pos-manual-charge'),null);
 await act(async()=>{savings.open=true;});
 assert.match(savings.textContent,/Available:.*50/);
+const feeMode=document.querySelector('[aria-label="POS Fee Reward"]');
+assert.equal(feeMode.value,'none');assert.equal(document.querySelector('[aria-label="POS Fee Target"]'),null);
+await selectValue(feeMode,'waiver');assert.ok(document.querySelector('[aria-label="POS Fee Target"]'));assert.equal(document.querySelector('[aria-label="POS Fee Value"]'),null);
+await selectValue(document.querySelector('[aria-label="POS Fee Target"]'),'charges');
+await selectValue(feeMode,'percentage');await inputValue(document.querySelector('[aria-label="POS Fee Value"]'),'50');await wait(650);
+const feeQuote=globalThis.__posCalls.filter(call=>call.name==='createPosOrder'&&call.input.action==='quote').at(-1).input;
+assert.equal(feeQuote.staffFeeMode,'percentage');assert.equal(feeQuote.staffFeeTarget,'charges');assert.equal(feeQuote.staffFeeValue,50);
+await selectValue(feeMode,'none');
+
 assert.equal(window.getComputedStyle(savings.querySelector('.pos-field-grid')).gridTemplateColumns.replaceAll('px','').replaceAll(' ',''),'repeat(2,minmax(0,1fr))');
 assert.equal(document.querySelector('[aria-label="Payment collection"] .pos-field-grid').children.length,3);
 await inputValue(document.querySelector('input[placeholder="Enter voucher code"]'),'SAVE');

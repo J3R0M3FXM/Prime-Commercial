@@ -17,6 +17,9 @@ export type PosDraft = {
   chargeIds: string[];
   manualCharges: Array<{ name: string; type: string; amount: string }>;
   promoCode: string;
+  staffFeeMode?: string;
+  staffFeeTarget?: string;
+  staffFeeValue?: string;
   discountMode: string;
   discountValue: string;
   storeCreditsUsed: string;

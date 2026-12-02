@@ -14,6 +14,7 @@ public final class ListenerService extends Service {
   private final Handler handler=new Handler(Looper.getMainLooper());
   private PowerManager.WakeLock monitorWakeLock;
   private boolean wakeLockEnabled;
+  private final java.util.concurrent.atomic.AtomicBoolean polling=new java.util.concurrent.atomic.AtomicBoolean(false);
   private final Runnable wakeLockRenewer=new Runnable(){public void run(){if(!wakeLockEnabled)return;monitorWakeLock.acquire(600000L);handler.postDelayed(this,300000L);}};
   private final Runnable alertPoller=new Runnable(){public void run(){pollAdminAlerts();handler.postDelayed(this,ALERT_POLL_MS);}};
   public static void start(Context context){try{context.startForegroundService(new Intent(context,ListenerService.class));}catch(RuntimeException error){try(BridgeStore store=new BridgeStore(context)){store.status("Open PRIME SMS Bridge to restart the listening notification.");}}}
@@ -32,15 +33,48 @@ public final class ListenerService extends Service {
     handler.removeCallbacks(alertPoller);handler.post(alertPoller);
     return START_STICKY;
   }
-  private void pollAdminAlerts(){new Thread(()->{try(BridgeStore store=new BridgeStore(this)){
-    if(!store.prefs().getBoolean("adminAlertsEnabled",false))return;
-    String session=SecureAdminAuthPlugin.readStoredSession(this);if(session.isEmpty())return;
-    long since=store.prefs().getLong("lastAdminAlertAt",0L);BridgeNetwork.Reply reply=BridgeNetwork.notifications(since,store.prefs().getString("lastAdminAlertId",""),session);if(reply.status==401){store.status("Admin session expired. Open Admin to sign in again.");return;}if(reply.status!=200)return;
-    JSONArray events=reply.data.optJSONArray("data");if(events==null)return;long newest=since;String newestId=store.prefs().getString("lastAdminAlertId","");
-    for(int i=0;i<events.length();i++){JSONObject event=events.optJSONObject(i);if(event==null)continue;long created=event.optLong("createdAt",0L);if(created>=newest){newest=created;newestId=event.optString("id","");}String title=event.optString("title","PRIME Admin update");String body=event.optString("body","New activity requires review.");int id=Math.abs(event.optString("id",String.valueOf(created)).hashCode());if(id==0)id=946003;PendingIntent open=PendingIntent.getActivity(this,id,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);Notification alert=new Notification.Builder(this,ALERT_CHANNEL).setSmallIcon(R.drawable.ic_stat_prime).setContentTitle(title).setContentText(body).setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_EVENT).setPriority(Notification.PRIORITY_HIGH).build();getSystemService(NotificationManager.class).notify(id,alert);}
-    if(events.length()>0)store.prefs().edit().putLong("lastAdminAlertAt",newest).putString("lastAdminAlertId",newestId).commit();
-  }catch(Exception ignored){}}
-  ,"prime-admin-alert-poll").start();}
+  private void pollAdminAlerts(){
+    if(!polling.compareAndSet(false,true))return;
+    new Thread(()->{try(BridgeStore store=new BridgeStore(this)){
+      if(!store.prefs().getBoolean("adminAlertsEnabled",false))return;
+      String session=SecureAdminAuthPlugin.readStoredSession(this);if(session.isEmpty())return;
+      NotificationManager manager=getSystemService(NotificationManager.class);
+      if(!store.prefs().getBoolean("adminAlertPolicyV2",false)){
+        // Remove the old repeated order alerts, keeping the monitor notification.
+        for(android.service.notification.StatusBarNotification active:manager.getActiveNotifications())if(ALERT_CHANNEL.equals(active.getNotification().getChannelId()))manager.cancel(active.getId());
+        store.prefs().edit().putBoolean("adminAlertPolicyV2",true).commit();
+      }
+      long since=store.prefs().getLong("lastAdminAlertAt",0L);
+      String after=store.prefs().getString("lastAdminAlertId","");
+      BridgeNetwork.Reply reply=BridgeNetwork.notifications(since,after,session);
+      if(reply.status==401){store.status("Admin session expired. Open Admin to sign in again.");return;}if(reply.status!=200)return;
+      JSONArray events=reply.data.optJSONArray("data");if(events==null)return;
+      long newest=since;String newestId=after;
+      java.util.LinkedHashMap<String,JSONObject> latest=new java.util.LinkedHashMap<>();
+      for(int i=0;i<events.length();i++){
+        JSONObject event=events.optJSONObject(i);if(event==null)continue;
+        long created=event.optLong("createdAt",0L);String eventId=event.optString("id","");
+        if(created>newest||(created==newest&&eventId.compareTo(newestId)>0)){newest=created;newestId=eventId;}
+        if(!AdminAlertPolicy.recent(created,System.currentTimeMillis())||eventId.isEmpty())continue;
+        String key=event.optString("kind","order")+":"+event.optString("entityId",eventId);
+        latest.put(key,event);
+      }
+      for(java.util.Map.Entry<String,JSONObject> entry:latest.entrySet()){
+        String key=entry.getKey();JSONObject event=entry.getValue();
+        String title=event.optString("title","PRIME Admin update"),body=event.optString("body","Open Admin to view the update.");
+        String signature=title+"\n"+body,seenKey="admin-alert-seen:"+key;
+        if(!AdminAlertPolicy.changed(store.prefs().getString(seenKey,""),signature))continue;
+        long now=System.currentTimeMillis(),last=store.prefs().getLong(seenKey+":at",0L);
+        if(!store.prefs().edit().putString(seenKey,signature).putLong(seenKey+":at",now).commit())continue;
+        int id=AdminAlertPolicy.notificationId(key);
+        PendingIntent open=PendingIntent.getActivity(this,id,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder builder=new Notification.Builder(this,ALERT_CHANNEL).setSmallIcon(R.drawable.ic_stat_prime).setContentTitle(title).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).setGroup("prime-admin-updates").setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_EVENT);
+        if(AdminAlertPolicy.quiet(last,now))builder.setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
+        manager.notify(id,builder.build());
+      }
+      if(events.length()>0)store.prefs().edit().putLong("lastAdminAlertAt",newest).putString("lastAdminAlertId",newestId).commit();
+    }catch(Exception ignored){}finally{polling.set(false);}},"prime-admin-alert-poll").start();
+  }
   private void acquireMonitorWakeLock(){
     if(wakeLockEnabled)return;
     PowerManager manager=getSystemService(PowerManager.class);

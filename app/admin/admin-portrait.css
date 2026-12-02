@@ -481,28 +481,36 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 .customer-profiles__count { margin: 10px 5px; color: #64748b; font-size: 12px; }
 .customer-profiles .serverless-disclosure > summary { padding: 13px 12px; font-family: 'Roboto Condensed', sans-serif; font-weight: 400; }
 
-/* Promo management follows the same quiet, portrait card hierarchy as Customers. */
-.promo-module { background: #f3f4f6; }
-.promo-module .serverless-record { border: 1px solid #e2e5ea; border-radius: 16px; overflow: hidden; background: #fff; }
-.promo-module .serverless-record__copy strong { font-family: 'Lato Condensed', 'Lato', sans-serif; font-size: 16px; font-weight: 400; overflow-wrap: anywhere; }
-.promo-module .serverless-record__copy small { color: #64748b; line-height: 1.5; }
-.promo-module .serverless-record__summary { padding-block: 9px; }
-.promo-editor { width: 100%; max-width: 430px; font-family: 'Lato Condensed', 'Lato', sans-serif; }
-.promo-editor .serverless-dialog__body { background: #f3f4f6; }
-.promo-editor .serverless-dialog__body > .serverless-fields,
-.promo-editor .serverless-disclosure,
-.promo-requirements { min-width: 0; border: 1px solid #e2e5ea; border-radius: 14px; background: #fff; }
-.promo-editor .serverless-dialog__body > .serverless-fields { padding: 12px; gap: 14px 10px; }
-.promo-editor .serverless-field small { font-size: 10px; line-height: 1.4; color: #64748b; }
-.promo-editor .serverless-disclosure > summary,
-.promo-requirements legend { font-family: 'Roboto Condensed', sans-serif; font-weight: 400; font-size: 14px; }
-.promo-requirements { padding: 12px; margin: 14px 0; }
-.promo-requirements legend { padding: 0 6px; color: #6d28d9; }
-.promo-requirement { min-width: 0; padding: 10px; margin-top: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; }
-.promo-requirement .serverless-fields { gap: 10px; margin-top: 10px; }
-.promo-editor .serverless-field :is(input, select, textarea) { min-width: 0; width: 100%; }
-
-.promo-editor .serverless-dialog__header h2 { font-family: 'Roboto Condensed', sans-serif; font-weight: 400; }
+/* Promo workspace: full-width rows, two-column fields, one vertical scroll. */
+.promo-module, .promo-editor { width:100%; max-width:430px; min-width:0; overflow-x:clip; font-family:'Lato Condensed','Lato',sans-serif; }
+.promo-overview { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:8px 0; border-block:1px solid #e2e8f0; }
+.promo-overview > div { display:flex; flex-direction:column; padding:10px; border-right:1px solid #e2e8f0; }
+.promo-overview > div:last-child { border:0; }
+.promo-overview strong { color:#2563eb; font-size:21px; font-weight:400; }
+.promo-overview span,.promo-hint { color:#64748b; font-size:12px; line-height:1.4; }
+.promo-module .serverless-record { border:0; border-bottom:1px solid #e2e8f0; border-radius:0; background:#fff; }
+.promo-module .serverless-record__copy { min-width:0; overflow-wrap:anywhere; }
+.promo-module .serverless-record__copy strong { font-size:16px; font-weight:400; }
+.promo-module .serverless-record__summary { padding:10px 8px; }
+.promo-module .serverless-record-list { gap:4px; }
+.promo-editor .serverless-dialog__body { padding:12px; background:#fff; overflow-x:hidden; }
+.promo-editor .serverless-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.promo-editor :is(.serverless-field,.serverless-switch,.serverless-disclosure,.serverless-disclosure__body) { min-width:0; }
+.promo-editor .serverless-field :is(input,select,textarea) { width:100%; min-width:0; max-width:100%; font-size:13px; min-height:40px; }
+.promo-editor .serverless-field small { font-size:11px; line-height:1.4; color:#64748b; }
+.promo-editor :is(.serverless-disclosure,.promo-basics,.promo-gifts) { border:0; border-bottom:1px solid #e2e8f0; border-radius:0; background:transparent; padding-bottom:12px; }
+.promo-editor .serverless-disclosure > summary { padding:12px 0; font-size:14px; }
+.promo-section-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.promo-section-heading h3,.promo-editor h2,.promo-editor summary,.promo-requirements legend { font-family:'Roboto Condensed',sans-serif; font-weight:400; }
+.promo-hint { margin:8px 0; overflow-wrap:anywhere; }
+.promo-gift,.promo-requirement { min-width:0; padding:10px 0; margin:8px 0; border-bottom:1px solid #e2e8f0; border-radius:0; }
+.promo-requirements { min-width:0; padding:0; margin:0; border:0; }
+.promo-requirements legend { font-size:12px; color:#64748b; margin-bottom:8px; }
+.promo-editor .serverless-disclosure__body { padding:4px 0 10px; }
+.promo-editor .serverless-dialog__footer { flex-shrink:0; }
+html[data-prime-theme="dark"] :is(.promo-editor,.promo-module) { color:var(--prime-text,#e2e8f0); }
+html[data-prime-theme="dark"] .promo-editor .serverless-dialog__body,
+html[data-prime-theme="dark"] .promo-module .serverless-record { background:var(--prime-surface,#111827); }
 
 #mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.admin-shell,.serverless-admin-panel,.secretary-configurator) {
   font-size: 13px !important;
@@ -835,3 +843,5 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 #mobile-portrait-viewport .prime-invoice-backdrop .pos-primary {display:inline-flex;align-items:center;justify-content:center;gap:5px;background:#153954;color:white;padding:9px 6px;font-size:11px;min-width:0;}
 #mobile-portrait-viewport .prime-invoice-backdrop .pos-text-action {display:inline-flex;align-items:center;gap:5px;margin:8px 0;color:#174b83;font-size:12px;}
 #mobile-portrait-viewport .prime-invoice-backdrop .pos-hint {font-size:12px;margin:8px 0;}
+
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .promo-editor .serverless-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }

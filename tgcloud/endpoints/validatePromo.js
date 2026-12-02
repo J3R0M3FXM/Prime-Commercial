@@ -2,8 +2,10 @@ import { db } from 'sdk';
 import { and, asc, eq, isNull, or, sql } from 'sdk/db';
 import { calculateCustomerTier } from '../lib/loyalty.js';
 import { resolveTrustedFingerprint } from '../lib/fingerprints.js';
-import { calculatePromoDiscount, deserializePromo, checkPromoItems } from '../lib/promos.js';
-import { customers, orders, promoRedemptions, promos } from '../schema.js';
+import { calculatePromoDiscount, deserializePromo, checkPromoItems, calculateFeeReward, promoGiftItems } from '../lib/promos.js';
+import { canonicalizeOrderItems } from '../lib/orders.js';
+import { calculateChargesBreakdown } from '../lib/charges.js';
+import { customers, orders, promoRedemptions, promos, charges } from '../schema.js';
 
 const fail = (error) => ({ valid: false, error });
 const dateMillis = (value) => {
@@ -174,6 +176,21 @@ export default async function (input, ctx) {
   }
 
   const discount = calculatePromoDiscount(promo, subtotal, deliveryFee);
+  let freeItems = [], freeProductName = '';
+  if (promo.discountType === 'free_product') {
+    const selected = promoGiftItems(promo);
+    if (!selected.length) return fail('This free-item reward has no configured items.');
+    try {
+      const gift = await canonicalizeOrderItems(selected);
+      freeItems = gift.items.map(item => ({productId:item.productId, variantId:item.variantId, quantity:item.quantity}));
+      freeProductName = gift.items.map(item => item.quantity + ' × ' + item.name + (item.variantName ? ' · ' + item.variantName : '')).join(', ');
+    } catch { return fail('A free item or variant is unavailable or out of stock.'); }
+  }
+  let feeReward = {};
+  if (['fee_discount','fee_waiver'].includes(promo.discountType)) {
+    const rows = await db.select().from(charges).where(eq(charges.isActive, true)).orderBy(asc(charges.sortOrder)).all();
+    feeReward = calculateFeeReward(promo, deliveryFee, calculateChargesBreakdown(rows, subtotal, now).totalChargesAmount);
+  }
   return {
     valid: true,
     code: promo.code,
@@ -190,6 +207,10 @@ export default async function (input, ctx) {
     maxDiscountAmount: promo.maxDiscountAmount || null,
     minSpend: promo.minSpend || 0,
     minItemQuantity: promo.minItemQuantity || 0,
+    freeItems, freeProductName,
+    freeProductId: promo.freeProductId, freeVariantId: promo.freeVariantId,
+    feeTarget: promo.feeTarget, feeDiscountMode: promo.feeDiscountMode,
+    ...feeReward,
     customerTier,
   };
 }

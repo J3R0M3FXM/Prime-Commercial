@@ -1,4 +1,5 @@
 "use client";
+import { calculateFeeReward } from "@/lib/promos";
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
@@ -358,6 +359,8 @@ export default function CheckoutModal({
     shippingSubsidy?: number;
     cashbackPoints?: number;
     freeProductName?: string;
+    feeTarget?: string;
+    feeDiscountMode?: string;
   } | null>(null);
   const confirmedPromo = useRef<typeof appliedPromo>(null);
   const [isCheckingPromo, setIsCheckingPromo] = useState<boolean>(false);
@@ -1005,17 +1008,18 @@ export default function CheckoutModal({
 
   // Effective courier delivery fee considering free shipping or capped shipping subsidy promo
   const effectiveCourierDeliveryFee = useMemo(() => {
+    if (["fee_discount","fee_waiver"].includes(appliedPromo?.discountType || "")) return Math.max(0,courierDeliveryFee-calculateFeeReward(appliedPromo,courierDeliveryFee,totalChargesAmount).shippingSubsidy);
     if (appliedPromo?.isFreeShipping) return 0;
     if (appliedPromo?.shippingSubsidy && appliedPromo.shippingSubsidy > 0) {
       return Math.max(0, courierDeliveryFee - appliedPromo.shippingSubsidy);
     }
     return courierDeliveryFee;
-  }, [appliedPromo, courierDeliveryFee]);
+  }, [appliedPromo, courierDeliveryFee, totalChargesAmount]);
 
   // Recalculate promo discount if cart items subtotal changes
   const promoDiscountAmount = useMemo(() => {
     if (!appliedPromo) return 0;
-    if (appliedPromo.discountType === "free_shipping" || appliedPromo.discountType === "shipping_discount") return 0; // Shipping subsidy is applied to delivery only.
+    if (appliedPromo.discountType === "free_shipping" || appliedPromo.discountType === "shipping_discount" || ["fee_discount","fee_waiver"].includes(appliedPromo.discountType)) return 0; // Shipping subsidy is applied to delivery only.
     if (appliedPromo.discountType === "percentage" && appliedPromo.discountValue) {
       const pct = Number(appliedPromo.discountValue) || 0;
       let calc = (itemsSubtotal * pct) / 100;
@@ -1033,12 +1037,12 @@ export default function CheckoutModal({
 
   // Base payable amount before store credits
   const payableBeforeCredits = useMemo(() => {
-    const base = subtotalAfterPromo + totalChargesAmount;
+    const base = subtotalAfterPromo + Math.max(0,totalChargesAmount-calculateFeeReward(appliedPromo,courierDeliveryFee,totalChargesAmount).chargeSubsidy);
     if (deliveryPaymentMethod === "upon_checkout") {
       return base + effectiveCourierDeliveryFee;
     }
     return base;
-  }, [subtotalAfterPromo, totalChargesAmount, effectiveCourierDeliveryFee, deliveryPaymentMethod]);
+  }, [subtotalAfterPromo, totalChargesAmount, effectiveCourierDeliveryFee, deliveryPaymentMethod, appliedPromo, courierDeliveryFee]);
 
   // Store credits to deduct
   const creditsDeducted = useMemo(() => {
@@ -1206,6 +1210,7 @@ export default function CheckoutModal({
         isFreeShipping: Boolean(data.isFreeShipping),
         shippingSubsidy: Number(data.shippingSubsidy) || 0,
         cashbackPoints: Number(data.cashbackPoints) || 0,
+        feeTarget:data.feeTarget, feeDiscountMode:data.feeDiscountMode,
         freeProductName: String(data.freeProductName || "")
       };
       confirmedPromo.current = validatedPromo;
@@ -1465,10 +1470,11 @@ export default function CheckoutModal({
       setChargesLoadError("");
       const freshChargeBreakdown = calculateChargesBreakdown(freshCharges, itemsSubtotal);
       const reviewPromo = confirmedPromo.current;
-      const shippingPromo = ['free_shipping', 'shipping_discount'].includes(String(reviewPromo?.discountType || '').toLowerCase());
+      const shippingPromo = ['free_shipping', 'shipping_discount', 'fee_discount', 'fee_waiver'].includes(String(reviewPromo?.discountType || '').toLowerCase());
       const reviewDiscount = shippingPromo ? 0 : Math.round(Math.min(itemsSubtotal, Number(reviewPromo?.discountAmount || 0)) * 100) / 100;
-      const reviewEffectiveDeliveryFee = Math.max(0, courierDeliveryFee - (shippingPromo ? Math.round(Number(reviewPromo?.shippingSubsidy || 0) * 100) / 100 : 0));
-      const reviewPayableBeforeCredits = Math.max(0, itemsSubtotal - reviewDiscount) + freshChargeBreakdown.totalChargesAmount +
+      const feeReward = calculateFeeReward(reviewPromo,courierDeliveryFee,freshChargeBreakdown.totalChargesAmount);
+      const reviewEffectiveDeliveryFee = Math.max(0, courierDeliveryFee - (shippingPromo ? Math.round(Number(["fee_discount","fee_waiver"].includes(reviewPromo?.discountType || "") ? feeReward.shippingSubsidy : reviewPromo?.shippingSubsidy || 0) * 100) / 100 : 0));
+      const reviewPayableBeforeCredits = Math.max(0, itemsSubtotal - reviewDiscount) + freshChargeBreakdown.totalChargesAmount - feeReward.chargeSubsidy +
         (deliveryPaymentMethod === "upon_checkout" ? reviewEffectiveDeliveryFee : 0);
       const reviewCredits = Math.min(useStoreCredits ? (creditAmountInput === "max" ? Infinity : Math.max(0, Math.floor((Number(creditAmountInput) || 0) * 100) / 100)) : 0, availableStoreCredits, reviewPayableBeforeCredits);
       const reviewPayableNow = Math.max(0, reviewPayableBeforeCredits - reviewCredits);
@@ -2243,6 +2249,7 @@ export default function CheckoutModal({
               {/* Final Total & Applied Benefits */}
               <div className="border border-slate-200 rounded-none p-2.5 bg-slate-50 space-y-2">
                 {/* Promo Code Discount */}
+                {calculateFeeReward(appliedPromo,courierDeliveryFee,totalChargesAmount).chargeSubsidy > 0 && <div className="flex justify-between text-emerald-700"><span>Charges Discount</span><span>−{formatPHP(calculateFeeReward(appliedPromo,courierDeliveryFee,totalChargesAmount).chargeSubsidy)}</span></div>}
                 {appliedPromo && promoDiscountAmount > 0 && (
                   <div className="flex justify-between items-center text-xs font-mono text-emerald-700 pt-1 border-t border-gray-100">
                     <span className="font-medium flex items-center gap-1">

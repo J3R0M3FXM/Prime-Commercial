@@ -7,7 +7,7 @@ const originalFetch = globalThis.fetch;
 const fixture=await runtimeFixture();
 const calls = [];
 const requestTimes = [];
-let orderStatus = 'Pending';
+let orderStatus = 'Pending', orderUpdatedAt='2026-11-23';
 let throttledReads = 0;
 let throttleWrites = false;
 let throttlePosQuote = false;
@@ -35,11 +35,11 @@ globalThis.fetch = async (url, options = {}) => {
     const body={module:'endpoints/'+({__nativeReadBatch:'nativeReadBatch',__nativeRoutingConfig:'nativeRoutingConfig',getPosBootstrap:'nativePosBootstrap'}[name]||name),args:signed?.input || request,ctx:{initData:{user:{id:1085949511}},nativeRoute:signed?.nativeRoute}};
     calls.push(body);
     const result = value=>Response.json({ok:true,result:value});
-    if(body.module==='endpoints/nativeReadBatch') return result(body.args.calls.map(call=>({data:call.name==='manageOrders'?{orders:[{id:'order-1',status:orderStatus,updatedAt:'2026-11-23'}]}:{tickets:[]}})));
+    if(body.module==='endpoints/nativeReadBatch') return result(body.args.calls.map(call=>({data:call.name==='manageOrders'?{orders:[{id:'order-1',status:orderStatus,updatedAt:orderUpdatedAt}]}:{tickets:[]}})));
     if (body.module === 'endpoints/nativeRoutingConfig') return result({apiKey:'test-private-routing-key',warehouses:[{id:'origin',name:'Warehouse',latitude:16.4,longitude:120.59,isActive:true,isDefault:true}],couriers:[{id:'banded',name:'Courier',isActive:true,baseFare:10,timeBasedFeePerMinute:2,pricingBands:[{fromKm:0,toKm:5,ratePerKm:20},{fromKm:5,toKm:null,ratePerKm:15}]}]});
     if (throttlePosQuote && body.module === 'endpoints/createPosOrder' && body.args.action === 'quote') { throttlePosQuote = false; return Response.json({ ok: false, description: 'Too many requests: retry after 0' }, { status: 429 }); }
     if ((body.module === 'endpoints/manageOrders' && body.args.action === 'get' && throttledReads-- > 0) || (throttleWrites && body.module === 'endpoints/sendPosInvoice')) return Response.json({ ok: false, description: 'Too many requests: retry after 0' }, { status: 429 });
-    if (body.module === 'endpoints/manageOrders') return result({orders:[{id:'order-1',status:orderStatus,updatedAt:'2026-11-23'}]});
+    if (body.module === 'endpoints/manageOrders') return result({orders:[{id:'order-1',status:orderStatus,updatedAt:orderUpdatedAt}]});
     if (body.module === 'endpoints/manageSupportTickets') return result({tickets:[]});
     return result({success:true,invoice:{reference:'source-reference'}});
   }
@@ -147,11 +147,20 @@ try {
   orderStatus = 'Confirmed';
   await collect(); await collect();
   assert.equal(database.prepare('SELECT count(*) AS count FROM projection_notifications').get().count, 1);
+
+  for(let i=0;i<50;i++){orderUpdatedAt='maintenance-'+i;await collect();}
+  assert.equal(database.prepare('SELECT count(*) AS count FROM projection_notifications').get().count,1,'Fifty maintenance updates must not produce fifty alerts');
   const beforeNotifications = calls.length;
   const notificationResponse = await gateway.fetch(new Request('https://gateway.test/v1/notifications', { headers: { Authorization: 'Bearer verified-session' } }), env);
   assert.equal(notificationResponse.status, 200);
   assert.equal((await notificationResponse.json()).data.length, 1);
   assert.equal(calls.length, beforeNotifications, 'Phone notification polling must read the outbox without querying TGCloud');
+  const saved=database.prepare('SELECT title,body FROM projection_notifications').get();assert.match(saved.title,/order-1.*Confirmed/);assert.doesNotMatch(saved.body,/requires review/);
+  for(let i=0;i<50;i++)database.prepare('INSERT INTO projection_notifications VALUES(?,?,?,?,?,?,?)').run('burst-'+String(i).padStart(2,'0'),'order','burst-order','Order burst · Pending','Pending · Paid. Open Orders.',JSON.stringify({alertPolicy:2}),Date.now()+i);
+  database.prepare('INSERT INTO projection_notifications VALUES(?,?,?,?,?,?,?)').run('old-policy','order','legacy','Old','Requires review','{}',Date.now());
+  const compact=await (await gateway.fetch(new Request('https://gateway.test/v1/notifications',{headers:{Authorization:'Bearer verified-session'}}),env)).json();
+  assert.equal(compact.data.filter(row=>row.entityId==='burst-order').length,1,'One current notification per order');assert.ok(!compact.data.some(row=>row.id==='old-policy'),'Old generic notification backlog is suppressed');
+
   assert.ok(requestTimes.length>0,'Reads and writes use the deployed runtime without management pacing');
   database.close();
   console.log('PASS: native Admin authentication, operation allowlist, server-owned identity, trusted source execution and result contract.');

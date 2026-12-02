@@ -235,6 +235,18 @@ async function executeLiveCall(env, identity, name, input, readOnly) {
   return executeRuntime(env,identity,name,input,route,readOnly);
 }
 
+export function adminAlertState(kind, row) {
+  return JSON.stringify([String(row.status || ''), String(row.paymentStatus || ''),
+    kind === 'order' ? String(row.workflow?.stage || '') : String(typeof row.lastMessage === 'object' ? row.lastMessage?.id || row.lastMessage?.text || '' : row.lastMessage || '')]);
+}
+export function adminAlertText(kind, row) {
+  if (kind !== 'order') return {title:'Customer Support Update',body:'Ticket ' + (row.ticketNumber || row.id) + ': ' + (row.status || 'New customer message')};
+  const status=String(row.status || 'Pending'), payment=String(row.paymentStatus || 'Unpaid');
+  const action=/pending|review/i.test(status) ? 'Open Orders to review.' : /unpaid|adjustment/i.test(payment) ? 'Payment is awaiting verification.' : 'Order status changed.';
+  return {title:'Order ' + (row.orderNumber || row.id) + ' · ' + status,
+    body:status + ' · ' + payment + '. ' + action};
+}
+
 async function collectLiveAlerts(env) {
   if (!env.NATIVE_RUNTIME_SECRET || !env.ADMIN_DB) return;
   const adminIds = String(env.ADMIN_TELEGRAM_USER_IDS || '').split(',');
@@ -258,14 +270,16 @@ async function collectLiveAlerts(env) {
     const next = { ...signatures };
     for (const row of rows) {
       if (!row?.id) continue;
-      const signature = JSON.stringify([row.updatedAt, row.version, row.status, row.paymentStatus, row.lastMessage]);
+      const signature = adminAlertState(kind, row);
       next[row.id] = signature;
-      if (previous && signatures[row.id] !== signature) {
-        const version = await hmac('prime-alert-version', signature);
-        events.push([`${kind}:${row.id}:${version}`, kind, row.id,
-          kind === 'order' ? 'Order update' : 'Support update',
-          kind === 'order' ? `Order ${row.orderNumber || row.id} requires review.` : 'A customer support ticket has an update.',
-          JSON.stringify({ view: kind === 'order' ? 'orders' : 'support', orderId: kind === 'order' ? row.id : '' }), Date.now()]);
+      let legacy = false;
+      try { legacy = JSON.parse(signatures[row.id] || '[]').length === 5; } catch {}
+      // Timestamp/version-only maintenance updates are silent. Rebaseline legacy signatures once.
+      if (previous && !legacy && signatures[row.id] !== signature) {
+        const version = await hmac('prime-alert-version', signature + ':' + String(row.updatedAt || Date.now()));
+        const text = adminAlertText(kind,row);
+        events.push([`${kind}:${row.id}:${version}`, kind, row.id, text.title, text.body,
+          JSON.stringify({ alertPolicy:2, view: kind === 'order' ? 'orders' : 'support', orderId: kind === 'order' ? row.id : '' }), Date.now()]);
       }
     }
     for (let offset = 0; offset < events.length; offset += 10) {
@@ -319,7 +333,7 @@ async function applySyncBatch(env, payload) {
       return value && typeof value === 'object' ? JSON.stringify(value) : value == null ? null : value;
     });
     const entityId = String(row.id || row.order_id || row.key || '');
-    const previous = entityId ? await env.ADMIN_DB.prepare(`SELECT updated_at AS updatedAt FROM ${table} WHERE ${SYNC_KEYS[table] || 'id'} = ? LIMIT 1`).bind(entityId).first() : null;
+    const previous = entityId ? await env.ADMIN_DB.prepare(`SELECT * FROM ${table} WHERE ${SYNC_KEYS[table] || 'id'} = ? LIMIT 1`).bind(entityId).first() : null;
     const placeholders = columns.map(() => '?').join(',');
     const key = SYNC_KEYS[table] || 'id';
     const updates = columns.filter((column) => column !== key && !(table === 'media_assets' && column === 'content_base64' && !hasMediaContent)).map((column) => `${column}=excluded.${column}`).join(',');
@@ -327,13 +341,14 @@ async function applySyncBatch(env, payload) {
       ? `INSERT INTO ${table} (${columns.join(',')}) VALUES (${placeholders}) ON CONFLICT(${key}) DO UPDATE SET ${updates}`
       : `INSERT OR IGNORE INTO ${table} (${columns.join(',')}) VALUES (${placeholders})`;
     await env.ADMIN_DB.prepare(statement).bind(...values).run();
-    const changed = !previous || String(previous.updatedAt || '') !== String(row.updated_at || '');
+    const normalized = value => ({...value,paymentStatus:value?.payment_status,orderNumber:value?.order_number,lastMessage:value?.last_message});
+    const kind = table === 'orders' ? 'order' : 'support';
+    const changed = !previous || adminAlertState(kind,normalized(previous)) !== adminAlertState(kind,normalized({...previous,...row}));
     if (!env.NATIVE_RUNTIME_SECRET && changed && (table === 'orders' || table === 'support_tickets')) {
       const kind = table === 'orders' ? 'order' : 'support';
-      const title = table === 'orders' ? 'New order activity' : 'New support activity';
-      const body = table === 'orders' ? `Order ${row.order_number || entityId} requires review.` : `Support ticket ${entityId} was updated.`;
+      const {title,body}=adminAlertText(kind,normalized({...previous,...row}));
       await env.ADMIN_DB.prepare('INSERT OR IGNORE INTO projection_notifications (id,kind,entity_id,title,body,payload,created_at) VALUES (?,?,?,?,?,?,?)')
-        .bind(`${kind}:${entityId}:${row.updated_at || Date.now()}`, kind, entityId, title, body, JSON.stringify({ view: kind === 'order' ? 'orders' : 'support', orderId: kind === 'order' ? entityId : '' }), Date.now()).run();
+        .bind(`${kind}:${entityId}:${row.updated_at || Date.now()}`, kind, entityId, title, body, JSON.stringify({ alertPolicy:2, view: kind === 'order' ? 'orders' : 'support', orderId: kind === 'order' ? entityId : '' }), Date.now()).run();
     }
     imported += 1;
   }
@@ -507,7 +522,7 @@ export default {
       if (!env.ADMIN_DB) return json({ error: 'Admin database is not configured' }, 503);
       const since = Math.max(0, Number(url.searchParams.get('since') || 0) || 0);
       const after = String(url.searchParams.get('after') || '');
-      const result = await env.ADMIN_DB.prepare('SELECT id,kind,entity_id AS entityId,title,body,payload,created_at AS createdAt FROM projection_notifications WHERE created_at > ? OR (created_at = ? AND id > ?) ORDER BY created_at ASC,id ASC LIMIT 50').bind(since, since, after).all();
+      const result = await env.ADMIN_DB.prepare(`SELECT n.id,n.kind,n.entity_id AS entityId,n.title,n.body,n.payload,n.created_at AS createdAt FROM projection_notifications n WHERE (n.created_at > ? OR (n.created_at = ? AND n.id > ?)) AND n.created_at >= ? AND json_extract(n.payload,'$.alertPolicy')=2 AND NOT EXISTS (SELECT 1 FROM projection_notifications newer WHERE newer.kind=n.kind AND newer.entity_id=n.entity_id AND (newer.created_at>n.created_at OR (newer.created_at=n.created_at AND newer.id>n.id))) ORDER BY n.created_at ASC,n.id ASC LIMIT 50`).bind(since, since, after, Date.now()-10*60*1000).all();
       return json({ data: (result.results || []).map((row) => { try { row.payload = JSON.parse(row.payload || '{}'); } catch { row.payload = {}; } return row; }) });
     }
     if (url.pathname === '/v1/pos-invoice' && request.method === 'POST') {

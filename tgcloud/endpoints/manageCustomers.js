@@ -206,11 +206,41 @@ async function addCompensation(input, admin) {
   return result();
 }
 
+const reversalTrigger = `CREATE TRIGGER IF NOT EXISTS trg_admin_credit_reversal_v1
+AFTER INSERT ON point_transactions WHEN NEW.type = 'store_credit_reversal'
+BEGIN
+  UPDATE customers SET store_credits=round(coalesce(store_credits,0)+NEW.amount,2),updated_at=unixepoch()
+  WHERE id=NEW.user_id AND NEW.amount<0 AND coalesce(store_credits,0)>=-NEW.amount
+    AND EXISTS (SELECT 1 FROM point_transactions original WHERE original.id=substr(NEW.id,17)
+      AND original.user_id=NEW.user_id AND original.amount=-NEW.amount
+      AND original.type IN ('store_credit_compensation','store_credit_received','store_credit_refund'))
+    AND NOT EXISTS (SELECT 1 FROM point_transactions old WHERE old.id='credit-adjustment-'||substr(NEW.id,17));
+  SELECT CASE WHEN changes()<>1 THEN RAISE(ABORT,'Credit cannot be reversed: insufficient balance or already reversed') END;
+END`;
+async function reverseIssuedCredit(input,admin) {
+  const customerId=String(input.id || '').trim(), sourceId=String(input.transactionId || '').trim(), reason=String(input.reason || '').trim();
+  if(!customerId || !sourceId || sourceId.length>256 || !reason || reason.length>500) throw new EndpointError('Select an issued credit and enter a reversal reason.',{code:'INVALID_REVERSAL'});
+  const source=await db.get('SELECT id,user_id,type,amount FROM point_transactions WHERE id=:id',{':id':sourceId});
+  if(!source || source.user_id!==customerId || !['store_credit_compensation','store_credit_received','store_credit_refund'].includes(source.type) || !(Number(source.amount)>0)) throw new EndpointError('Only an issued positive credit belonging to this customer can be reversed.',{code:'INVALID_REVERSAL'});
+  const id='credit-reversal-'+sourceId;
+  const existing=()=>db.get('SELECT id FROM point_transactions WHERE id=:id OR id=:legacy',{':id':id,':legacy':'credit-adjustment-'+sourceId});
+  const result=async alreadyApplied=>{const row=await db.get('SELECT store_credits AS balance FROM customers WHERE id=:id',{':id':customerId});return {success:true,alreadyApplied,transactionId:id,sourceTransactionId:sourceId,customerId,amount:Number(source.amount),balance:Number(row?.balance)||0};};
+  if(await existing())return result(true);
+  const installed=()=>db.get("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_admin_credit_reversal_v1'");
+  if(!await installed()){try{await db.run(reversalTrigger);}catch(error){if(!await installed())throw error;}}
+  try{await db.run(`INSERT INTO point_transactions(id,user_id,type,amount,description,created_at)
+    VALUES(:id,:customer,'store_credit_reversal',:amount,:description,unixepoch())`,
+    {':id':id,':customer':customerId,':amount':-Number(source.amount),':description':'Admin credit reversal ['+String(admin.id)+'] of '+sourceId+': '+reason});}
+  catch(error){if(await existing())return result(true);if(String(error?.message || '').includes('Credit cannot be reversed'))throw new EndpointError('The available credit balance is too low to reverse this entry. Used or reserved credits cannot be removed.',{code:'BALANCE_TOO_LOW'});throw error;}
+  return result(false);
+}
+
 // ADMIN_COMPENSATION_END
 
 export default async function (input = {}, ctx) {
   const admin = await requireAdmin(ctx);
   const action = String(input.action || 'list');
+  if (action === 'reverseIssuedCredit') return reverseIssuedCredit(input,admin);
   if (action === 'addCompensation') return addCompensation(input, admin);
   if (action === 'posList') {
     // POS needs customer identity and credit balance, never order or device payloads.
@@ -241,14 +271,7 @@ export default async function (input = {}, ctx) {
     const adjustmentId = 'credit-adjustment-' + String(credit.id);
     const already = existing.find(tx => String(tx.id) === adjustmentId);
     if (already) return { success: true, alreadyApplied: true, customerId: order.customerId, amount };
-    const changed = await db.run(`UPDATE customers SET store_credits=coalesce(store_credits,0)-:amount, updated_at=unixepoch()
-      WHERE id=:customer_id AND coalesce(store_credits,0)>=:amount`, { ':customer_id': String(order.customerId), ':amount': amount });
-    if (!Number(changed?.rowsAffected)) throw new EndpointError('The customer balance is lower than the requested reversal.', { code: 'BALANCE_TOO_LOW' });
-    await db.run(`INSERT INTO point_transactions (id,user_id,type,amount,order_id,description,created_at)
-      VALUES (:id,:user_id,'store_credit_adjustment',:amount,:order_id,:description,unixepoch())`,
-      { ':id': adjustmentId, ':user_id': String(order.customerId), ':amount': -amount, ':order_id': orderId,
-        ':description': 'Admin reversal: ' + reason });
-    return { success: true, alreadyApplied: false, customerId: order.customerId, amount };
+    return reverseIssuedCredit({id:order.customerId,transactionId:credit.id,reason},admin);
   }
   if (action === 'list') {
     // Keep receipt/OCR/device blobs outside the list query and SDK serialization.
@@ -301,6 +324,7 @@ export default async function (input = {}, ctx) {
     .orderBy(desc(pointTransactions.createdAt)).limit(2000).all();
   dossier.storeCreditTransactions = customerTransactions
     .filter(tx => String(tx.type || '').startsWith('store_credit_')).slice(0, 200).map(tx => ({
+    reversed: customerTransactions.some(item => String(item.id) === 'credit-reversal-'+String(tx.id) || String(item.id) === 'credit-adjustment-'+String(tx.id)),
     id: String(tx.id || ''), type: String(tx.type || ''), amount: num(tx.amount),
     orderId: String(tx.orderId || ''), description: String(tx.description || ''), createdAt: iso(tx.createdAt),
   }));

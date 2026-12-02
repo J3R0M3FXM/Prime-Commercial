@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {calculatePromoDiscount,addFreeProductToCart} from '../tgcloud/lib/promos.js';
+import {calculatePromoDiscount,addFreeProductToCart,calculateFeeReward,promoGiftItems,discountChargeLines} from '../tgcloud/lib/promos.js';
 import {calculateChargesBreakdown} from '../tgcloud/lib/charges.js';
 const sqlite=new DatabaseSync(':memory:');sqlite.exec("CREATE TABLE couriers(id TEXT,is_active INTEGER);INSERT INTO couriers VALUES('rider',1)");
 class EndpointError extends Error{constructor(message,options){super(message);this.code=options?.code;}}
@@ -19,7 +19,7 @@ assert.equal((await quotes.readDeliveryQuote(quoted.deliveryQuoteId,'111',14.5,1
 for(const args of [[quoted.deliveryQuoteId,'999',14.5,121,'rider'],[quoted.deliveryQuoteId,'111',14.6,121,'rider']])await assert.rejects(quotes.readDeliveryQuote(...args),{code:'DELIVERY_QUOTE_EXPIRED'});
 await assert.rejects(quotes.readDeliveryQuote(quoted.deliveryQuoteId,'111',14.5,121,'other'),{code:'COURIER_OUTSIDE_COVERAGE'});
 let freshCalls=0,currentPromo=null;
-const deps={db,EndpointError,eq:()=>null,asc:x=>x,desc:x=>x,systemSettings:{},orders:'orders',chargeTable:'charges',customers:'customers',...quotes,
+const deps={calculateFeeReward,promoGiftItems,discountChargeLines,db,EndpointError,eq:()=>null,asc:x=>x,desc:x=>x,systemSettings:{},orders:'orders',chargeTable:'charges',customers:'customers',...quotes,
 quoteDelivery:async()=>{freshCalls++;return {...original,fee:147};},canonicalizeOrderItems:async items=>({subtotal:1000,itemQuantity:1,items:[{id:items[0].productId,productId:items[0].productId,variantId:'default',price:1000,quantity:1}],reservations:[]}),publicMediaReference:async value=>value||'',calculateCustomerTier:()=>({tier:'Silver'}),calculateOrderRewardPoints:()=>5,calculateChargesBreakdown,resolveTrustedFingerprint:()=>({}),addFreeProductToCart,validatePromo:async()=>({valid:true,code:'SAVE',promoId:'promo',...currentPromo,discountAmount:calculatePromoDiscount(currentPromo,1000,140).discount,shippingSubsidy:calculatePromoDiscount(currentPromo,1000,140).shippingSubsidy})};
 const {makeCanonicalSnapshot,sanitizedRequest}=load('tgcloud/endpoints/createOrder.js',['makeCanonicalSnapshot','sanitizedRequest'],deps);
 const customer={id:'customer',tgUserId:'111',storeCredits:30};

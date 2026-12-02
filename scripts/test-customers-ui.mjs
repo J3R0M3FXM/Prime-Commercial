@@ -8,7 +8,7 @@ process.on('uncaughtException',error=>{console.error(error.name+': '+error.messa
 const dom=new JSDOM('<div id="root"></div>',{url:'https://local.example/admin'}),require=createRequire(import.meta.url);
 for(const key of ['window','document','navigator','HTMLElement','HTMLInputElement','HTMLTextAreaElement','Event','MouseEvent','localStorage'])Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true});
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-const calls=[];let fail=false,failDetail=false,balance=50;
+const calls=[];let fail=false,failDetail=false,balance=50,reversed=false;
 const security={devices:[{id:'device-1',installationId:'DEV_testinstallation',fingerprintId:'fingerprint-1',riskScore:25,trustStatus:'observed',firstSeenAt:100,lastSeenAt:200,metadata:{osName:'Android',browserName:'Chrome',fingerprintStatus:'available'}}],sessions:[{id:'session-1',deviceId:'device-1',firstSeenAt:100,lastSeenAt:200,riskScore:25,riskReasons:['Signals Shared With Another Account'],reportedIp:'1.1.1.1',ipSource:'Browser Reported'}],events:[],sharedAccounts:[{customerId:'other',name:'Other customer'}],retentionDays:90,preciseCoordinatesStored:false,serverIpAvailable:false};
 globalThis.__customersBridge=async(name,input)=>{
  calls.push({name,input});
@@ -16,7 +16,8 @@ globalThis.__customersBridge=async(name,input)=>{
  if(name==='manageDeviceSecurity'&&input.action==='staffDetail')return security;
  if(input.action==='list'){if(fail)throw Error('Connection interrupted');return [{id:'visitor',tgName:'Visitor',primeMemberId:''},{id:'member',tgName:'Member',primeMemberId:'ABC123'}];}
  if(input.action==='detail'&&failDetail)throw Error('Detailed evidence unavailable');
- if(input.action==='detail')return {id:input.id,tgName:input.id==='visitor'?'Visitor':'Member',storeCredits:balance,points:12,orders:[{id:'older',orderNumber:'OLD-ORDER',status:'Completed',totalAmount:100}],fingerprints:[{installationId:'DEV_testinstallation',deviceFingerprintId:'older-fingerprint',platform:'Android',firstSeen:'2026-11-01',lastSeen:'2026-11-02'}]};
+ if(input.action==='detail')return {id:input.id,tgName:input.id==='visitor'?'Visitor':'Member',storeCreditTransactions:[{id:'issued-1',type:'store_credit_compensation',amount:10,description:'Issued credit',reversed}],storeCredits:balance,points:12,orders:[{id:'older',orderNumber:'OLD-ORDER',status:'Completed',totalAmount:100}],fingerprints:[{installationId:'DEV_testinstallation',deviceFingerprintId:'older-fingerprint',platform:'Android',firstSeen:'2026-11-01',lastSeen:'2026-11-02'}]};
+ if(input.action==='reverseIssuedCredit'){assert.equal(input.transactionId,'issued-1');assert.ok(input.reason);balance-=10;reversed=true;return {balance,amount:10};}
  if(input.action==='addCompensation'){balance+=input.amount;return {balance,transactionId:'compensation-1',amount:input.amount,description:input.reason};}
  throw Error('Unexpected request '+name+' '+input.action);
 };
@@ -58,5 +59,16 @@ await act(async()=>document.querySelector('[aria-label="Back to customers"]').cl
 fail=true;await act(async()=>document.querySelector('[aria-label="Refresh customers"]').click());assert.match(document.querySelector('[role="alert"]').textContent,/Connection interrupted/);assert.equal(document.querySelectorAll('button.serverless-record').length,2);
 fail=false;await act(async()=>document.querySelector('[aria-label="Refresh customers"]').click());assert.equal(document.querySelector('[role="alert"]'),null);
 const css=readFileSync('app/components/account-modal.css','utf8');assert.match(css,/prime-account--staff \.prime-account__tabs[^}]*grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
+
+await act(async()=>document.querySelector('button.serverless-record').click());
+await click('Staff Tools');
+await click('Reverse Credit');
+assert.ok([...document.querySelectorAll('button')].find(node=>node.textContent==='Confirm Reversal').disabled);
+const reversalReason=document.querySelector('[aria-label="Credit Reversal Reason"]');
+await act(async()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(reversalReason,'Issued by mistake');reversalReason.dispatchEvent(new Event('input',{bubbles:true}));});
+await click('Confirm Reversal');
+assert.equal(calls.filter(call=>call.input.action==='reverseIssuedCredit').length,1);
+assert.ok(document.body.textContent.includes('Reversed'));
+console.log('PASS: rendered credit reversal reason, confirmation, real payload and refreshed audit status.');
 await act(async()=>root.unmount());dom.window.close();
 console.log('PASS: single shared Account profile, staff-only security flags and audit tools, lazy scoped evidence, compensation balance refresh and list recovery.');

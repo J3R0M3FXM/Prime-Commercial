@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import * as promoMath from '../tgcloud/lib/promos.js';
 import { orderDeliveryPaymentMethod } from '../tgcloud/lib/order-delivery-payment.js';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -42,12 +43,12 @@ const canonical=load('tgcloud/lib/orders.js',['canonicalizeOrderItems'],{inArray
 const charges=load('tgcloud/lib/charges.js',['calculateChargesBreakdown','normalizeCharge']);
 const credits=load('tgcloud/lib/credits.js',['reserveStoreCredits','finalizeStoreCredits','compensateStoreCredits']);
 const loyalty=load('tgcloud/lib/loyalty.js',['calculateCustomerTier','calculateOrderRewardPoints']);
-const pricing=load('tgcloud/lib/pos-pricing.js',['pricePosSale'],{...canonical,...charges,...loyalty,eq,asc:x=>x,charges:table('charges'),customers:table('customers'),orders:table('orders'),resolveTrustedFingerprint:()=>({})});
+const pricing=load('tgcloud/lib/pos-pricing.js',['pricePosSale'],{...promoMath,...canonical,...charges,...loyalty,eq,asc:x=>x,charges:table('charges'),customers:table('customers'),orders:table('orders'),resolveTrustedFingerprint:()=>({})});
 const invoiceRefunds=load('tgcloud/lib/pos-invoice-refunds.js',['ensurePosInvoiceRefunds']);
 await invoiceRefunds.ensurePosInvoiceRefunds();
 await invoiceRefunds.ensurePosInvoiceRefunds(); // Repeated saves must skip no-op trigger writes.
 const deps={...invoiceRefunds,orderDeliveryPaymentMethod,...credits,...pricing,...operations,releasePromoClaim:async()=>{},...inventory,...canonical,...charges,eq,asc:x=>x,orders:table('orders'),customers:table('customers'),charges:table('charges'),couriers:table('couriers'),requireAdmin:async ctx=>{if(!ctx?.staff)throw new EndpointError('Staff required',{code:'ADMIN_REQUIRED'});return {id:ctx.staff};},notifyAdminOrderCreated:async()=>{},notifyPosOrderCreated:async()=>{}};
-const ratePricing=load('tgcloud/lib/pos-pricing.js',['pricePosSale'],{...canonical,...charges,...loyalty,eq,asc:x=>x,charges:table('charges'),customers:table('customers'),orders:table('orders'),resolveTrustedFingerprint:()=>({}),quoteDelivery:async()=>({fee:40,courier:{id:'courier'}}),validatePromo:async()=>({valid:true,promoId:'voucher',code:'SAVE',discountType:'fixed',discountAmount:10})});
+const ratePricing=load('tgcloud/lib/pos-pricing.js',['pricePosSale'],{...promoMath,...canonical,...charges,...loyalty,eq,asc:x=>x,charges:table('charges'),customers:table('customers'),orders:table('orders'),resolveTrustedFingerprint:()=>({}),quoteDelivery:async()=>({fee:40,courier:{id:'courier'}}),validatePromo:async()=>({valid:true,promoId:'voucher',code:'SAVE',discountType:'fixed',discountAmount:10})});
 sqlite.exec("INSERT INTO charges(id,name,type,rate,is_active,description) VALUES('extra','Packing','fixed',5,1,'{\"isDefault\":false}')");
 const priced=await ratePricing.pricePosSale({mode:'delivery',customerId:'customer',items:[{productId:'multi',quantity:2}],chargeIds:['extra','extra'],manualCharges:[{name:'Handling',amount:10,type:'percentage'}],promoCode:'SAVE',discountMode:'percentage',discountValue:10,storeCreditsUsed:20,deliveryPaymentMethod:'upon_delivery'});
 assert.equal(priced.chargeResult.totalChargesAmount,15,'Selected configured charges are deduplicated; percentages use items subtotal');
@@ -155,6 +156,16 @@ assert.equal(sqlite.prepare("SELECT received_transfer_balance r FROM customers W
 sqlite.prepare("UPDATE orders SET status='Cancelled' WHERE id=?").run(invoiceSale.id);
 assert.equal(sqlite.prepare("SELECT store_credits n FROM customers WHERE id='customer'").get().n,beforeInvoice.n,'Cancellation retries never refund twice');
 console.log('PASS: unpaid POS invoice status, canonical retry, configured tender, exact Store Credit return and cancellation idempotency.');
+for(const method of ['upon_checkout','upon_delivery']) {
+ const base={mode:'delivery',customerId:'customer',items:[{productId:'multi',quantity:2}],manualCharges:[{name:'Handling',amount:10,type:'fixed'}],deliveryPaymentMethod:method};
+ const waived=await ratePricing.pricePosSale({...base,staffFeeMode:'waiver',staffFeeTarget:'both'});
+ assert.equal(waived.staffFeeShippingSubsidy,40);assert.equal(waived.staffFeeChargeSubsidy,10);assert.equal(waived.total,100);assert.equal(waived.payableOnDelivery,0);assert.equal(waived.chargeResult.computedCharges[0].computedAmount,0);
+ const reduced=await ratePricing.pricePosSale({...base,staffFeeMode:'fixed',staffFeeTarget:'both',staffFeeValue:45});assert.equal(reduced.total,105);assert.equal(reduced.staffFeeShippingSubsidy,40);assert.equal(reduced.staffFeeChargeSubsidy,5);
+ const percent=await ratePricing.pricePosSale({...base,staffFeeMode:'percentage',staffFeeTarget:'charges',staffFeeValue:50});assert.equal(percent.total,145);assert.equal(percent.staffFeeShippingSubsidy,0);assert.equal(percent.staffFeeChargeSubsidy,5);
+ await assert.rejects(ratePricing.pricePosSale({...base,staffFeeMode:'percentage',staffFeeTarget:'charges',staffFeeValue:101}),/Invalid fee discount/);
+}
+console.log('PASS: POS direct fee waiver, fixed/shared cap, percentage, delivery payment timing and invalid values.');
+
 sqlite.close();
 
 const bundled=await build({input:'lib/pos-checkout-attempt.ts',write:false,platform:'node',output:{format:'esm'}});

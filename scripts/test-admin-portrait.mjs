@@ -89,7 +89,7 @@ const schedule=JSON.parse(save.input.description);assert.deepEqual(schedule.days
 await act(async()=>root.render(createElement(rules,{key:'promos',mode:'promos',onBack(){}})));
 assert.ok([...document.querySelectorAll('button')].some(button=>button.textContent.trim()==='Voucher'),'Saved promotions expose a voucher preview');
 await act(async()=>[...document.querySelectorAll('header button')].find(button=>button.textContent.trim()==='Add').click());
-await act(async()=>[...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Generate Voucher Code').click());
+await act(async()=>[...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Generate Code').click());
 assert.match(document.querySelector('.rules-dialog input[maxlength="80"]').value,/^PRIME-[0-9A-F]{16}$/);
 assert.equal(calls.filter(call=>call.name==='managePromos'&&call.input.action!=='list').length,0,'Generating a draft code must not save or alter a promotion');
 
