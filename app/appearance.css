@@ -8,8 +8,15 @@ html[data-prime-theme="dark"] #mobile-portrait-viewport .prime-shopfront-shell,
 html[data-prime-theme="dark"] #mobile-portrait-viewport.admin-viewport .prime-admin-app > :is(.admin-shell,.serverless-admin-panel,.secretary-configurator),
 html[data-prime-personalized="true"] #mobile-portrait-viewport,
 html[data-prime-personalized="true"] #mobile-portrait-viewport .prime-shopfront-shell {background:var(--prime-surface)!important;color:var(--prime-text);}
-html[data-prime-theme="dark"] #mobile-portrait-viewport :is(.prime-shopfront-global-header,.prime-admin-global-header,.command-fixed-header) .prime-identity-header,
-html[data-prime-personalized="true"] #mobile-portrait-viewport :is(.prime-shopfront-global-header,.prime-admin-global-header,.command-fixed-header) .prime-identity-header {background:var(--prime-raised)!important;color:var(--prime-text)!important;}
+html[data-prime-theme="dark"] #mobile-portrait-viewport .prime-identity-header,
+html[data-prime-personalized="true"] #mobile-portrait-viewport .prime-identity-header,
+html[data-prime-theme="dark"] #system-wide-proprietary-footer,
+html[data-prime-personalized="true"] #system-wide-proprietary-footer {
+  background:linear-gradient(color-mix(in srgb, var(--prime-raised) 92%, transparent),color-mix(in srgb, var(--prime-raised) 92%, transparent)),url('/prime-shell-art.png') center / 100% 100% no-repeat!important;
+  color:var(--prime-text)!important;
+}
+html[data-prime-theme="dark"] #system-wide-proprietary-footer .prime-system-footer__text,
+html[data-prime-personalized="true"] #system-wide-proprietary-footer .prime-system-footer__text {color:var(--prime-text)!important;}
 /* Recolor only the transparent monochrome brand marks, never product/media images. */
 html[data-prime-theme="dark"] #mobile-portrait-viewport .prime-identity-header__logo,
 html[data-prime-theme="dark"] .prime-splash-footer-brand {
