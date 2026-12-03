@@ -131,6 +131,7 @@ run('node', ['scripts/test-asset-library.mjs'], 'Assets picker and storage integ
 run('node', ['scripts/test-device-security-ui.mjs'], 'device security customer and staff controls');
 run('node', ['scripts/test-r2-upload-limit.mjs'], '200 MiB R2 upload and offline boundaries');
 run('node', ['scripts/test-media.mjs'], 'media upload/gallery/offline/playlist safety');
+run('node', ['scripts/test-maya-webhook.mjs'], 'Maya onboarding webhook receipt safety');
 run('node', ['scripts/test-secretary-ui.mjs'], 'Secretary configurator layout/navigation/save regressions');
 run('node', ['scripts/test-secretary-broadcast.mjs'], 'Secretary broadcast authorization and duplicate-send safety');
 run('node', ['--experimental-vm-modules', 'scripts/test-secretary-channel.mjs'], 'Secretary channel routing, isolation, cooldown and pause/resume');
