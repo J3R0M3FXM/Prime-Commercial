@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'equalizer-android/**'
+      - '.github/workflows/build-equalizer-apk.yml'
 
 jobs:
   build:
