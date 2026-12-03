@@ -20,6 +20,14 @@ These tools are sandbox-only. They do not create payments, change storefront met
 
 ## Application fields
 
+## Isolated hosted sandbox test page
+
+Run `node scripts/prepare-maya-sandbox-test.mjs` in Sandbox with the private local sandbox credentials to create PHP 1 test sessions for both products. No real order or inventory mutation occurs. The command stores identifiers and hosted URLs (no API keys) in private `maya-sandbox-test.json`, outside Git, and prints an unlisted test-page URL. After validating/promoting the Worker, deploy from Checkout with `python cloudflare/prime-maya/deploy.py`. The page exposes only the prepared sessions, never a public payment-creation API. Links expire locally after 55 minutes; regenerate and redeploy for a new test run.
+
+The page returns customers to itself for every hosted outcome, looks up receipt statuses only for its configured sandbox payment IDs, and never interprets return-query parameters as payment confirmation. Notification text is escaped, caching/referrers/indexing are disabled, and hosted links allow only Maya sandbox domains. Its sandbox wallet credentials are Maya's published fixtures, not the merchant's API keys. Completion and actual webhook delivery require testing on Maya's hosted page. The storefront and APK are unchanged and production settlement remains disabled.
+
+## Merchant application details
+
 Application name: **Prime Checkout** (Maya Checkout) or **Prime Pay with Maya** (Pay with Maya).
 
 Description: Online payments for Prime customers with payment-status notifications.
