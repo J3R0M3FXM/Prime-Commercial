@@ -1,3 +1,5 @@
+> Historical migration inventory. The implementation-status statements below describe October 2026, not the deployed release. See [Current Capability Inventory](CURRENT_CAPABILITY_INVENTORY.md) for current status.
+
 # Telegram Serverless route parity inventory
 
 Date: 2026-10-17

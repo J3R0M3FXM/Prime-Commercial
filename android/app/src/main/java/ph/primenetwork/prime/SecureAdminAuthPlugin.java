@@ -14,6 +14,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import com.getcapacitor.PluginMethod;
 
 import java.nio.charset.StandardCharsets;
@@ -28,7 +30,9 @@ import ph.primenetwork.prime.smsbridge.BridgeStore;
 import ph.primenetwork.prime.smsbridge.ListenerService;
 import ph.primenetwork.prime.smsbridge.SyncJob;
 
-@CapacitorPlugin(name = "SecureAdminAuth")
+@CapacitorPlugin(name = "SecureAdminAuth", permissions = {
+    @Permission(alias = "sms", strings = {android.Manifest.permission.RECEIVE_SMS})
+})
 public class SecureAdminAuthPlugin extends Plugin {
     private static final String KEY_ALIAS = "prime_admin_session_v1";
     private static final String PREFS = "prime_secure_admin";
@@ -83,8 +87,21 @@ public class SecureAdminAuthPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void startAdminAlerts(PluginCall call) {
+        try (BridgeStore store = new BridgeStore(getContext())) {
+            if (readStoredSession(getContext()).isEmpty()) throw new Exception("Sign in before enabling Admin alerts.");
+            store.prefs().edit().putBoolean("adminAlertsEnabled", true).commit();
+            ListenerService.start(getContext());
+            call.resolve();
+        } catch (Exception error) { call.reject(error.getMessage(), error); }
+    }
+
+    @PluginMethod
     public void clear(PluginCall call) {
         getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+        try (BridgeStore store = new BridgeStore(getContext())) {
+            store.prefs().edit().putBoolean("adminAlertsEnabled", false).commit();
+        }
         call.resolve();
     }
 
@@ -115,20 +132,28 @@ public class SecureAdminAuthPlugin extends Plugin {
 
     @PluginMethod
     public void pauseSms(PluginCall call) {
-        try (BridgeStore store = new BridgeStore(getContext())) { store.prefs().edit().putBoolean("enabled", false).commit(); ListenerService.stop(getContext()); store.status("Forwarding paused."); call.resolve(); }
+        try (BridgeStore store = new BridgeStore(getContext())) { store.prefs().edit().putBoolean("enabled", false).commit(); ListenerService.start(getContext()); store.status("Forwarding paused."); call.resolve(); }
         catch (Exception error) { call.reject("Could not pause SMS forwarding.", error); }
     }
 
     @PluginMethod
     public void enableSms(PluginCall call) {
         if (getContext().checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            call.reject("Grant SMS permission in Android before enabling forwarding."); return;
+            requestPermissionForAlias("sms", call, "smsPermissionResult"); return;
         }
         try (BridgeStore store = new BridgeStore(getContext())) {
             if (!store.paired()) throw new Exception("Pair this payment phone first.");
             store.prefs().edit().putBoolean("enabled", true).commit(); ListenerService.start(getContext()); SyncJob.schedule(getContext());
             store.status("Enabled. Only new matching MayaBiz confirmations are forwarded."); call.resolve();
         } catch (Exception error) { call.reject(error.getMessage(), error); }
+    }
+
+    @PermissionCallback
+    private void smsPermissionResult(PluginCall call) {
+        if (getContext().checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            call.reject("SMS permission is required to receive payment confirmations."); return;
+        }
+        enableSms(call);
     }
 
     @PluginMethod
@@ -150,6 +175,42 @@ public class SecureAdminAuthPlugin extends Plugin {
     private void unlockResult(PluginCall call, ActivityResult result) {
         if (result.getResultCode() == Activity.RESULT_OK) call.resolve();
         else call.reject("Device authentication was cancelled.");
+    }
+
+    @PluginMethod
+    public void saveSupportAttachment(PluginCall call) {
+        String name = call.getString("name", "attachment.txt");
+        String type = call.getString("contentType", "");
+        String data = call.getString("data", "");
+        if (!java.util.Arrays.asList("image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf", "text/plain", "video/mp4", "text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").contains(type)
+            || data.isEmpty() || data.length() > 6990508 || !data.matches("[A-Za-z0-9+/]+={0,2}")) {
+            call.reject("Invalid support attachment."); return;
+        }
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(type);
+        intent.putExtra(Intent.EXTRA_TITLE, name.replaceAll("[\\\\/\\x00-\\x1f]", "_"));
+        startActivityForResult(call, intent, "supportAttachmentDestination");
+    }
+
+    @ActivityCallback
+    private void supportAttachmentDestination(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            call.reject("Saving was cancelled. The attachment is still available."); return;
+        }
+        android.net.Uri destination = result.getData().getData();
+        getBridge().execute(() -> {
+            try {
+                byte[] bytes = android.util.Base64.decode(call.getString("data", ""), android.util.Base64.DEFAULT);
+                if (bytes.length < 1 || bytes.length > 5 * 1024 * 1024) throw new Exception("Invalid attachment size.");
+                try (java.io.OutputStream output = getContext().getContentResolver().openOutputStream(destination, "w")) {
+                    if (output == null) throw new Exception("The selected file could not be opened.");
+                    output.write(bytes);
+                }
+                call.resolve();
+            } catch (Exception error) { call.reject("Attachment could not be saved. Retry.", error); }
+        });
     }
 
     private SecretKey getOrCreateKey() throws Exception {

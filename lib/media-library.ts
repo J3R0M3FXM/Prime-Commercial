@@ -208,7 +208,7 @@ export async function saveOfflineMedia(
     new TransformStream({
       transform(chunk, controller) {
         size += chunk.byteLength;
-        if (size > 150 * 1024 * 1024)
+        if (size > 200 * 1024 * 1024)
           throw new Error("Video exceeds the offline storage limit.");
         controller.enqueue(chunk);
       },

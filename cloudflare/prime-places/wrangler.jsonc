@@ -1,0 +1,19 @@
+{
+  "name": "prime-places",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-03",
+  "d1_databases": [
+    {
+      "binding": "PLACES_DB",
+      "database_name": "prime-places-luzon-20261203",
+      "database_id": "61e0f30a-b986-499f-a6c4-4724e63706cf",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "DATA_BUCKET",
+      "bucket_name": "prime-places-data"
+    }
+  ]
+}

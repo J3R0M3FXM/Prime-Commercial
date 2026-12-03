@@ -1,6 +1,6 @@
 import { api, db, EndpointError } from 'sdk';
 import { requireAdmin } from '../lib/auth.js';
-import { resolveSecretaryPhoto } from '../lib/secretary-media.js';
+import { resolveSecretaryPhoto } from '../lib/telegram-automation.js';
 
 function invalid(message) { throw new EndpointError(message, { code: 'INVALID_BROADCAST' }); }
 function https(value) {

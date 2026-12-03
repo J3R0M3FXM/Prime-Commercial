@@ -12,6 +12,65 @@ async function getTomTomKey() {
   return key;
 }
 
+// Search the private Luzon index before consuming any third-party lookup quota.
+async function primePlacesSuggestions(input) {
+  const text = String(input?.text || '').trim();
+  if (text.length < 3 || text.length > 240) throw new EndpointError('Enter a search between 3 and 240 characters.', { code: 'INVALID_INPUT' });
+  try {
+    const row = await db.select({ value: systemSettings.value }).from(systemSettings).where(eq(systemSettings.key, 'prime_places_config')).get();
+    const config = row?.value;
+    if (!config || typeof config !== 'object' || config.enabled !== true || !config.apiKey) return null;
+    // Fixed service origin prevents a database setting from becoming an arbitrary fetch proxy.
+    const url = 'https://prime-places.jerome-businessplatform.workers.dev/search?' + qs({
+      q: text, kind: input?.action === 'businessAutocomplete' ? 'business' : 'all',
+      ...(input?.lat != null && input?.lon != null && Number.isFinite(Number(input.lat)) && Number.isFinite(Number(input.lon)) ? {lat:Number(input.lat),lon:Number(input.lon)} : {}),
+    });
+    const response = await fetch(url, {headers:{Authorization:'Bearer ' + config.apiKey}});
+    if (!response.ok) return null;
+    const body = await response.json();
+    const results = Array.isArray(body?.results) ? body.results.filter(item => item?.provider === 'PRIME Places' &&
+      typeof item.formatted === 'string' && item.formatted.length <= 1500 && item.lat != null && item.lon != null &&
+      Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon)) && Number(item.lat) >= 7 && Number(item.lat) <= 22 && Number(item.lon) >= 112 && Number(item.lon) <= 127).slice(0,8) : [];
+    return results.length ? { results, attribution: '© OpenStreetMap contributors', attributionUrl: 'https://www.openstreetmap.org/copyright', datasetUrl: 'https://prime-places.jerome-businessplatform.workers.dev/data/luzon.jsonl.gz' } : null;
+  } catch { return null; }
+}
+
+// Explicit business searches use a server-held key; ordinary addresses stay on TomTom.
+async function businessSuggestions(input, telegramId) {
+  const text = String(input?.text || '').trim();
+  if (text.length < 3 || text.length > 240) throw new EndpointError('Enter a business name between 3 and 240 characters.', { code: 'INVALID_INPUT' });
+  const row = await db.select({ value: systemSettings.value }).from(systemSettings).where(eq(systemSettings.key, 'openwebninja_api_key')).get();
+  const key = typeof row?.value === 'string' ? row.value.trim() : String(row?.value?.apiKey || '').trim();
+  if (!key) return null;
+  const lat = Number(input?.lat), lon = Number(input?.lon);
+  const biased = input?.lat != null && input?.lon != null && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+  const cacheKey = JSON.stringify([text.toLowerCase(), biased ? lat.toFixed(2) : '', biased ? lon.toFixed(2) : '']);
+  try {
+    await db.run('CREATE TABLE IF NOT EXISTS business_address_lookup_cache (cache_key TEXT PRIMARY KEY,response_json TEXT NOT NULL,expires_at INTEGER NOT NULL)');
+    await db.run('DELETE FROM business_address_lookup_cache WHERE expires_at<=unixepoch()');
+    const cached = await db.get('SELECT response_json AS responseJson FROM business_address_lookup_cache WHERE cache_key=:key AND expires_at>unixepoch()', { ':key': cacheKey });
+    if (cached) return JSON.parse(cached.responseJson);
+    // Limit provider traffic per verified identity, including requests from multiple devices.
+    const slot = await db.run("INSERT OR IGNORE INTO business_address_lookup_cache VALUES (:key,'null',unixepoch()+2) RETURNING cache_key", { ':key': 'rate:' + telegramId });
+    if (slot.rowsAffected !== 1) return null;
+    const params = { query: text, region: 'ph', language: 'en', ...(biased ? { coordinates: `${lat},${lon}` } : {}) };
+    const response = await fetch('https://api.openwebninja.com/local-business-data/autocomplete?' + qs(params), { headers: { 'X-API-Key': key } });
+    if (!response.ok) return null;
+    const body = await response.json();
+    if (!Array.isArray(body?.data)) return null;
+    const results = body.data.filter(item => item?.type === 'place' && String(item.country || '').toUpperCase() === 'PH' &&
+      item.latitude != null && item.longitude != null && Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude)) &&
+      Math.abs(Number(item.latitude)) <= 90 && Math.abs(Number(item.longitude)) <= 180 && String(item.main_text || '').trim())
+      .slice(0, 8).map(item => ({ name: String(item.main_text), formatted: String(item.description || [item.main_text, item.secondary_text].filter(Boolean).join(', ')),
+        address_line1: String(item.main_text), address_line2: String(item.secondary_text || ''), lat: Number(item.latitude), lon: Number(item.longitude),
+        place_id: String(item.place_id || ''), result_type: 'Business', building: String(item.main_text), provider: 'OpenWebNinja' }));
+    if (!results.length) return null;
+    await db.run('INSERT OR REPLACE INTO business_address_lookup_cache VALUES (:key,:response,unixepoch()+1800)', { ':key': cacheKey, ':response': JSON.stringify(results) });
+    await db.run('DELETE FROM business_address_lookup_cache WHERE cache_key IN (SELECT cache_key FROM business_address_lookup_cache ORDER BY expires_at DESC LIMIT -1 OFFSET 256)');
+    return results;
+  } catch { return null; } // Quota, timeout or cache failure preserves existing address lookup.
+}
+
 function qs(values) { return Object.entries(values).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(String(v))).join('&'); }
 
 function searchItem(item) {
@@ -38,7 +97,17 @@ export default async function (input, ctx) {
   const telegramId = ctx?.initData?.user?.id == null ? '' : String(ctx.initData.user.id);
   const isCustomer = /^[0-9]+$/.test(telegramId) && await db.select({ id: customers.id }).from(customers).where(eq(customers.tgUserId, telegramId)).get();
   if (!isCustomer && !(await isAdminUser(ctx))) throw new EndpointError('Open the Mini App with your Telegram account before looking up an address.', { code: 'AUTH_REQUIRED' });
-  const action = String(input?.action || ''); const key = await getTomTomKey(); let url;
+  let action = String(input?.action || '');
+  if (action === 'autocomplete' || action === 'businessAutocomplete') {
+    const local = await primePlacesSuggestions(input);
+    if (local) return local;
+  }
+  if (action === 'businessAutocomplete') {
+    const results = await businessSuggestions(input, telegramId);
+    if (results) return { results };
+    action = 'autocomplete';
+  }
+  const key = await getTomTomKey(); let url;
   if (action === 'autocomplete' || action === 'validate') {
     const text = String(input?.text || input?.address || '').trim(); if (text.length < 3 || text.length > 240) throw new EndpointError('Enter an address between 3 and 240 characters.', { code: 'INVALID_INPUT' });
     const params = { key, countrySet: 'PH', limit: action === 'validate' ? 1 : 8, typeahead: action === 'autocomplete' ? 'true' : 'false', language: 'en-US' };

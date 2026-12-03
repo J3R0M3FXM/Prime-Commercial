@@ -1,3 +1,5 @@
+import { PRIME_DOCUMENT_LOGO, loadDocumentArtwork, canvasToPngBlob, type DocumentArtworkImage } from './print-document-image';
+
 export type PosInvoice = {
   reference: string;
   customerName: string;
@@ -48,9 +50,9 @@ function wrapped(ctx: CanvasRenderingContext2D, value: string, width: number) {
   return lines.length ? lines : [''];
 }
 
-type ArtworkImage = CanvasImageSource & { width?: number; height?: number };
+type ArtworkImage = DocumentArtworkImage;
 export const POS_INVOICE_ARTWORK = {
-  logo: '/prime-header-brand-refined.png',
+  logo: PRIME_DOCUMENT_LOGO,
   backgroundTop: '#f5f8fc',
 };
 export type PosInvoiceArtwork = { logo: ArtworkImage };
@@ -198,18 +200,11 @@ export function drawPosInvoice(canvas: HTMLCanvasElement, invoice: PosInvoice, q
 
 export async function createPosInvoiceImage(invoice: PosInvoice, qrUrl?: string): Promise<Blob> {
   if(invoice.payment.qrCodeImage&&!qrUrl)throw new Error('The configured payment QR could not be loaded.');
-  const load = (url: string, label: string) => new Promise<HTMLImageElement>((resolve,reject)=>{
-    const image=new Image();image.crossOrigin='anonymous';
-    image.onload=()=>resolve(image);image.onerror=()=>reject(new Error(`${label} could not be loaded.`));image.src=url;
-  });
   const [,logo,qr]=await Promise.all([
     document.fonts?.ready,
-    load(POS_INVOICE_ARTWORK.logo,'The official PRIME logo'),
-    invoice.payment.qrCodeImage?load(qrUrl!,'The configured payment QR'):Promise.resolve(undefined),
+    loadDocumentArtwork(POS_INVOICE_ARTWORK.logo,'The official PRIME logo'),
+    invoice.payment.qrCodeImage?loadDocumentArtwork(qrUrl!,'The configured payment QR'):Promise.resolve(undefined),
   ]);
   const canvas=drawPosInvoice(document.createElement('canvas'),invoice,qr,{logo});
-  return await new Promise<Blob>((resolve,reject)=>{
-    try{canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Could not generate the invoice image.')),'image/png');}
-    catch{reject(new Error('The invoice artwork cannot be included in an image. Re-upload the payment QR through Payment Methods.'));}
-  });
+  return canvasToPngBlob(canvas, 'Could not generate the invoice image.', 'The invoice artwork cannot be included in an image. Re-upload the payment QR through Payment Methods.');
 }

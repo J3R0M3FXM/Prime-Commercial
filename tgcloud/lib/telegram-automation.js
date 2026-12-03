@@ -1,10 +1,82 @@
-import { api, db } from 'sdk';
+import { api, db, InputFile } from 'sdk';
 import { asc, desc, eq } from 'sdk/db';
-import { telegramAutomationChats, telegramAutomationFlows, telegramAutomationSettings } from '../schema.js';
-import { flowButtons, resolveSecretaryPhoto, secretaryFlowMedia, validateFlowButtons } from './secretary-media.js';
+import { telegramAutomationChats, telegramAutomationFlows, telegramAutomationSettings, mediaAssetContents, mediaAssets } from '../schema.js';
+const FLOW_MEDIA_MARKER = '__secretary_step_media__';
+
+export function secretaryFlowMedia(flow) {
+  const inline = Array.isArray(flow?.buttons)
+    ? flow.buttons.find((button) => button?.id === FLOW_MEDIA_MARKER)?.mediaUrl
+    : '';
+  return String(flow?.mediaUrl || inline || '').trim();
+}
+
+export async function resolveSecretaryPhoto(reference) {
+  const value = String(reference || '').trim();
+  if (!value.startsWith('tgmedia:')) return value;
+  const id = value.slice('tgmedia:'.length);
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) throw new Error('Secretary photo reference is invalid.');
+  const asset = await db.select().from(mediaAssets).where(eq(mediaAssets.id, id)).get();
+  if (!asset || asset.bucket !== 'media-gallery' || asset.visibility !== 'public' || !/^image\/(jpeg|png|webp)$/.test(String(asset.contentType || ''))) {
+    throw new Error('The uploaded Secretary photo is unavailable. Upload it again.');
+  }
+  const content = await db.select().from(mediaAssetContents).where(eq(mediaAssetContents.id, id)).get();
+  const stored = content?.bytes;
+  let bytes = null;
+  if (stored instanceof Uint8Array) bytes = stored;
+  else if (stored instanceof ArrayBuffer) bytes = new Uint8Array(stored);
+  else if (stored && stored.data instanceof Uint8Array) bytes = stored.data;
+  if (!bytes || !bytes.length || bytes.length > 900_000 || (Number(asset.size) > 0 && bytes.length !== Number(asset.size))) {
+    throw new Error('The uploaded Secretary photo is unreadable. Upload it again.');
+  }
+  const extension = asset.contentType === 'image/png' ? 'png' : asset.contentType === 'image/webp' ? 'webp' : 'jpg';
+  return new InputFile(bytes, `${id}.${extension}`, { type: asset.contentType });
+}
+
+export function flowButtons(flow) {
+  return (Array.isArray(flow?.buttons) ? flow.buttons : [])
+    .filter((button) => button?.id !== FLOW_MEDIA_MARKER);
+}
+
+export function validateFlowButtons(buttons) {
+  if (!Array.isArray(buttons)) throw new Error('buttons must be an array.');
+  const media = buttons.find((button) => button?.id === FLOW_MEDIA_MARKER);
+  const reference = String(media?.mediaUrl || '').trim();
+  if (reference.length > 2048 || /[\u0000-\u0020]/.test(reference)) {
+    throw new Error('Secretary photo reference is invalid or too long.');
+  }
+  if (/^https?:/i.test(reference)) {
+    if (!/^https:\/\/[^/\s]+(?:\/.*)?$/i.test(reference) || /^https:\/\/[^/]*@/i.test(reference)) {
+      throw new Error('Secretary photo URLs must use HTTPS and cannot contain credentials.');
+    }
+  }
+  return buttons;
+}
+
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WELCOME_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+
+// Fixed channel ID prevents a renamed username or unrelated channel from joining Secretary.
+export const SECRETARY_CHANNEL_ID = -1005939483440;
+
+export async function getSecretaryChannelContext(message, callbackUserId) {
+  const inboxId = message?.chat?.id;
+  const topic = message?.direct_messages_topic;
+  const topicId = topic?.topic_id;
+  const customerId = topic?.user?.id;
+  if (!Number.isSafeInteger(inboxId) || inboxId >= 0 ||
+      !Number.isSafeInteger(topicId) || topicId <= 0 ||
+      !Number.isSafeInteger(customerId) || customerId <= 0 || topic.user.is_bot) return null;
+  if (callbackUserId !== undefined && callbackUserId !== customerId) return null;
+  const inbox = await api.getChat({ chat_id: inboxId });
+  if (inbox?.is_direct_messages !== true || inbox.parent_chat?.id !== SECRETARY_CHANNEL_ID) return null;
+  return {
+    connectionId: `channel:${inboxId}:${topicId}`,
+    chatId: customerId,
+    sendTarget: { chat_id: inboxId, direct_messages_topic_id: topicId },
+    message: { ...message, from: topic.user },
+  };
+}
 
 export async function getAutomationSettings() {
   const row = await db.select().from(telegramAutomationSettings)
@@ -242,7 +314,7 @@ export function buildSecretaryAction(button, actionType, message, flow) {
 function messageTarget(context) {
   const message = context.message || context.callback?.message;
   return {
-    business_connection_id: context.connectionId || context.callback?.business_connection_id,
+    ...(context.sendTarget ? {} : { business_connection_id: context.connectionId || context.callback?.business_connection_id }),
     chat_id: message?.chat?.id,
     message_id: message?.message_id,
   };
@@ -254,8 +326,7 @@ export async function executeSecretaryAction(context, action) {
     const reference = String(action.media?.media || '').trim();
     if (reference.startsWith('tgmedia:')) {
       const sent = await api.sendPhoto({
-        business_connection_id: target.business_connection_id,
-        chat_id: target.chat_id,
+        ...(context.sendTarget || { business_connection_id: target.business_connection_id, chat_id: target.chat_id }),
         photo: await resolveSecretaryPhoto(reference),
         ...(action.media?.caption ? { caption: String(action.media.caption).slice(0, 1024) } : {}),
         ...(action.replyMarkup !== undefined ? { reply_markup: action.replyMarkup } : {}),

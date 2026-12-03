@@ -1,7 +1,10 @@
 "use client";
+import PlaceDataAttribution from './place-data-attribution';
+import { calculateFeeReward } from "@/lib/promos";
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
+import { bindCheckoutViewport } from "@/lib/checkout-viewport";
 import { 
   X, 
   ArrowRight, 
@@ -41,6 +44,7 @@ import { formatPHP, formatPHPWhole } from "@/lib/currency";
 import { calculateChargesBreakdown, type ComputedCharge } from "@/lib/charges";
 import { getClientFingerprint, getOrCreateSessionToken, getFreshClientLocation, getLatestPhysicalGpsLocation } from "./fingerprint-collector";
 import { validateAddressLocally, type AddressValidationResult } from "@/lib/address-validation";
+import DeliveryConditionsNotice, { type DeliveryConditions } from "./delivery-conditions-notice";
 import TelegramMediaImage from "./telegram-media-image";
 import SecuredPaymentLink, { openSecuredPaymentLink } from "./secured-payment-link";
 import { readCheckoutDraft, saveCheckoutDraft, clearCheckoutDraft } from "@/lib/checkout-draft";
@@ -71,9 +75,10 @@ const AddressPickerMap = dynamic(() => import("./address-picker-map"), {
 });
 
 import OrderSubmissionConfirmation from './order-submission-confirmation';
-import CheckoutPaymentReminder, { DeliveryFeeReminder } from './checkout-payment-reminder';
+import CheckoutPaymentReminder from './checkout-payment-reminder';
 import CheckoutPaymentSwitch from './checkout-payment-switch';
 import ReceiptAnalysisCard from './receipt-analysis-card';
+import ReceiptProofPreview from './receipt-proof-preview';
 import { waitForReceiptScanPresentation } from '@/lib/receipt-scan-presentation';
 
 interface CheckoutModalProps {
@@ -193,35 +198,7 @@ export default function CheckoutModal({
 
   useEffect(() => {
     if (!isOpen || !overlayRef.current) return;
-    const checkoutRoot = overlayRef.current;
-    const pageHeader = document.querySelector("body > div header") || document.querySelector("header");
-    const navigation = document.querySelector("nav.fixed");
-    const visualViewport = window.visualViewport;
-
-    const updateBounds = () => {
-      const headerBottom = pageHeader?.getBoundingClientRect().bottom ?? 0;
-      const navigationTop = navigation?.getBoundingClientRect().top;
-      const baseBottom = typeof navigationTop === "number"
-        ? Math.max(0, window.innerHeight - navigationTop + 8)
-        : 108;
-      const keyboardInset = visualViewport
-        ? Math.max(0, window.innerHeight - (visualViewport.offsetTop + visualViewport.height))
-        : 0;
-      checkoutRoot.style.setProperty("--prime-checkout-top", `${Math.max(0, headerBottom)}px`);
-      checkoutRoot.style.setProperty("--prime-checkout-bottom", `${Math.max(baseBottom, keyboardInset)}px`);
-    };
-
-    updateBounds();
-    window.addEventListener("resize", updateBounds);
-    visualViewport?.addEventListener("resize", updateBounds);
-    visualViewport?.addEventListener("scroll", updateBounds);
-    return () => {
-      window.removeEventListener("resize", updateBounds);
-      visualViewport?.removeEventListener("resize", updateBounds);
-      visualViewport?.removeEventListener("scroll", updateBounds);
-      checkoutRoot.style.removeProperty("--prime-checkout-top");
-      checkoutRoot.style.removeProperty("--prime-checkout-bottom");
-    };
+    return bindCheckoutViewport(overlayRef.current);
   }, [isOpen]);
 
   // Scroll to top when step changes
@@ -260,6 +237,7 @@ export default function CheckoutModal({
 
   // Step 2: Address & Geolocation State
   const [addressSearch, setAddressSearch] = useState("");
+  const [addressSearchMode, setAddressSearchMode] = useState<"address" | "business">("address");
   const [addressSuggestions, setAddressSuggestions] = useState<any[]>([]);
   const [isSearchingAddress, setIsSearchingAddress] = useState(false);
   const [selectedAddress, setSelectedAddress] = useState<string>("");
@@ -276,6 +254,8 @@ export default function CheckoutModal({
   const [addressValidation, setAddressValidation] = useState<AddressValidationResult | null>(null);
   const [isValidatingAddress, setIsValidatingAddress] = useState<boolean>(false);
   const searchDebounceRef = useRef<NodeJS.Timeout | null>(null);
+  const addressSearchSequence = useRef(0);
+  useEffect(() => () => { addressSearchSequence.current++; if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current); }, []);
 
   // Optional precise location. This is only captured when the customer explicitly
   // taps "Use My Location". No GPS permission is requested elsewhere.
@@ -330,11 +310,27 @@ export default function CheckoutModal({
   const [selectedCourierId, setSelectedCourierId] = useState<string>("");
   const [calculatedDistance, setCalculatedDistance] = useState<number>(0);
   const [estimatedTravelMinutes, setEstimatedTravelMinutes] = useState<number | null>(null);
+  const [deliveryConditions, setDeliveryConditions] = useState<DeliveryConditions | null>(null);
+  const [conditionsLoading, setConditionsLoading] = useState(false);
+  const [conditionsRequest, setConditionsRequest] = useState<{ deliveryQuoteId:string; courierId:string; destinationLat:number; destinationLon:number } | null>(null);
   const [trafficEstimateType, setTrafficEstimateType] = useState<string>("unavailable");
   const [isLoadingCouriers, setIsLoadingCouriers] = useState<boolean>(false);
   const [courierFetchError, setCourierFetchError] = useState<string>("");
   const [deliveryPaymentMethod, setDeliveryPaymentMethod] = useState<"upon_checkout" | "upon_delivery" | "">("");
   const courierQuoteRequestRef = useRef(0);
+
+  // Advisory requests are independent of prices and cannot block checkout.
+  useEffect(() => {
+    setDeliveryConditions(null);
+    if (!isOpen || currentStep !== 3 || !conditionsRequest) { setConditionsLoading(false); return; }
+    let active = true;
+    setConditionsLoading(true);
+    void callServerless<DeliveryConditions>("getDeliveryQuote", { action:"conditions", ...conditionsRequest }, 20_000)
+      .then(result => { if (active) setDeliveryConditions(result); })
+      .catch(() => { if (active) setDeliveryConditions(null); })
+      .finally(() => { if (active) setConditionsLoading(false); });
+    return () => { active = false; };
+  }, [isOpen, currentStep, conditionsRequest]);
 
   // Step 4: Admin Charges State
   const [activeCharges, setActiveCharges] = useState<any[]>([]);
@@ -364,6 +360,9 @@ export default function CheckoutModal({
     shippingSubsidy?: number;
     cashbackPoints?: number;
     freeProductName?: string;
+    freeItemMode?: string;
+    feeTarget?: string;
+    feeDiscountMode?: string;
   } | null>(null);
   const confirmedPromo = useRef<typeof appliedPromo>(null);
   const [isCheckingPromo, setIsCheckingPromo] = useState<boolean>(false);
@@ -523,7 +522,7 @@ export default function CheckoutModal({
         setActiveCharges(data);
       } catch (e) {
         console.warn("Could not fetch active charges", e);
-        setChargesLoadError("Could not load the current configured charges. Retry checkout before submitting to avoid an inaccurate total.");
+        setChargesLoadError("Charges could not refresh. Please retry checkout before paying.");
       } finally {
         setIsLoadingCharges(false);
       }
@@ -777,8 +776,10 @@ export default function CheckoutModal({
   }, [currentStep, selectedAddress, addressSearch, unitDetails, coords, hasSelectedAddress]);
 
   // Address Autocomplete Search
-  const handleAddressSearch = (query: string) => {
+  const handleAddressSearch = (query: string, mode = addressSearchMode) => {
+    const sequence = ++addressSearchSequence.current;
     setAddressSearch(query);
+    setAddressSuggestions([]);
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
 
     if (!query || query.trim().length < 3) {
@@ -791,22 +792,25 @@ export default function CheckoutModal({
     searchDebounceRef.current = setTimeout(async () => {
       try {
         const data = await callServerless<{ results?: any[] }>("geoapifyAddress", {
-          action: "autocomplete",
+          action: mode === "business" ? "businessAutocomplete" : "autocomplete",
           text: query,
           lat: coords.lat,
           lon: coords.lon,
         }, 20_000);
-        setAddressSuggestions(Array.isArray(data?.results) ? data.results : []);
+        if (sequence === addressSearchSequence.current) setAddressSuggestions(Array.isArray(data?.results) ? data.results : []);
       } catch (err) {
         console.error("Autocomplete fetch error:", err);
       } finally {
-        setIsSearchingAddress(false);
+        if (sequence === addressSearchSequence.current) setIsSearchingAddress(false);
       }
-    }, 350);
+    }, mode === "business" ? 700 : 350);
   };
 
   // Select Address Suggestion
   const handleSelectSuggestion = (item: any) => {
+    addressSearchSequence.current++;
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    setIsSearchingAddress(false);
     const formatted = item.formatted || `${item.name || ""}, ${item.city || item.county || ""}, ${item.country || "Philippines"}`.replace(/^, /, "");
     setSelectedAddress(formatted);
     setAddressSearch(formatted);
@@ -948,6 +952,8 @@ export default function CheckoutModal({
     try {
       setIsLoadingCouriers(true);
       setCourierFetchError("");
+      setDeliveryConditions(null);
+      setConditionsRequest(null);
       setAvailableCouriers([]);
       setCalculatedDistance(0);
       setEstimatedTravelMinutes(null);
@@ -960,6 +966,7 @@ export default function CheckoutModal({
       setCalculatedDistance(data.distanceKm || 0);
       setEstimatedTravelMinutes(Number.isFinite(Number(data.routeTimeMinutes)) ? Number(data.routeTimeMinutes) : null);
       setTrafficEstimateType(String(data.trafficModel || "unavailable"));
+      if (data.deliveryQuoteId && data.courier?.id) setConditionsRequest({ deliveryQuoteId:data.deliveryQuoteId, courierId:String(data.courier.id), destinationLat:lat, destinationLon:lon });
 
       const couriersList = Array.isArray(data.couriers) && data.couriers.length > 0
         ? data.couriers
@@ -1003,17 +1010,18 @@ export default function CheckoutModal({
 
   // Effective courier delivery fee considering free shipping or capped shipping subsidy promo
   const effectiveCourierDeliveryFee = useMemo(() => {
+    if (["fee_discount","fee_waiver"].includes(appliedPromo?.discountType || "")) return Math.max(0,courierDeliveryFee-calculateFeeReward(appliedPromo,courierDeliveryFee,totalChargesAmount).shippingSubsidy);
     if (appliedPromo?.isFreeShipping) return 0;
     if (appliedPromo?.shippingSubsidy && appliedPromo.shippingSubsidy > 0) {
       return Math.max(0, courierDeliveryFee - appliedPromo.shippingSubsidy);
     }
     return courierDeliveryFee;
-  }, [appliedPromo, courierDeliveryFee]);
+  }, [appliedPromo, courierDeliveryFee, totalChargesAmount]);
 
   // Recalculate promo discount if cart items subtotal changes
   const promoDiscountAmount = useMemo(() => {
     if (!appliedPromo) return 0;
-    if (appliedPromo.discountType === "free_shipping" || appliedPromo.discountType === "shipping_discount") return 0; // Shipping subsidy is applied to delivery only.
+    if (appliedPromo.discountType === "free_shipping" || appliedPromo.discountType === "shipping_discount" || ["fee_discount","fee_waiver"].includes(appliedPromo.discountType)) return 0; // Shipping subsidy is applied to delivery only.
     if (appliedPromo.discountType === "percentage" && appliedPromo.discountValue) {
       const pct = Number(appliedPromo.discountValue) || 0;
       let calc = (itemsSubtotal * pct) / 100;
@@ -1031,12 +1039,12 @@ export default function CheckoutModal({
 
   // Base payable amount before store credits
   const payableBeforeCredits = useMemo(() => {
-    const base = subtotalAfterPromo + totalChargesAmount;
+    const base = subtotalAfterPromo + Math.max(0,totalChargesAmount-calculateFeeReward(appliedPromo,courierDeliveryFee,totalChargesAmount).chargeSubsidy);
     if (deliveryPaymentMethod === "upon_checkout") {
       return base + effectiveCourierDeliveryFee;
     }
     return base;
-  }, [subtotalAfterPromo, totalChargesAmount, effectiveCourierDeliveryFee, deliveryPaymentMethod]);
+  }, [subtotalAfterPromo, totalChargesAmount, effectiveCourierDeliveryFee, deliveryPaymentMethod, appliedPromo, courierDeliveryFee]);
 
   // Store credits to deduct
   const creditsDeducted = useMemo(() => {
@@ -1117,8 +1125,11 @@ export default function CheckoutModal({
           data: encoded.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
           contentType: /^data:([^;]+)/.exec(base64Image)?.[1] || "image/jpeg",
         }, 45_000);
-      } catch {
-        textAnalysis = { ocrStatus: "unavailable", receiptOcrVerified: false };
+      } catch (error: any) {
+        textAnalysis = { ocrStatus: "unavailable", receiptOcrVerified: false,
+          ocrErrorCode: String(error?.parameters?.code || error?.code || "OCR_FAILED"),
+          ocrErrorMessage: error?.message || error?.description || "Receipt text extraction failed. Re-scan or keep the image for staff review.",
+        };
       }
       const analysis = {
         ...textAnalysis,
@@ -1201,6 +1212,7 @@ export default function CheckoutModal({
         isFreeShipping: Boolean(data.isFreeShipping),
         shippingSubsidy: Number(data.shippingSubsidy) || 0,
         cashbackPoints: Number(data.cashbackPoints) || 0,
+        freeItemMode:data.freeItemMode, feeTarget:data.feeTarget, feeDiscountMode:data.feeDiscountMode,
         freeProductName: String(data.freeProductName || "")
       };
       confirmedPromo.current = validatedPromo;
@@ -1460,10 +1472,11 @@ export default function CheckoutModal({
       setChargesLoadError("");
       const freshChargeBreakdown = calculateChargesBreakdown(freshCharges, itemsSubtotal);
       const reviewPromo = confirmedPromo.current;
-      const shippingPromo = ['free_shipping', 'shipping_discount'].includes(String(reviewPromo?.discountType || '').toLowerCase());
+      const shippingPromo = ['free_shipping', 'shipping_discount', 'fee_discount', 'fee_waiver'].includes(String(reviewPromo?.discountType || '').toLowerCase());
       const reviewDiscount = shippingPromo ? 0 : Math.round(Math.min(itemsSubtotal, Number(reviewPromo?.discountAmount || 0)) * 100) / 100;
-      const reviewEffectiveDeliveryFee = Math.max(0, courierDeliveryFee - (shippingPromo ? Math.round(Number(reviewPromo?.shippingSubsidy || 0) * 100) / 100 : 0));
-      const reviewPayableBeforeCredits = Math.max(0, itemsSubtotal - reviewDiscount) + freshChargeBreakdown.totalChargesAmount +
+      const feeReward = calculateFeeReward(reviewPromo,courierDeliveryFee,freshChargeBreakdown.totalChargesAmount);
+      const reviewEffectiveDeliveryFee = Math.max(0, courierDeliveryFee - (shippingPromo ? Math.round(Number(["fee_discount","fee_waiver"].includes(reviewPromo?.discountType || "") ? feeReward.shippingSubsidy : reviewPromo?.shippingSubsidy || 0) * 100) / 100 : 0));
+      const reviewPayableBeforeCredits = Math.max(0, itemsSubtotal - reviewDiscount) + freshChargeBreakdown.totalChargesAmount - feeReward.chargeSubsidy +
         (deliveryPaymentMethod === "upon_checkout" ? reviewEffectiveDeliveryFee : 0);
       const reviewCredits = Math.min(useStoreCredits ? (creditAmountInput === "max" ? Infinity : Math.max(0, Math.floor((Number(creditAmountInput) || 0) * 100) / 100)) : 0, availableStoreCredits, reviewPayableBeforeCredits);
       const reviewPayableNow = Math.max(0, reviewPayableBeforeCredits - reviewCredits);
@@ -1661,6 +1674,8 @@ export default function CheckoutModal({
             </div>
           </div>
 
+          {currentStep < 6 && <span className="text-gray-500 font-mono" aria-label="Checkout progress">{Math.min(currentStep, 4)}/4</span>}
+
           <button
             onClick={onClose}
             className="p-2 rounded-none text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
@@ -1810,11 +1825,14 @@ export default function CheckoutModal({
                 </div>
               )}
 
-              {/* Address Search with TomTom Autocomplete */}
+              {/* Address and business search share the confirmed delivery pin. */}
               <div className="space-y-1 relative z-50">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 font-heading">
-                  Search Street Address / Landmark
+                  Search Address or Business
                 </label>
+                <div className="flex gap-3 pb-1 text-xs font-mono" role="group" aria-label="Search type">
+                  {([['address', 'Street address'], ['business', 'Business name']] as const).map(([mode, label]) => <button key={mode} type="button" aria-pressed={addressSearchMode === mode} className={`border-b-2 py-1 ${addressSearchMode === mode ? 'border-slate-800 text-slate-900' : 'border-transparent text-slate-500'}`} onClick={() => { setAddressSearchMode(mode); handleAddressSearch(addressSearch, mode); }}>{label}</button>)}
+                </div>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                     <Search className="w-4 h-4" />
@@ -1823,7 +1841,7 @@ export default function CheckoutModal({
                     type="text"
                     value={addressSearch}
                     onChange={(e) => handleAddressSearch(e.target.value)}
-                    placeholder="Type address, street, building, or landmark in the Philippines..."
+                    placeholder={addressSearchMode === "business" ? "Company, shop or building name in the Philippines…" : "Street, building or landmark in the Philippines…"}
                     className="w-full pl-9 pr-9 py-2.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-mono text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-black transition-all"
                   />
                   {isSearchingAddress && (
@@ -1846,10 +1864,10 @@ export default function CheckoutModal({
                         <MapPin className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-bold text-gray-900 truncate">
-                            {item.name || item.formatted}
+                            {item.name || item.address_line1 || item.formatted}
                           </p>
                           <p className="text-[11px] text-gray-500 truncate font-mono">
-                            {item.formatted}
+                            {item.address_line2 || item.formatted}
                           </p>
                         </div>
                       </button>
@@ -1857,6 +1875,8 @@ export default function CheckoutModal({
                   </div>
                 )}
               </div>
+
+              <PlaceDataAttribution />
 
               {/* Keep unit and landmark details beside address search, before the map. */}
               <div className="space-y-1 pt-0.5">
@@ -1927,15 +1947,17 @@ export default function CheckoutModal({
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2 border-b border-gray-100 pb-2">
                 <div className="min-w-0 border border-slate-200 bg-slate-50 px-2.5 py-2 text-center">
-                  <span className="block text-[9px] uppercase tracking-wide text-slate-500 font-heading">Estimated distance</span>
+                  <span className="block text-[9px] uppercase tracking-wide text-slate-500 font-heading">Estimated Distance</span>
                   <span className="block text-sm font-mono font-bold text-slate-900">{calculatedDistance > 0 ? `${calculatedDistance} km` : "Calculating"}</span>
                 </div>
                 <div className="min-w-0 border border-slate-200 bg-slate-50 px-2.5 py-2 text-center">
-                  <span className="block text-[9px] uppercase tracking-wide text-slate-500 font-heading">Estimated travel time</span>
+                  <span className="block text-[9px] uppercase tracking-wide text-slate-500 font-heading">Road Travel Estimate</span>
                   <span className="block text-sm font-mono font-bold text-slate-900">{estimatedTravelMinutes !== null ? `~${estimatedTravelMinutes} min` : "Unavailable"}</span>
                 </div>
-                <p className="col-span-2 text-center text-[10.5px] leading-tight text-slate-500 font-mono">Our algorithm constantly pools road traffic data every 30 minutes. The indicated travel time is still an estimate and may change depending on actual traffic conditions.</p>
+                <p className="col-span-2 text-center text-[10.5px] leading-tight text-slate-500 font-mono">{trafficEstimateType === "current-traffic" ? "Current traffic estimate." : trafficEstimateType === "typical-traffic" ? "Typical traffic; live updates unavailable." : "Travel time unavailable."} Preparation and courier pickup time are additional.</p>
               </div>
+
+              <DeliveryConditionsNotice data={deliveryConditions} loading={conditionsLoading || isLoadingCouriers} />
 
               {courierFetchError && (
                 <div className="text-xs font-mono text-red-600 flex items-center gap-1.5 py-1">
@@ -2040,7 +2062,7 @@ export default function CheckoutModal({
               )}
 
               {/* Delivery Information */}
-              <div className="p-2.5 rounded-none border border-slate-200 bg-slate-50 space-y-2.5 text-xs font-mono">
+              <div className="prime-checkout__review-delivery space-y-2 text-xs font-mono">
                 <div className="flex justify-between items-start">
                   <span className="prime-checkout__review-label text-gray-500 uppercase text-[10px]">Receiver</span>
                   <span className="prime-checkout__review-value prime-checkout__contact-value font-heading font-semibold text-[11px] text-gray-900 text-right">
@@ -2052,7 +2074,7 @@ export default function CheckoutModal({
                   <span className="prime-checkout__review-label text-gray-500 uppercase text-[10px]">Address</span>
                   <span className="prime-checkout__review-value prime-checkout__contact-value font-heading font-semibold text-[11px] text-gray-900 text-right max-w-xs break-words">
                     {selectedAddress}
-                    <span className="block text-gray-500 text-[10px] font-heading font-semibold">Unit/Landmark: {unitDetails.trim() || "NONE PROVIDED"}</span>
+                    {unitDetails.trim() && <span className="block text-gray-500 text-[10px]">Unit/Landmark: {unitDetails.trim()}</span>}
                   </span>
                 </div>
 
@@ -2062,7 +2084,7 @@ export default function CheckoutModal({
                     {selectedCourier?.name} ({calculatedDistance} km)
                   </span>
                 </div>
-                <div className="flex justify-between items-start pt-1 border-t border-gray-200"><span className="prime-checkout__review-label text-gray-500 uppercase text-[10px]">Rider Notes</span><span className="prime-checkout__review-value prime-checkout__contact-value text-right">{customerNotes.trim() || "NONE PROVIDED"}</span></div>
+                {customerNotes.trim() && <div className="flex justify-between items-start pt-1 border-t border-gray-200"><span className="prime-checkout__review-label text-gray-500 text-[10px]">Rider Notes</span><span className="prime-checkout__review-value prime-checkout__contact-value text-right">{customerNotes.trim()}</span></div>}
               </div>
 
 
@@ -2072,7 +2094,7 @@ export default function CheckoutModal({
                 <span className="text-xs font-bold uppercase tracking-wider text-gray-500 font-heading">
                   Selected Items ({selectedItems.length})
                 </span>
-                <div className="divide-y divide-gray-100 border border-gray-200 rounded-none bg-gray-50/50 p-2 max-h-48 overflow-y-auto">
+                <div className="divide-y divide-gray-100 border-b border-gray-200">
                   {selectedItems.map((item) => {
                     const isFreeItem = Boolean(item.isFree || Number(item.price) === 0);
                     const itemName = String(item?.name || item?.productName || "Product");
@@ -2109,7 +2131,7 @@ export default function CheckoutModal({
                               </div>
                             </div>
                             <p className="prime-checkout__review-value text-[11px] font-mono text-gray-500">
-                              {item.quantity} × {isFreeItem ? <span className="text-emerald-600 font-bold">FREE</span> : formatPHP(item.price || 0)}
+                              Qty {item.quantity}{item.quantity > 1 && <> × {isFreeItem ? <span className="text-emerald-600 font-bold">FREE</span> : formatPHP(item.price || 0)}</>}
                             </p>
                           </div>
                         </div>
@@ -2125,16 +2147,16 @@ export default function CheckoutModal({
 
 
               {/* Comprehensive Charges Breakdown */}
-              <div className="prime-checkout__charges border border-gray-200 rounded-none p-2.5 bg-white space-y-1.5">
-                <h4 className="text-xs font-bold tracking-wider text-gray-900 font-heading uppercase border-b border-gray-100 pb-2">
-                  Breakdown of charges
+              <div className="prime-checkout__charges border-b border-gray-200 pb-2 bg-white space-y-1.5">
+                <h4 className="prime-checkout__section-title border-b border-gray-100 pb-2">
+                  Order Summary
                 </h4>
                 {chargesLoadError && <p className="border border-red-200 bg-red-50 p-2 text-xs text-red-700">{chargesLoadError}</p>}
                 {isLoadingCharges && <p className="text-xs text-slate-500">Refreshing configured charges…</p>}
 
                 {/* Subtotal */}
                 <div className="flex justify-between items-center text-xs font-mono">
-                  <span className="prime-checkout__charge-label">Items Subtotal:</span>
+                  <span className="prime-checkout__charge-label">Items Subtotal</span>
                   <span className="prime-checkout__charge-value font-semibold text-gray-900">{formatPHP(itemsSubtotal)}</span>
                 </div>
 
@@ -2142,7 +2164,7 @@ export default function CheckoutModal({
                 {computedCharges.map((charge) => (
                   <div key={charge.id} className="flex justify-between items-center text-xs font-mono">
                     <span className="prime-checkout__charge-label flex items-center gap-1">
-                      {charge.name}:
+                      {charge.name}
                       {charge.type === "percentage" && (
                         <span className="text-[10px] text-gray-400">({charge.rate || (charge as any).amount}%)</span>
                       )}
@@ -2155,11 +2177,11 @@ export default function CheckoutModal({
                 <div className="flex justify-between items-start text-xs font-mono pt-1 border-t border-gray-100">
                   <div>
                     <span className="prime-checkout__charge-label block">
-                      Delivery Fee ({selectedCourier?.name ? formatCourierName(selectedCourier.name) : "Courier"}):
+                      Delivery Fee
                     </span>
                     {deliveryPaymentMethod === "upon_delivery" && (
-                      <span className="prime-checkout__charge-label text-[10px] bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 inline-block mt-0.5">
-                        To be paid upon delivery
+                      <span className="text-[10px] text-slate-500 block mt-0.5">
+                        Pay courier on arrival
                       </span>
                     )}
                   </div>
@@ -2231,6 +2253,7 @@ export default function CheckoutModal({
               {/* Final Total & Applied Benefits */}
               <div className="border border-slate-200 rounded-none p-2.5 bg-slate-50 space-y-2">
                 {/* Promo Code Discount */}
+                {calculateFeeReward(appliedPromo,courierDeliveryFee,totalChargesAmount).chargeSubsidy > 0 && <div className="flex justify-between text-emerald-700"><span>Charges Discount</span><span>−{formatPHP(calculateFeeReward(appliedPromo,courierDeliveryFee,totalChargesAmount).chargeSubsidy)}</span></div>}
                 {appliedPromo && promoDiscountAmount > 0 && (
                   <div className="flex justify-between items-center text-xs font-mono text-emerald-700 pt-1 border-t border-gray-100">
                     <span className="font-medium flex items-center gap-1">
@@ -2243,7 +2266,7 @@ export default function CheckoutModal({
 
                 {appliedPromo?.discountType === "free_product" && (
                   <div className="flex justify-between items-center text-xs font-mono text-emerald-700 pt-1 border-t border-gray-100">
-                    <span>Free product: {appliedPromo.freeProductName || "selected item"}</span><span>₱0</span>
+                    <span>{appliedPromo.freeItemMode === "cart_items" ? "Covered by Voucher" : "Additional Free Gift"}: {appliedPromo.freeProductName || "selected item"}</span><span>₱0</span>
                   </div>
                 )}
 
@@ -2272,16 +2295,14 @@ export default function CheckoutModal({
                 <div className="pt-3 border-t border-gray-200 space-y-1.5">
                   <div className="flex justify-between items-center">
                     <span className="font-heading font-bold uppercase tracking-wide text-gray-900 text-sm">
-                      Total Payable Now:
+                      Pay Now
                     </span>
                     <span className="prime-checkout__review-value text-2xl text-black font-mono">
                       {formatPHP(payableNow)}
                     </span>
                   </div>
 
-                  {deliveryPaymentMethod === "upon_delivery" && (
-                    <DeliveryFeeReminder amount={payableOnDelivery} />
-                  )}
+
                 </div>
               </div>
 
@@ -2318,8 +2339,7 @@ export default function CheckoutModal({
                   <CheckoutPaymentSwitch showPicker={!selectedPaymentMethod || isChoosingPaymentMethod}
                     picker={<>
                       <div className="prime-checkout__payment-method-heading">
-                        <span>Choose your preferred payment method</span>
-                        <span>Select one method below</span>
+                        <h3>Payment Method</h3>
                       </div>
                       {(() => {
                         const itemsPerPage = 6;
@@ -2979,22 +2999,7 @@ export default function CheckoutModal({
         </div>
       )}
 
-      {/* Upload Proof Preview Modal */}
-      {isPreviewProofOpen && uploadedProofImage && (
-        <div className="fixed inset-0 z-[3200] flex items-center justify-center p-2.5 bg-black/95 backdrop-blur-md animate-in fade-in duration-200">
-          <button 
-            onClick={() => setIsPreviewProofOpen(false)} 
-            className="absolute top-6 right-6 w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <img 
-            src={uploadedProofImage} 
-            alt="Payment Proof Preview" 
-            className="max-w-full max-h-[85vh] object-contain rounded-none shadow-lg"
-          />
-        </div>
-      )}
+      {isPreviewProofOpen && uploadedProofImage && <ReceiptProofPreview image={uploadedProofImage} onClose={() => setIsPreviewProofOpen(false)}/>}
 
       {/* Success Submission Animated Modal */}
       {proofSubmitSuccess && (

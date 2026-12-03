@@ -8,7 +8,8 @@ async function ensureQuotes() {
 }
 
 export async function saveDeliveryQuote(quote, lat, lon, telegramId) {
-  if (!/^[0-9]+$/.test(String(telegramId || ''))) return quote;
+  const { _routePoints, ...publicQuote } = quote;
+  if (!/^[0-9]+$/.test(String(telegramId || ''))) return publicQuote;
   await ensureQuotes();
   const id = globalThis.crypto.randomUUID();
   const expiresAt = Math.floor(Date.now() / 1000) + LIFETIME_SECONDS;
@@ -18,7 +19,7 @@ export async function saveDeliveryQuote(quote, lat, lon, telegramId) {
     ':quote': JSON.stringify(quote), ':expires': expiresAt,
   });
   const tag = row => row ? { ...row, deliveryQuoteId: id, deliveryQuoteExpiresAt: expiresAt } : row;
-  return { ...quote, deliveryQuoteId: id, deliveryQuoteExpiresAt: expiresAt,
+  return { ...publicQuote, deliveryQuoteId: id, deliveryQuoteExpiresAt: expiresAt,
     courier: tag(quote.courier), couriers: quote.couriers.map(tag) };
 }
 

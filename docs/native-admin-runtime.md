@@ -1,0 +1,13 @@
+# Admin APK runtime transport
+
+The Mini App and APK render the same `app/admin/page.tsx` and imported modules. Native RPC allows every deployed feature endpoint except the private service configuration endpoint, `health`. Existing feature handlers continue to authorize the verified Telegram user and receive the same input. `scripts/test-native-admin-parity.mjs` follows transitive Admin imports and checks reachable literal calls against the native endpoint list.
+
+The APK retains its native login, secure credential store, original launcher icons, notification monitor, SMS listener, media services, read batching and authoritative POS routing. Version 1.1 adds a Telegram connection screen before the shared Admin modules open. The owner approves a nonce-bound link using the same Telegram Admin account. TGCloud verifies the real launch data before the gateway stores it encrypted in D1. Credentials are isolated by authenticated user, expire within 23 hours, and are invalidated on a runtime 401. Reconnection keeps already mounted modules and drafts; uncertain writes are never replayed.
+
+Foreground feature requests use the official `/api/<endpoint>` runtime transport rather than source uploads to the TGCloud management API. Read batches and trusted POS routing call signed dispatch in the existing health module; no new TGCloud modules are added. The one-minute background alert collector retains administrative compatibility when no live Telegram grant exists. It is never an interactive RPC fallback.
+
+Deploy the D1 migration and health module, configure the same private runtime secret in TGCloud settings and Worker secrets, publish the connection UI, and prepare the signed APK before switching the gateway. Preserve prior APKs and source externally. A runtime grant from an actual Telegram launch is necessary to verify the complete handoff and physical-device latency; isolated runtime mocks and endpoint coverage do not establish either result. Platform quotas remain outside this code's control.
+
+Validation includes the full Mini App regression suite, nonce/account/age/expiry/encryption tests, signed backend dispatch authorization, write isolation, rendered draft preservation, and an isolated Cloudflare Worker lifecycle test. APK verification compares signing certificate, original icon files, native classes and exact packaged release assets against the preserved working APK.
+
+Native sign-in rejection (HTTP 401) now opens an in-place Admin sign-in dialog across RPC, Assets, Media and SMS management. The mounted module and pending compensation operation remain intact; signing in does not replay writes. Login-provider transport failures are returned as HTTP 503 with NATIVE_AUTH_UNAVAILABLE rather than mislabelled as invalid credentials.

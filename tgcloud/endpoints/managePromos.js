@@ -5,6 +5,7 @@ import { deserializePromo, generatePromoCode, serializePromoDescription } from '
 import { promoRedemptions, promos } from '../schema.js';
 
 const fields = new Set([
+  'freeItemMode', 'freeItems', 'freeProductId', 'freeVariantId', 'feeTarget', 'feeDiscountMode',
   'code', 'title', 'description', 'voucherType', 'discountType', 'discountValue',
   'maxDiscountAmount', 'cappedShippingDiscount', 'cashbackPercentage', 'minSpend',
   'requiredItemsMatch', 'requiredItems', 'minItemQuantity', 'customerEligibility', 'eligibleCustomerId', 'minPreviousOrders', 'eligibleTiers',
@@ -12,7 +13,7 @@ const fields = new Set([
   'flashHourStart', 'flashHourEnd', 'totalUsageLimit', 'usageCount',
   'usageLimitPerCustomer', 'isActive', 'startDate', 'endDate',
 ]);
-const stringFields = new Set(['code', 'title', 'description', 'voucherType', 'discountType', 'customerEligibility', 'eligibleCustomerId']);
+const stringFields = new Set(['freeItemMode', 'freeProductId', 'freeVariantId', 'feeTarget', 'feeDiscountMode', 'code', 'title', 'description', 'voucherType', 'discountType', 'customerEligibility', 'eligibleCustomerId']);
 const arrayFields = new Set(['eligibleTiers', 'allowedPaymentMethods', 'allowedCourierIds', 'activeDaysOfWeek']);
 
 function numberValue(value, field, { integer = false, nullable = false, min = 0, max = Infinity } = {}) {
@@ -40,10 +41,10 @@ function normalize(input, current = {}) {
     if (key === 'requiredItemsMatch') {
       if (value !== 'any' && value !== 'all') throw new EndpointError('Choose any one or all selected items.', { code: 'INVALID_INPUT' });
       values.requiredItemsMatch = value;
-    } else if (key === 'requiredItems') {
+    } else if (key === 'requiredItems' || key === 'freeItems') {
       if (!Array.isArray(value) || value.length > 20) throw new EndpointError('Use up to 20 product requirements.', { code: 'INVALID_INPUT' });
       const seen = new Set();
-      values.requiredItems = value.map(rule => {
+      values[key] = value.map(rule => {
         if (!rule || typeof rule !== 'object' || Array.isArray(rule) ||
             typeof rule.productId !== 'string' || !rule.productId.trim() || rule.productId.length > 128 ||
             (rule.variantId != null && (typeof rule.variantId !== 'string' || rule.variantId.length > 128))) {
@@ -98,6 +99,16 @@ function normalize(input, current = {}) {
     }
   }
   const promo = { ...current, ...values };
+  if (promo.freeItemMode != null && !['cart_items','bonus_items'].includes(promo.freeItemMode)) throw new EndpointError('Choose cart item redemption or an additional bonus gift.',{code:'INVALID_INPUT'});
+  if (!['shop_voucher','shipping_voucher','new_buyer_voucher','category_voucher','cashback_voucher'].includes(promo.voucherType) ||
+      !['fixed','percentage','free_shipping','shipping_discount','coins_cashback','free_product','fee_discount','fee_waiver'].includes(promo.discountType)) throw new EndpointError('Choose a supported voucher and reward type.', {code:'INVALID_INPUT'});
+  if (['percentage','coins_cashback'].includes(promo.discountType) && Number(promo.discountValue) > 100) throw new EndpointError('Percentage cannot exceed 100.', {code:'INVALID_INPUT'});
+  if (['fee_discount','fee_waiver'].includes(promo.discountType)) {
+    if (!['delivery','charges','both'].includes(promo.feeTarget) || !['fixed','percentage'].includes(promo.feeDiscountMode)) throw new EndpointError('Choose the fees and discount method.', {code:'INVALID_INPUT'});
+    if (promo.feeDiscountMode === 'percentage' && Number(promo.discountValue)>100) throw new EndpointError('Percentage cannot exceed 100.', {code:'INVALID_INPUT'});
+  }
+  if (promo.discountType === 'free_product' && !(promo.freeItems?.length || promo.freeProductId)) throw new EndpointError('Select at least one free item and variant.', {code:'INVALID_INPUT'});
+
   if (promo.isActive !== false && promo.customerEligibility === 'specific_customer' && !String(promo.eligibleCustomerId || '').trim()) {
     throw new EndpointError('Enter the eligible customer’s PRIME Member ID or Telegram ID.', { code: 'INVALID_INPUT' });
   }

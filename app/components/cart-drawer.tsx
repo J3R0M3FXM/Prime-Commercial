@@ -1,4 +1,6 @@
 "use client";
+import type { useStoreStatus } from '@/lib/store-status';
+import { useRef } from 'react';
 import { readCheckoutDraft, clearCheckoutDraft } from '@/lib/checkout-draft';
 
 import { getServerlessCatalog } from "@/lib/telegram-serverless-client";
@@ -77,8 +79,8 @@ class CartErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState
   }
 }
 
-type CartDrawerProps = { isOpen: boolean; onClose: () => void; onCheckoutOpenChange?: (open: boolean) => void; liveQueue?: { averageReadyMinutes: number | null; ordersInQueue: number; ordersInProcessing: number } | null; onViewOrder?: (order: any) => void };
-function CartDrawerContent({ isOpen, onClose, onCheckoutOpenChange, liveQueue, onViewOrder }: CartDrawerProps) {
+type CartDrawerProps = { store: ReturnType<typeof useStoreStatus>; isOpen: boolean; onClose: () => void; onCheckoutOpenChange?: (open: boolean) => void; liveQueue?: { averageReadyMinutes: number | null; ordersInQueue: number; ordersInProcessing: number } | null; onViewOrder?: (order: any) => void };
+function CartDrawerContent({ store, isOpen, onClose, onCheckoutOpenChange, liveQueue, onViewOrder }: CartDrawerProps) {
   const { cart, removeFromCart, updateQuantity, toggleSelection, clearCheckoutItems, cartTotal, cartCount, syncWithServerData } = useCart();
   const [inventoryLoading, setInventoryLoading] = useState(true);
   const [inventoryError, setInventoryError] = useState("");
@@ -86,7 +88,12 @@ function CartDrawerContent({ isOpen, onClose, onCheckoutOpenChange, liveQueue, o
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [checkoutItems, setCheckoutItems] = useState<any[]>([]);
 
+  const restoredDraft = useRef(false);
+  const [checkingStore, setCheckingStore] = useState(false);
+  const [storeError, setStoreError] = useState('');
   useEffect(() => {
+    if (store.status?.acceptingOrders !== true || restoredDraft.current) return;
+    restoredDraft.current = true;
     let owner = '';
     try { owner = localStorage.getItem('prime_customer_id') || ''; } catch {}
     const draft = readCheckoutDraft(owner);
@@ -95,7 +102,11 @@ function CartDrawerContent({ isOpen, onClose, onCheckoutOpenChange, liveQueue, o
       setIsCheckoutOpen(true);
       onCheckoutOpenChange?.(true);
     }
-  }, []);
+  }, [store.status?.acceptingOrders]);
+
+  useEffect(() => {
+    if (store.status?.acceptingOrders === false) { setIsCheckoutOpen(false); onCheckoutOpenChange?.(false); }
+  }, [store.status?.acceptingOrders]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -213,16 +224,24 @@ function CartDrawerContent({ isOpen, onClose, onCheckoutOpenChange, liveQueue, o
               </p>
             </div>
 
+            {(storeError || store.error) && <p role="alert" className="text-xs text-red-600">{storeError || store.error} <button type="button" onClick={() => void store.refresh().catch(() => undefined)}>Retry</button></p>}
             <button 
-              disabled={selectedItems.length === 0 || inventoryLoading || Boolean(inventoryError)}
-              onClick={() => {
-                setCheckoutItems(selectedItems);
-                setIsCheckoutOpen(true);
-                onCheckoutOpenChange?.(true);
+              disabled={store.status?.acceptingOrders !== true || checkingStore || selectedItems.length === 0 || inventoryLoading || Boolean(inventoryError)}
+              onClick={async () => {
+                if (checkingStore) return;
+                setCheckingStore(true); setStoreError('');
+                try {
+                  const current = await store.refresh();
+                  if (!current.acceptingOrders) return;
+                  setCheckoutItems(selectedItems);
+                  setIsCheckoutOpen(true);
+                  onCheckoutOpenChange?.(true);
+                } catch { setStoreError('Unable to check store status. Please retry.'); }
+                finally { setCheckingStore(false); }
               }}
               className="w-full py-2 bg-slate-900 hover:bg-black text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider transition-all cursor-pointer shadow-2xs text-center disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Proceed to Checkout ({selectedItems.length})
+              {checkingStore ? "Checking store…" : store.status?.acceptingOrders === false ? "Store closed — checkout unavailable" : `Proceed to Checkout (${selectedItems.length})`}
             </button>
           </div>
         )}

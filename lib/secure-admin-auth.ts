@@ -13,9 +13,12 @@ type SecureAdminAuthPlugin = {
   pauseSms(): Promise<void>;
   syncSms(): Promise<void>;
   enableSms(): Promise<void>;
+  startAdminAlerts(): Promise<void>;
 };
 
 const SecureAdminAuth = registerPlugin<SecureAdminAuthPlugin>('SecureAdminAuth');
+
+export const startNativeAdminAlerts = () => SecureAdminAuth.startAdminAlerts();
 
 export async function unlockAdminDevice() {
   if (!SecureAdminAuth) throw new Error('Secure Admin authentication is unavailable.');

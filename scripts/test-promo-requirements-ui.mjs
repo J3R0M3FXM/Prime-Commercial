@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { build } from 'rolldown';
 import { JSDOM } from 'jsdom';
-const dom=new JSDOM('<div id="root"></div>',{url:'https://local.example/admin'}),require=createRequire(import.meta.url);
+const dom=new JSDOM('<div id="mobile-portrait-viewport" class="admin-viewport"><div class="prime-admin-app"><div id="root"></div></div></div>',{url:'https://local.example/admin'}),require=createRequire(import.meta.url);
 for(const key of ['window','document','navigator','HTMLElement','HTMLInputElement','HTMLSelectElement','Event','MouseEvent'])Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true});
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+const css=document.createElement('style');css.textContent=readFileSync('app/admin/admin-portrait.css','utf8');document.head.append(css);
 const calls=[];let failProducts=true;
 let promo={id:'promo',code:'BUYCOFFEE',title:'Coffee offer',discountType:'fixed',discountValue:50,isActive:true,requiredItems:[{productId:'coffee',variantId:'large',quantity:2}],startDate:'2026-11-19T16:00:00.000Z'};
-globalThis.__promoBridge=async(name,input)=>{calls.push({name,input});if(name==='manageProducts'){if(failProducts)throw Error('Catalog unavailable');return [{id:'coffee',name:'Coffee',variants:[{id:'large',name:'Large'},{id:'small',name:'Small'}]},{id:'tea',name:'Tea',variants:[]}]};if(name==='managePromos'){if(input.action==='list')return [promo];if(input.action==='update'){promo={...promo,...input};return promo}}throw Error('Unexpected call')};
+globalThis.__promoBridge=async(name,input)=>{calls.push({name,input});if(name==='manageProducts'){if(failProducts)throw Error('Catalog unavailable');return [{id:'coffee',name:'Coffee',variants:[{id:'large',name:'Large'},{id:'small',name:'Small'}]},{id:'tea',name:'Tea',variants:[]}]};if(name==='managePromos'){if(input.action==='list')return [promo];if(input.action==='update'||input.action==='create'){promo={...promo,...input};return promo}}throw Error('Unexpected call')};
 const built=await build({input:'app/components/admin/telegram-serverless-rules-panel.tsx',write:false,platform:'node',tsconfig:false,resolve:{alias:{'@':process.cwd()}},transform:{jsx:{runtime:'automatic'}},onLog(level,log,handler){if(log.code!=='MODULE_LEVEL_DIRECTIVE')handler(level,log);},plugins:[{name:'promo-test',resolveId(id){if(id==='lucide-react'||id==='react'||id.startsWith('react/'))return {id:pathToFileURL(require.resolve(id)).href,external:true};if(id.includes('telegram-serverless-client'))return '\0bridge';if(id.includes('voucher-generator'))return '\0voucher';},load(id){if(id==='\0bridge')return 'export const callServerless=(name,input)=>globalThis.__promoBridge(name,input);export const getTelegramServerlessSession=async()=>({authenticated:true,isAdmin:true});';if(id==='\0voucher')return 'export const makeVoucherCode=()=>"PRIME-TEST";export default function Voucher(){return null}';}}],output:{format:'esm'}});
 const Component=(await import('data:text/javascript;base64,'+Buffer.from(built.output[0].code).toString('base64'))).default;
 const {createElement,act}=await import('react'),{createRoot}=await import('react-dom/client');
@@ -48,5 +50,42 @@ assert.equal(calls.filter(call=>call.input.action==='update').length,1,'Cancel d
 assert.equal(promo.requiredItemsMatch,'any','Cancel does not replace saved matching mode');
 await act(async()=>button('Add').click());
 assert.equal(document.querySelector('[aria-label="Product requirement matching"]').value,'any','New offers default to alternatives');
+
+assert.equal(document.querySelector('[aria-label="Voucher Type"]').value,'shop_voucher');
+for(const width of [320,360,390,430]) {
+ document.getElementById('mobile-portrait-viewport').style.width=width+'px';
+ assert.equal(window.getComputedStyle(document.querySelector('.promo-editor .serverless-fields')).gridTemplateColumns.replaceAll(' ','').replaceAll('px',''),'repeat(2,minmax(0,1fr))');
+ assert.equal(window.getComputedStyle(document.querySelector('.promo-overview')).gridTemplateColumns.replaceAll(' ','').replaceAll('px',''),'repeat(3,minmax(0,1fr))');
+ assert.equal(window.getComputedStyle(document.querySelector('.promo-editor')).maxWidth,'430px');
+}
+
+const rewardSelect=document.querySelector('[aria-label="Reward Type"]');
+for(const value of ['free_product','fee_discount','fee_waiver'])assert.ok([...rewardSelect.options].some(option=>option.value===value));
+const change=async(selector,value)=>act(async()=>{const node=document.querySelector(selector);node.value=value;node.dispatchEvent(new Event('change',{bubbles:true}));});
+await change('[aria-label="Reward Type"]','free_product');
+assert.ok(document.querySelector('[aria-label="Free item rewards"]'));
+assert.equal(document.querySelector('[aria-label="Free Item Application"]').value,'cart_items');
+await act(async()=>button('Add Free Item').click());
+await change('[aria-label="Free product 1"]','coffee');
+await change('[aria-label="Free variant 1"]','large');
+await act(async()=>{const node=document.querySelector('[aria-label="Free quantity 1"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(node,'2');node.dispatchEvent(new Event('input',{bubbles:true}));});
+await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+const giftPayload=calls.at(-2).input; // save then refreshed list
+assert.equal(giftPayload.freeItemMode,'cart_items');assert.equal(giftPayload.discountType,'free_product');assert.deepEqual(giftPayload.freeItems,[{productId:'coffee',variantId:'large',quantity:2}]);
+await act(async()=>document.querySelector('[aria-label="Edit configuration"]').click());
+assert.equal(document.querySelector('[aria-label="Free Item Application"]').value,'cart_items');
+assert.equal(document.querySelector('[aria-label="Free variant 1"]').value,'large');
+await change('[aria-label="Reward Type"]','fee_waiver');
+assert.equal(document.querySelector('[aria-label="Free item rewards"]'),null);
+assert.ok(document.querySelector('[aria-label="Fee Target"]'));
+assert.equal(document.querySelector('[aria-label="Fee Discount Method"]'),null);
+await change('[aria-label="Fee Target"]','charges');
+await change('[aria-label="Reward Type"]','fee_discount');
+await change('[aria-label="Fee Discount Method"]','percentage');
+assert.equal(document.querySelector('[aria-label="Fee Target"]').value,'charges');
+await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+assert.equal(calls.at(-2).input.feeTarget,'charges');assert.equal(calls.at(-2).input.feeDiscountMode,'percentage');
+assert.equal(document.querySelector('table'),null);
+console.log('PASS: visible voucher/reward types, gift variant/quantity save/reopen and conditional fee controls.');
 await act(async()=>root.unmount());dom.window.close();
 console.log('PASS: rendered product requirements, catalog retry, variant/quantity editing, save payload, cancellation and PHT dates.');

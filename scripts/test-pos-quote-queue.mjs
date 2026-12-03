@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+
+const source = readFileSync('lib/pos-quote-queue.ts', 'utf8');
+const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const { createPosQuoteQueue } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
+const calls = [];
+const finish = [];
+const quote = createPosQuoteQueue(input => new Promise((resolve, reject) => { calls.push(input); finish.push({resolve,reject}); }));
+const first = quote(1);
+const stale = quote(2);
+const latest = quote(3);
+assert.deepEqual(calls, [1]);
+assert.equal(await stale, undefined, 'An unsent stale quote must be discarded');
+finish[0].resolve(10);
+assert.equal(await first, 10);
+assert.deepEqual(calls, [1,3], 'Only the latest cart state follows the in-flight quote');
+finish[1].reject(new Error('Temporarily unavailable'));
+await assert.rejects(latest, /Temporarily unavailable/);
+const recovered = quote(4);
+finish[2].resolve(40);
+assert.equal(await recovered, 40, 'A failed quote must not block subsequent attempts');
+console.log('PASS: POS quotes are single-flight, stale pending cart quotes are skipped, and failures recover.');

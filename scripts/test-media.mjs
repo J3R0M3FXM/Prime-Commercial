@@ -549,6 +549,18 @@ const render = createRoot(document.getElementById("root"));
 await act(async () => {
   render.render(createElement(gallery.default, { isOpen: true, onClose() {} }));
 });
+const disclaimer = document.querySelector('[aria-labelledby="media-disclaimer-title"]');
+assert.ok(disclaimer, 'Online Media opens the copyright notice');
+assert.equal(disclaimer.querySelector('h2').textContent, 'Copyright disclaimer');
+assert.match(disclaimer.textContent, /publicly available platforms, primarily X and Telegram/);
+assert.match(disclaimer.textContent, /I do not own any of the content presented/);
+assert.match(disclaimer.textContent, /no copyright infringement is intended/);
+assert.match(disclaimer.textContent, /Request video takedown/);
+assert.equal(disclaimer.querySelectorAll('img, svg image, iframe').length, 0, 'Disclaimer is embedded text and vector content');
+assert.equal(disclaimer.querySelectorAll('.media-disclaimer-content p').length, 3);
+assert.equal(document.querySelectorAll('.media-takedown-icon svg image').length, 0, 'Takedown control uses a vector symbol');
+await act(async () => { disclaimer.querySelector('button').click(); });
+assert.equal(document.querySelector('[aria-labelledby="media-disclaimer-title"]'), null, 'Continue dismisses the notice without closing Media');
 assert.equal(document.querySelectorAll(".media-card").length, 30);
 assert.match(
   document.querySelector(".media-pagination").textContent,
@@ -754,11 +766,30 @@ const adminRoot = createRoot(document.getElementById("root"));
 await act(async () => {
   adminRoot.render(createElement(admin.default, { onBack() {} }));
 });
+assert.ok(document.querySelector('.media-manager-tabs.prime-system-tabs'),'Media keeps working tabs in the shared reference theme');
+assert.ok(document.querySelector('.media-connection--ok'),'Successful R2 health is reflected in the Media connection banner');
 await act(async () => {
   [...document.querySelectorAll("header button")]
     .find((button) => button.textContent.includes("Upload"))
     .click();
 });
+assert.match(document.querySelector('.media-upload-form select:not([aria-label])').textContent, /R2 · Up to 200 MiB/);
+async function selectBoundaryVideo(size) {
+  const chosen = new File([bytes], 'boundary.mp4', { type: 'video/mp4' });
+  Object.defineProperty(chosen, 'size', { value: size });
+  await act(async () => {
+    const input = document.querySelector('.media-upload-form input[type=file]');
+    Object.defineProperty(input, 'files', { value: [chosen], configurable: true });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 10));
+  });
+}
+await selectBoundaryVideo(200 * 1024 * 1024);
+assert.equal(document.querySelectorAll('.media-thumbnail-choices button').length, 3, 'Exact 200 MiB file reaches thumbnail generation');
+await selectBoundaryVideo(200 * 1024 * 1024 + 1);
+assert.match(document.body.textContent, /Choose a video up to 200 MiB/);
+assert.equal(document.querySelectorAll('.media-thumbnail-choices button').length, 0);
+drawn = 0; thumbnailPaused = 0;
 async function inputValue(selector, value) {
   await act(async () => {
     const input = document.querySelector(selector);

@@ -10,6 +10,7 @@ export default async function (input = {}, ctx) {
   const telegramId = ctx?.initData?.user?.id == null ? '' : String(ctx.initData.user.id);
   if (!/^[0-9]+$/.test(telegramId)) throw new EndpointError('A verified Telegram user is required.', { code: 'AUTH_REQUIRED' });
   const action = String(input.action || 'list');
+  if (action === 'status') { await requireAdmin(ctx); return {available:true,authenticated:true,isAdmin:true}; }
   if (action === 'capabilities') { await requireAdmin(ctx); return runtimeCapabilities(ctx); }
   if (action === 'staffDetail') {
     await requireAdmin(ctx);

@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronDown, Loader2, RefreshCw, Search, ShieldCheck, UserRo
 import { callServerless, getTelegramServerlessSession } from "@/lib/telegram-serverless-client";
 import { formatPHP } from "@/lib/currency";
 import DeviceSecurityDossier from './device-security-dossier';
+import CustomerCompensation from './customer-compensation';
 import AccountModal from '../account-modal';
 
 type Customer = {
@@ -63,10 +64,11 @@ export default function TelegramServerlessCustomersPanel({ onBack }: { onBack: (
   const [authLoading, setAuthLoading] = useState(true);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selected, setSelected] = useState<any>(null);
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountRefresh, setAccountRefresh] = useState(0);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [repairing, setRepairing] = useState(false);
+  const [reversalDraft,setReversalDraft]=useState<{id:string;reason:string}|null>(null);
   const [adjustingCredit, setAdjustingCredit] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -84,12 +86,15 @@ export default function TelegramServerlessCustomersPanel({ onBack }: { onBack: (
     setLoading(true); setError("");
     try {
       const dossier = await callServerless<any>("manageCustomers", { action: "detail", id: customer.id }, 30_000);
-      setAccountOpen(false);
+      setAccountRefresh(value => value + 1);
       setSelected(normalizeCustomer(dossier));
     } catch (err: any) {
       const cached = customers.find((row) => row.id === customer.id);
-      if (cached) { setAccountOpen(false); setSelected(normalizeCustomer(cached)); }
-      else setError(err?.message || "Could not load this customer.");
+      setError(err?.message || "Could not load detailed customer records. Retry to refresh the staff evidence.");
+      if (cached) {
+        setAccountRefresh(value => value + 1);
+        setSelected((current: any) => current?.id === customer.id ? current : normalizeCustomer(cached));
+      }
     }
     finally { setLoading(false); }
   };
@@ -107,14 +112,11 @@ export default function TelegramServerlessCustomersPanel({ onBack }: { onBack: (
 
   const reverseCredit = async (transaction: any) => {
     const amount = Math.abs(Number(transaction.amount || 0));
-    if (!transaction.orderId || amount <= 0 || !String(transaction.description || "").toLowerCase().includes("verified overpayment")) return;
-    if (!window.confirm(`Reverse ${formatPHP(amount)} from this Store Credit entry? This is allowed only when it was the pay-on-delivery amount recorded as an overpayment.`)) return;
+    if (!reversalDraft?.reason.trim() || amount<=0) {setError("Enter a reason for reversing this credit.");return;}
     setAdjustingCredit(transaction.id); setError("");
     try {
-      await callServerless("manageCustomers", {
-        action: "reverseErroneousOverpaymentCredit", orderId: transaction.orderId, amount,
-        reason: "Reversed: pay-on-delivery delivery fee was incorrectly credited as verified overpayment.",
-      }, 30_000);
+      await callServerless("manageCustomers", {action:"reverseIssuedCredit",id:selected.id,transactionId:transaction.id,reason:reversalDraft.reason.trim()},30_000);
+      setReversalDraft(null);
       await openCustomer({ id: selected.id });
     } catch (err: any) { setError(err?.message || "Could not reverse this Store Credit entry."); }
     finally { setAdjustingCredit(null); }
@@ -165,6 +167,7 @@ export default function TelegramServerlessCustomersPanel({ onBack }: { onBack: (
     <header className="serverless-panel-header">
       <button type="button" onClick={selected ? () => setSelected(null) : onBack} className="serverless-action" aria-label={selected ? "Back to customers" : "Back to Admin modules"}><ArrowLeft className="h-4 w-4"/></button>
       <div className="serverless-panel-header__copy"><h1>{selected ? "Customer Profile" : "Customers"}</h1><p><ShieldCheck className="mr-1 inline h-3 w-3 text-emerald-700"/>Verified Telegram staff</p></div>
+      {selected && <button type="button" onClick={() => void openCustomer(selected)} disabled={loading} className="serverless-action" aria-label="Refresh customer profile"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}/></button>}
       {!selected && <div className="flex gap-1"><button type="button" onClick={() => void loadCustomers()} disabled={!authorized || loading || repairing} className="serverless-action" aria-label="Refresh customers"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}/></button></div>}
     </header>
     {error && <div role="alert" className="my-2 border border-red-200 bg-red-50 p-2 text-xs text-red-800">{error}</div>}
@@ -180,54 +183,12 @@ export default function TelegramServerlessCustomersPanel({ onBack }: { onBack: (
       </div>
       <details className="serverless-disclosure mt-3"><summary>Maintenance</summary><div className="serverless-disclosure__body"><button type="button" onClick={() => void normalizeIdentifiers()} disabled={loading || repairing} className="serverless-action"><Wrench className="h-4 w-4"/>{repairing ? "Repairing…" : "Normalize test identifiers"}</button></div></details>
     </>}
-    {authorized && selected && <div className="serverless-record-list">
-      <section className="customer-profiles__hero" aria-label="Customer identity">
-        <span className="customer-profiles__avatar"><UserRound className="h-6 w-6"/></span>
-        <div><h2>{selected.tgName || "Telegram customer"}</h2><p>{selected.tgUsername ? `@${selected.tgUsername}` : "No Telegram username"}</p><p className="font-mono">{selected.primeMemberId || "Visitor account"}</p></div>
-        <span className={selected.isBanned ? "customer-profiles__banned" : "customer-profiles__active"}>{selected.isBanned ? "Banned" : "Active"}</span>
-      </section>
-      <div className="customer-profiles__stats" aria-label="Customer balances">
-        <article><small>Store Credits</small><strong>{formatPHP(Number(selected.storeCredits || 0))}</strong></article>
-        <article><small>Purchasing points</small><strong>{Number(selected.points || 0).toLocaleString()}</strong></article>
-        <article><small>Referral points</small><strong>{Number(selected.referralPoints || 0).toLocaleString()}</strong></article>
-      </div>
-      <section className="customer-profiles__contact"><p><span>Phone</span><b>{selected.phoneNumber || "Not provided"}</b></p><p><span>Joined</span><b>{compactDate(selected.createdAt)}</b></p><p><span>Referred by</span><b>{selected.referredByMemberId || "—"}</b></p></section>
-      <button type="button" className="serverless-action customer-profiles__account-button" onClick={() => setAccountOpen(value => !value)}>{accountOpen ? "Close account overview" : "View full account overview"}</button>
-      {accountOpen && <div className="admin-customer-account"><AccountModal key={selected.id} isOpen onClose={() => setAccountOpen(false)} staffCustomerId={selected.id} /></div>}
-      <details className="serverless-disclosure"><summary>Staff Account Records</summary><div className="serverless-disclosure__body serverless-record-list">
-      <details className="serverless-disclosure"><summary>Account changes ({selected.accountHistory?.length || 0})</summary><div className="serverless-disclosure__body serverless-record-list">
-        {(selected.accountHistory || []).map((item: any) => <article key={item.id} className="serverless-record p-2">
-          <div className="flex items-center justify-between gap-2"><strong className="text-xs">{accountChangeLabel(item)}</strong><time className="text-[10px] text-slate-500">{compactDate(item.createdAt)}</time></div>
-          {item.fieldName !== "account" && <p className="mt-1 text-[11px] text-slate-600">{accountChangeValue(item)}</p>}
-        </article>)}
-        {!selected.accountHistory?.length && <p className="text-xs text-slate-500">No recorded account changes yet.</p>}
-        <p className="px-1 text-[10px] text-slate-500">Append-only verified Telegram profile history. Values are intentionally minimized to keep this record readable.</p>
-      </div></details>
-      <details className="serverless-disclosure"><summary>Store Credit history ({selected.storeCreditTransactions?.length || 0})</summary><div className="serverless-disclosure__body serverless-record-list">
-        {(selected.storeCreditTransactions || []).map((transaction: any) => {
-          const amount = Number(transaction.amount || 0);
-          const typeLabel = transaction.type === "store_credit_received" ? "Credit added"
-            : transaction.type === "store_credit_usage" ? "Credit used"
-              : transaction.type === "store_credit_refund" ? "Credit returned" : transaction.type;
-          const order = (selected.orders || []).find((item: any) => item.id === transaction.orderId);
-          return <article key={transaction.id} className="serverless-record p-2">
-            <div className="flex items-center justify-between gap-2"><strong className="text-xs">{typeLabel}</strong><strong className={`text-xs ${amount < 0 ? "text-rose-700" : "text-emerald-700"}`}>{amount > 0 ? "+" : ""}{formatPHP(amount)}</strong></div>
-            <p className="mt-1 text-[10px] text-slate-500">{date(transaction.createdAt)}{order ? ` · Order #${order.orderNumber || order.id}` : ""}</p>
-            {transaction.description && <p className="mt-1 break-words text-[11px]">{transaction.description}</p>}
-            {transaction.type === "store_credit_received" && String(transaction.description || "").toLowerCase().includes("verified overpayment") && <button type="button" disabled={Boolean(adjustingCredit)} onClick={() => void reverseCredit(transaction)} className="mt-2 border border-rose-300 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-800 disabled:opacity-50">{adjustingCredit === transaction.id ? "Reversing…" : "Reverse Erroneous Credit"}</button>}
-          </article>;
-        })}
-        {!selected.storeCreditTransactions?.length && <p className="text-xs text-slate-500">No Store Credit transactions were found in the available ledger history.</p>}
-        <p className="px-1 text-[10px] text-slate-500">Read-only ledger view. It shows up to the 200 most recent Store Credit entries and does not change the balance.</p>
-      </div></details>
-      <details className="serverless-disclosure"><summary>Order history ({selected.orders?.length || 0})</summary><div className="serverless-disclosure__body serverless-record-list">
-        {(selected.orders || []).map((order: any) => <article key={order.id} className="serverless-record p-2"><strong className="text-xs">#{order.orderNumber || order.id} · {order.status}</strong><p className="text-[10px] text-slate-500">{date(order.createdAt)} · {order.paymentStatus} · {formatPHP(Number(order.totalAmount || 0))}</p></article>)}
-        {!selected.orders?.length && <p className="text-xs text-slate-500">No linked orders.</p>}
-      </div></details>
-      </div></details>
-      <details className="serverless-disclosure"><summary>Device Evidence &amp; Security Signals</summary><div className="serverless-disclosure__body serverless-record-list">
-      <DeviceSecurityDossier key={selected.id} customerId={selected.id} />
-      <details className="serverless-disclosure"><summary>Device Captures ({deviceGroups.length} {deviceGroups.length === 1 ? "Device" : "Devices"} · {selected.fingerprints?.length || 0} Captures)</summary><div className="serverless-disclosure__body serverless-record-list">
+    {authorized && selected && <div className="admin-customer-account">
+      <AccountModal key={selected.id} isOpen embedded staffCustomerId={selected.id} refreshToken={accountRefresh} onClose={() => setSelected(null)} staffPanels={{
+        overview: <div className="customer-profiles__review-status"><span>Staff account status</span><strong className={selected.isBanned ? "text-rose-700" : "text-emerald-700"}>{selected.isBanned ? "Banned" : "Active"}</strong></div>,
+        security: <section className="customer-profiles__security" aria-label="Customer devices and flags">
+          <DeviceSecurityDossier key={selected.id} customerId={selected.id} embedded />
+      <details className="serverless-disclosure"><summary>Earlier Device Captures ({deviceGroups.length} {deviceGroups.length === 1 ? "Device" : "Devices"} · {selected.fingerprints?.length || 0} Captures)</summary><div className="serverless-disclosure__body serverless-record-list">
         {deviceGroups.map(group => <article key={group.key} className="serverless-device-card">
           <div className="serverless-device-card__header"><div><b>{group.latest.platform || "Device"}</b><small>Telegram Mini App session</small></div><span>{group.sessions.length} {group.sessions.length === 1 ? "capture" : "captures"}</span></div>
           <div className="serverless-device-card__dates"><p><small>First seen</small><b>{compactDate(group.firstSeen)}</b></p><p><small>Last seen</small><b>{compactDate(group.lastSeen)}</b></p></div>
@@ -237,16 +198,60 @@ export default function TelegramServerlessCustomersPanel({ onBack }: { onBack: (
             <p className="break-all"><b>Device Fingerprint</b><br/>{group.latest.deviceFingerprintId || "—"}</p>
             <p className="break-all"><b>Browser User Agent</b><br/>{group.latest.userAgent || "—"}</p>
           </div></details>
+          <details className="serverless-device-card__technical"><summary>Capture timeline ({group.sessions.length})</summary><div className="serverless-record-list">{group.sessions.map((capture: any, index: number) => <article key={capture.sessionToken || index} className="serverless-record p-2">
+            <p><b>{compactDate(capture.lastSeen || capture.firstSeen)}</b></p><p>{capture.platform || "Platform unavailable"}</p><p className="break-all">Installation: {capture.installationId || "Not recorded"}</p><p className="break-all">Fingerprint: {capture.deviceFingerprintId || "Not recorded"}</p><p className="break-words">{capture.userAgent || "Browser details unavailable"}</p>
+          </article>)}</div></details>
         </article>)}
         {!selected.fingerprints?.length && <p className="text-xs text-slate-500">No saved fingerprint history.</p>}
       </div></details>
-      <details className="serverless-disclosure"><summary>Shared Installation Signals ({selected.sharedAccounts?.length || 0})</summary><div className="serverless-disclosure__body serverless-record-list">
+      <details className="serverless-disclosure"><summary>Earlier Shared Installation Matches ({selected.sharedAccounts?.length || 0})</summary><div className="serverless-disclosure__body serverless-record-list">
         <p className="text-xs">Shared installation identifiers are review signals, not proof of the same person. Hardware and browser fingerprints alone do not link customers.</p>
         {(selected.sharedAccounts || []).map((account: any) => <article key={account.id} className="serverless-record p-2 text-xs"><b>{account.tgName || "Telegram customer"}{account.tgUsername ? ` · @${account.tgUsername}` : ""}</b><p>{account.primeMemberId || account.id} · {account.matchCount} identifier matches ({(account.matchTypes || []).join(", ")})</p></article>)}
         {!selected.sharedAccounts?.length && <p className="text-xs text-slate-500">No matching device identifiers found in Serverless session history. Fingerprint matches are review signals, not verified identity.</p>}
       </div></details>
-      <p className="px-1 text-[10px] text-slate-500">Device fingerprint matches can be spoofed and should only guide staff review.</p>
+        </section>,
+        tools: <section className="serverless-record-list" aria-label="Customer staff tools">
+      <CustomerCompensation key={selected.id} customerId={selected.id} onApplied={(result) => {
+        setSelected((current: any) => current?.id === selected.id ? {
+          ...current, storeCredits: result.balance,
+          storeCreditTransactions: [{ id: result.transactionId, type: "store_credit_compensation", amount: result.amount,
+            description: result.description, createdAt: new Date().toISOString() },
+            ...(current.storeCreditTransactions || []).filter((tx: any) => tx.id !== result.transactionId)],
+        } : current);
+        setAccountRefresh(value => value + 1);
+        setCustomers(rows => rows.map(row => row.id === selected.id ? { ...row, storeCredits: result.balance } : row));
+      }} />
+      <details className="serverless-disclosure"><summary>Account changes ({selected.accountHistory?.length || 0})</summary><div className="serverless-disclosure__body serverless-record-list">
+        {(selected.accountHistory || []).map((item: any) => <article key={item.id} className="serverless-record p-2">
+          <div className="flex items-center justify-between gap-2"><strong className="text-xs">{accountChangeLabel(item)}</strong><time className="text-[10px] text-slate-500">{compactDate(item.createdAt)}</time></div>
+          {item.fieldName !== "account" && <p className="mt-1 text-[11px] text-slate-600">{accountChangeValue(item)}</p>}
+        </article>)}
+        {!selected.accountHistory?.length && <p className="text-xs text-slate-500">No recorded account changes yet.</p>}
+        <p className="px-1 text-[10px] text-slate-500">Append-only verified Telegram profile history. Values are intentionally minimized to keep this record readable.</p>
       </div></details>
+      <details className="serverless-disclosure"><summary>Store Credit audit ({selected.storeCreditTransactions?.length || 0})</summary><div className="serverless-disclosure__body serverless-record-list">
+        {(selected.storeCreditTransactions || []).map((transaction: any) => {
+          const amount = Number(transaction.amount || 0);
+          const typeLabel = transaction.type === "store_credit_compensation" ? "Compensation credit" : transaction.type === "store_credit_received" ? "Credit added"
+            : transaction.type === "store_credit_reversal" ? "Credit reversed" : transaction.type === "store_credit_usage" ? "Credit used"
+              : transaction.type === "store_credit_refund" ? "Credit returned" : transaction.type;
+          const order = (selected.orders || []).find((item: any) => item.id === transaction.orderId);
+          return <article key={transaction.id} className="serverless-record p-2">
+            <div className="flex items-center justify-between gap-2"><strong className="text-xs">{typeLabel}</strong><strong className={`text-xs ${amount < 0 ? "text-rose-700" : "text-emerald-700"}`}>{amount > 0 ? "+" : ""}{formatPHP(amount)}</strong></div>
+            <p className="mt-1 text-[10px] text-slate-500">{date(transaction.createdAt)}{order ? ` · Order #${order.orderNumber || order.id}` : ""}</p>
+            {transaction.description && <p className="mt-1 break-words text-[11px]">{transaction.description}</p>}
+            {amount>0 && ["store_credit_compensation","store_credit_received","store_credit_refund"].includes(transaction.type) && (transaction.reversed ? <p className="text-xs text-slate-500">Reversed</p> : reversalDraft?.id===transaction.id ? <div className="mt-2 grid gap-2"><label className="serverless-field">Reversal Reason<textarea aria-label="Credit Reversal Reason" maxLength={500} value={reversalDraft?.reason || ""} disabled={Boolean(adjustingCredit)} onChange={e=>setReversalDraft({id:transaction.id,reason:e.target.value})}/></label><p className="text-xs text-slate-500">Remove {formatPHP(amount)} from the available balance. The original entry remains in the audit trail.</p><div className="grid grid-cols-2 gap-2"><button type="button" disabled={Boolean(adjustingCredit)} className="serverless-action" onClick={()=>setReversalDraft(null)}>Cancel</button><button type="button" disabled={Boolean(adjustingCredit)||!reversalDraft?.reason.trim()} className="serverless-action serverless-action--danger" onClick={()=>void reverseCredit(transaction)}>{adjustingCredit===transaction.id?"Reversing…":"Confirm Reversal"}</button></div></div> : <button type="button" disabled={Boolean(adjustingCredit)} className="serverless-action serverless-action--danger mt-2" onClick={()=>setReversalDraft({id:transaction.id,reason:""})}>Reverse Credit</button>)}
+          </article>;
+        })}
+        {!selected.storeCreditTransactions?.length && <p className="text-xs text-slate-500">No Store Credit transactions were found in the available ledger history.</p>}
+        <p className="px-1 text-[10px] text-slate-500">Up to 200 recent entries. Reversals require a reason and sufficient available balance. Original entries are retained.</p>
+      </div></details>
+      <details className="serverless-disclosure"><summary>Full staff order register ({selected.orders?.length || 0})</summary><div className="serverless-disclosure__body serverless-record-list">
+        {(selected.orders || []).map((order: any) => <article key={order.id} className="serverless-record p-2"><strong className="text-xs">#{order.orderNumber || order.id} · {order.status}</strong><p className="text-[10px] text-slate-500">{date(order.createdAt)} · {order.paymentStatus} · {formatPHP(Number(order.totalAmount || 0))}</p></article>)}
+        {!selected.orders?.length && <p className="text-xs text-slate-500">No linked orders.</p>}
+      </div></details>
+        </section>,
+      }} />
     </div>}
   </main>;
 }

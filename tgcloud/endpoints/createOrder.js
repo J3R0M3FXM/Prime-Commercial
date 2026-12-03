@@ -1,3 +1,4 @@
+import { requireStoreOpen } from '../lib/auth.js';
 import { orderDeliveryPaymentMethod } from '../lib/order-delivery-payment.js';
 import { db, EndpointError } from 'sdk';
 import { asc, desc, eq } from 'sdk/db';
@@ -20,7 +21,7 @@ import validatePromo from './validatePromo.js';
 import validateReferral from './validateReferral.js';
 import { notifyAdminOrderCreated, notifyOrderCreated } from '../lib/order-notifications.js';
 import { calculateCustomerTier, calculateOrderRewardPoints } from '../lib/loyalty.js';
-import { addFreeProductToCart } from '../lib/promos.js';
+import { addFreeProductToCart, calculateFeeReward, promoGiftItems, discountChargeLines } from '../lib/promos.js';
 import { reconcileOrderSmsEvidence } from '../lib/sms-order-evidence.js';
 
 const stages = ['prepared', 'inventory_held', 'promo_claimed', 'credits_reserved', 'order_persisted', 'promo_redeemed', 'credits_finalized', 'effects_recorded', 'complete'];
@@ -284,13 +285,14 @@ async function makeCanonicalSnapshot(request, customer, submittedAt) {
     if (!promo?.valid) throw new EndpointError(promo?.error || 'Promo code is no longer valid.', { code: 'PROMO_INVALID' });
   }
 
-  if (promo?.discountType === 'free_product') {
+  if (promo?.discountType === 'free_product' && promo.freeItemMode !== 'cart_items') {
     // The gift is selected from current Serverless catalog data, priced at zero,
     // and held by the same inventory reservation/compensation path as paid lines.
-    const gift = await canonicalizeOrderItems([{ productId: promo.freeProductId,
-      variantId: promo.freeVariantId || 'default', quantity: 1 }]);
-    const giftLine = { ...gift.items[0], imageUrl: await publicMediaReference(gift.items[0].imageUrl || '') };
-    addFreeProductToCart(cart, canonicalItems, giftLine);
+    const gift = await canonicalizeOrderItems(promoGiftItems(promo));
+    for (const item of gift.items) {
+      const giftLine = { ...item, imageUrl: await publicMediaReference(item.imageUrl || '') };
+      addFreeProductToCart(cart, canonicalItems, giftLine);
+    }
   }
 
   let referrer = null;
@@ -312,11 +314,13 @@ async function makeCanonicalSnapshot(request, customer, submittedAt) {
   // Attribution is allowed before the referrer's first delivery. The award
   // remains pending until both members have a successful completed order.
 
-  const shippingPromo = ['free_shipping', 'shipping_discount'].includes(String(promo?.discountType || '').toLowerCase());
+  const shippingPromo = ['free_shipping', 'shipping_discount', 'fee_discount', 'fee_waiver'].includes(String(promo?.discountType || '').toLowerCase());
   const promoDiscount = shippingPromo ? 0 : money(promo?.discountAmount || 0);
-  const shippingSubsidy = shippingPromo ? money(promo?.shippingSubsidy ?? promo?.discountAmount ?? 0) : 0;
+  const feeReward = calculateFeeReward(promo, delivery.fee, chargeResult.totalChargesAmount);
+  const shippingSubsidy = ['fee_discount','fee_waiver'].includes(promo?.discountType) ? money(feeReward.shippingSubsidy) : shippingPromo ? money(promo?.shippingSubsidy ?? promo?.discountAmount ?? 0) : 0;
   const netDelivery = Math.max(0, money(delivery.fee - shippingSubsidy));
-  const chargeTotal = money(chargeResult.totalChargesAmount);
+  chargeResult.computedCharges = discountChargeLines(chargeResult.computedCharges, feeReward.chargeSubsidy);
+  const chargeTotal = money(Math.max(0, chargeResult.totalChargesAmount - feeReward.chargeSubsidy));
   const payableBeforeCredits = money(Math.max(0, cart.subtotal - promoDiscount) + chargeTotal +
     (request.deliveryPaymentMethod === 'upon_checkout' ? netDelivery : 0));
   const requestedCredits = Math.min(request.storeCreditsRequested, payableBeforeCredits);
@@ -352,6 +356,7 @@ async function makeCanonicalSnapshot(request, customer, submittedAt) {
     promo: promo ? { id: promo.promoId, code: promo.code, discount: promoDiscount,
       discountType: promo.discountType, title: promo.title, isFreeShipping: Boolean(promo.isFreeShipping),
       shippingSubsidy, cashbackPoints: Number(promo.cashbackPoints) || 0,
+      chargeSubsidy: feeReward.chargeSubsidy, freeItemMode: promo.freeItemMode, freeItems: promo.freeItems,
       freeProductId: promo.freeProductId || '', freeVariantId: promo.freeVariantId || '' } : null,
     rewardPointsAmount,
     rewardTier,
@@ -621,7 +626,7 @@ async function processOperation(operation, request, customer) {
         customerId: customer.id, deviceId: snapshot.fingerprintSnapshot.deviceId,
         hardwareId: snapshot.fingerprintSnapshot.hardwareId,
         deviceFingerprintId: snapshot.fingerprintSnapshot.deviceFingerprintId,
-        discountAmount: snapshot.promo.discount + snapshot.promo.shippingSubsidy,
+        discountAmount: snapshot.promo.discount + snapshot.promo.shippingSubsidy + (snapshot.promo.chargeSubsidy || 0),
         expiresAt: holdExpiry });
       if (!claimed.claimed) throw new EndpointError('Promo use is no longer available.', { code: 'PROMO_LIMIT_REACHED' });
     }
@@ -697,6 +702,7 @@ export default async function (input, ctx) {
       operation = prior;
       request = prior.requestSnapshot;
     } else {
+      await requireStoreOpen();
       request = submittedRequest;
       if (!request.paymentSessionId) {
         throw new EndpointError('Upload payment proof before submitting this order.', { code: 'PAYMENT_PROOF_REQUIRED' });

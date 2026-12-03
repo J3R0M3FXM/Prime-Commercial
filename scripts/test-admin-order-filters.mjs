@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+
+const source = readFileSync('lib/admin-order-filters.ts', 'utf8');
+const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const exports = {};
+new Function('exports', code)(exports);
+const matches = exports.matchesAdminOrderFilter;
+assert.equal(matches({ status: 'Pending', paymentStatus: 'Pending_Review' }, 'payment-review'), true);
+assert.equal(matches({ status: 'Completed', paymentStatus: 'Pending Review' }, 'payment-review'), false);
+assert.equal(matches({ status: 'Ready', workflow: { stage: 'Processing' } }, 'ready-dispatch'), true);
+assert.equal(matches({ status: 'Packed' }, 'ready-dispatch'), true);
+assert.equal(matches({ status: 'Dispatched' }, 'ready-dispatch'), false);
+assert.equal(matches({ status: 'Ready', workflow: { stage: 'Processing' } }, 'ready'), true);
+assert.equal(matches({status:'Pending',paymentStatus:'Unpaid'},'pending-payments'),true);
+assert.equal(matches({status:'Held',paymentStatus:'Awaiting_Payment'},'pending-payments'),true);
+for(const status of ['Completed','Cancelled','Expired','Rejected','Delivered'])assert.equal(matches({status,paymentStatus:'Unpaid'},'pending-payments'),false);
+for(const paymentStatus of ['Paid','Pending Review','Payment Review'])assert.equal(matches({status:'Pending',paymentStatus},'pending-payments'),false);
+const page = readFileSync('app/admin/page.tsx', 'utf8');
+assert.match(page, /filter: "payment-review"/);
+assert.match(page, /filter: "ready-dispatch"/);
+assert.match(page, /initialFilter=\{screen.filter/);
+console.log('PASS: dashboard queue navigation, shared payment-review/dispatch predicates and workflow status aliases.');

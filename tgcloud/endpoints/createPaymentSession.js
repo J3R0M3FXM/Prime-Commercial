@@ -1,3 +1,4 @@
+import { requireStoreOpen, isCheckoutPaymentType } from '../lib/auth.js';
 import { db, EndpointError } from 'sdk';
 import { customers, paymentMethods } from '../schema.js';
 import { eq } from 'sdk/db';
@@ -15,6 +16,7 @@ export default async function (input, ctx) {
   const customer = await db.select().from(customers).where(eq(customers.tgUserId, telegramId)).get();
   if (!customer) throw new EndpointError('Customer account was not found.', { code: 'CUSTOMER_MISSING' });
   if (customer.isBanned === true) throw new EndpointError('This account cannot place orders.', { code: 'CUSTOMER_BANNED' });
+  await requireStoreOpen();
   if(!await db.get("SELECT name FROM sqlite_master WHERE type='table' AND name='payment_sessions'")) {
   try {await db.run(`CREATE TABLE IF NOT EXISTS payment_sessions (
     id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, request_snapshot TEXT NOT NULL DEFAULT '{}',
@@ -38,7 +40,7 @@ export default async function (input, ctx) {
   const operationKey = String(input?.operationKey || '').trim();
   if (!request || !paymentMethodId || !/^[A-Za-z0-9_-]{16,128}$/.test(operationKey)) throw new EndpointError('Checkout details and a valid payment retry key are required.', { code: 'INVALID_INPUT' });
   const method = await db.select().from(paymentMethods).where(eq(paymentMethods.id, paymentMethodId)).get();
-  if (!method || !method.isActive) throw new EndpointError('Choose an active payment method.', { code: 'PAYMENT_METHOD_UNAVAILABLE' });
+  if (!method || !method.isActive || !isCheckoutPaymentType(method.paymentType)) throw new EndpointError('Choose an active payment method.', { code: 'PAYMENT_METHOD_UNAVAILABLE' });
   const now = Math.floor(Date.now() / 1000);
   const previousOperation = await db.get(`SELECT status FROM checkout_operations
     WHERE customer_id=:customer_id AND request_key=:request_key`, {

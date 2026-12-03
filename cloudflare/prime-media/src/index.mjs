@@ -4,7 +4,7 @@ import { handleSmsBridge } from './sms-bridge.mjs';
 
 const BUCKET = 'prime-media-preview';
 const PART_SIZE = 10 * 1024 * 1024;
-const MAX_SIZE = 150 * 1024 * 1024;
+const MAX_SIZE = 200 * 1024 * 1024;
 const encoder = new TextEncoder();
 
 function categories(values) {
@@ -34,6 +34,15 @@ function equalBytes(a, b) {
   return diff === 0;
 }
 async function identity(request, env) {
+  const authorization = request.headers.get('Authorization') || '';
+  if (authorization.startsWith('Bearer ')) {
+    try {
+      const response = await fetch('https://auth.codespacelabs.online/session', { headers: { Authorization: authorization }, redirect: 'manual' });
+      const session = await response.json();
+      if (response.ok && session?.authenticated === true && session.identity?.role === 'admin' && isAdmin(String(session.identity.id), env)) return String(session.identity.id);
+    } catch {}
+    return null;
+  }
   const initData = request.headers.get('X-Telegram-Init-Data') || '';
   if (!initData || initData.length > 4096 || !env.TELEGRAM_BOT_TOKEN) return null;
   const fields = new URLSearchParams(initData);
@@ -88,8 +97,8 @@ async function validBearer(token, id, env) {
 async function handle(request, env) {
   const url = new URL(request.url);
   const origin = request.headers.get('Origin') || '';
-  const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map(x => x.trim()).includes(origin);
-  const cors = allowed ? { 'Access-Control-Allow-Origin': origin, 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'Content-Type, X-Telegram-Init-Data, Range', 'Access-Control-Allow-Methods': 'GET, HEAD, POST, PATCH, DELETE, OPTIONS', 'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges' } : {};
+  const allowed = ['https://localhost', 'capacitor://localhost', ...String(env.ALLOWED_ORIGINS || '').split(',').map(x => x.trim())].includes(origin);
+  const cors = allowed ? { 'Access-Control-Allow-Origin': origin, 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Telegram-Init-Data, Range', 'Access-Control-Allow-Methods': 'GET, HEAD, POST, PATCH, DELETE, OPTIONS', 'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges' } : {};
   if (request.method === 'OPTIONS') return allowed ? new Response(null, { status: 204, headers: cors }) : fail('Origin not allowed.', 403);
   const respond = (value, status = 200) => json(value, status, cors);
   if (origin && !allowed) return fail('Origin not allowed.', 403);
@@ -126,7 +135,7 @@ async function handle(request, env) {
     if (!admin) return respond({ error: 'Admin access required.' }, 403);
     const body = await request.json();
     const size = Number(body.fileSize);
-    if (!Number.isSafeInteger(size) || size < 12 || size > MAX_SIZE || body.contentType !== 'video/mp4') return respond({ error: 'Choose an MP4 up to 150 MiB.' }, 400);
+    if (!Number.isSafeInteger(size) || size < 12 || size > MAX_SIZE || body.contentType !== 'video/mp4') return respond({ error: 'Choose an MP4 up to 200 MiB.' }, 400);
     const id = hex(crypto.getRandomValues(new Uint8Array(16)));
     const key = videoKey(id);
     const upload = await env.MEDIA_BUCKET.createMultipartUpload(key, { httpMetadata: { contentType: 'video/mp4' } });

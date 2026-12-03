@@ -23,7 +23,9 @@ import {
   ShieldCheck, 
   Info,
   ExternalLink,
-  CircleHelp
+  CircleHelp,
+  Fingerprint,
+  Wrench
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { callServerless } from '@/lib/telegram-serverless-client';
@@ -36,13 +38,16 @@ interface AccountModalProps {
   onSelectOrder?: (order: any) => void;
   staffCustomerId?: string;
   initialTab?: 'overview' | 'points';
+  embedded?: boolean;
+  refreshToken?: number;
+  staffPanels?: { overview?: React.ReactNode; security: React.ReactNode; tools: React.ReactNode };
 }
 
-export default function AccountModal({ isOpen, onClose, onSelectOrder, staffCustomerId, initialTab = 'overview' }: AccountModalProps) {
+export default function AccountModal({ isOpen, onClose, onSelectOrder, staffCustomerId, initialTab = 'overview', embedded = false, refreshToken = 0, staffPanels }: AccountModalProps) {
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'points' | 'referrals' | 'orders'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'overview' | 'points' | 'referrals' | 'orders' | 'security' | 'tools'>(initialTab);
 
   // Copy helper state
   const [copiedCode, setCopiedCode] = useState(false);
@@ -112,7 +117,7 @@ export default function AccountModal({ isOpen, onClose, onSelectOrder, staffCust
     if (isOpen) {
       fetchAccount();
     }
-  }, [isOpen, staffCustomerId]);
+  }, [isOpen, staffCustomerId, refreshToken]);
 
   useEffect(() => {
     if (!isOpen || staffCustomerId || import.meta.env.VITE_UI_PREVIEW === '1') return;
@@ -258,13 +263,13 @@ export default function AccountModal({ isOpen, onClose, onSelectOrder, staffCust
   const tierPointsRate: Record<string, string> = { Silver: '5.0%', Bronze: '5.5%', Gold: '6.0%', Platinum: '6.5%', Titanium: '7.0%' };
 
   return (
-    <div id="account-modal-overlay" className="prime-account w-full bg-gray-50 flex justify-center py-[4.8px]">
+    <div id="account-modal-overlay" className={`prime-account ${embedded ? "prime-account--embedded" : ""} ${staffCustomerId && staffPanels ? "prime-account--staff" : ""} w-full bg-gray-50 flex justify-center py-[4.8px]`}>
       <div className="w-full max-w-[430px] min-h-[calc(100vh-120px)] bg-white shadow-sm border-x border-slate-200 flex flex-col overflow-hidden">
         {/* Modal Header */}
-        <PrimePageHeading icon={<User />} title={staffCustomerId ? 'CUSTOMER ACCOUNT' : 'MY ACCOUNT'} actions={<>
+        {!embedded && <PrimePageHeading icon={<User />} title={staffCustomerId ? 'CUSTOMER ACCOUNT' : 'MY ACCOUNT'} actions={<>
           <button type="button" onClick={fetchAccount} disabled={loading} aria-label="Refresh account" title="Refresh account"><RefreshCw className={loading ? 'animate-spin' : ''} /></button>
           <button type="button" id="close-account-modal-btn" onClick={onClose} aria-label="Close account" title="Close account"><X /></button>
-        </>} />
+        </>} />}
 
         {/* Modal Body */}
         <div className="prime-account__body flex-1 overflow-y-auto p-2.5 space-y-3">
@@ -276,6 +281,7 @@ export default function AccountModal({ isOpen, onClose, onSelectOrder, staffCust
           ) : error ? (
             <div className="p-4 bg-red-50 border border-red-200 text-red-700 text-xs font-mono">
               {error}
+              <button type="button" className="mt-2 block rounded border px-3 py-2" onClick={fetchAccount}>Retry account</button>
             </div>
           ) : (
             <>
@@ -366,16 +372,21 @@ export default function AccountModal({ isOpen, onClose, onSelectOrder, staffCust
                 </div>
               </div>
 
+              {staffCustomerId && staffPanels?.overview}
+
               {/* Navigation Tabs */}
               <div className="prime-account__tabs flex border-b border-gray-200 font-mono text-xs">
                 {[
                   { key: 'overview', label: 'Overview', icon: User },
                   { key: 'points', label: 'Points & Credits', icon: CreditCard },
                   { key: 'referrals', label: `Referrals (${c?.referralCount || 0})`, icon: Users },
-                  { key: 'orders', label: 'Recent Orders', icon: ShoppingBag }
+                  { key: 'orders', label: 'Recent Orders', icon: ShoppingBag },
+                  ...(staffCustomerId && staffPanels ? [{ key: 'security', label: 'Devices & Flags', icon: Fingerprint }, { key: 'tools', label: 'Staff Tools', icon: Wrench }] : [])
                 ].map(t => (
                   <button
                     key={t.key}
+                    type="button"
+                    aria-pressed={activeTab === t.key}
                     onClick={() => setActiveTab(t.key as any)}
                     className={`prime-account__tab flex-1 py-2.5 text-center font-medium transition-colors border-b-2 ${
                       activeTab === t.key
@@ -388,6 +399,9 @@ export default function AccountModal({ isOpen, onClose, onSelectOrder, staffCust
                   </button>
                 ))}
               </div>
+
+              {staffCustomerId && activeTab === 'security' && staffPanels?.security}
+              {staffCustomerId && activeTab === 'tools' && staffPanels?.tools}
 
               {/* TAB 1: OVERVIEW */}
               {activeTab === 'overview' && (
@@ -656,7 +670,7 @@ export default function AccountModal({ isOpen, onClose, onSelectOrder, staffCust
         </div>
 
         {/* Modal Footer */}
-        <div className="prime-account__footer p-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between font-mono text-xs">
+        {!embedded && <div className="prime-account__footer p-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between font-mono text-xs">
           <Award aria-hidden="true" className="prime-account__footer-icon" />
           <span className="text-gray-500"><strong className="block">PRIME Loyalty &amp; Points Program</strong><small className="block">Earn points, unlock higher rewards, and convert to store credits!</small></span>
           <button
@@ -665,7 +679,7 @@ export default function AccountModal({ isOpen, onClose, onSelectOrder, staffCust
           >
             Done <ChevronRight className="inline h-4 w-4" aria-hidden="true" />
           </button>
-        </div>
+        </div>}
       </div>
 
       <AnimatePresence>

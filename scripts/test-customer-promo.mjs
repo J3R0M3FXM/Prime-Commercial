@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { checkPromoItems, calculatePromoDiscount, deserializePromo, generatePromoCode, serializePromoDescription } from '../tgcloud/lib/promos.js';
+import { calculateFreeItemRedemption, calculateFeeReward, promoGiftItems, checkPromoItems, calculatePromoDiscount, deserializePromo, generatePromoCode, serializePromoDescription } from '../tgcloud/lib/promos.js';
 
 function load(path, dependencies) {
   const source = readFileSync(path, 'utf8').replace(/^import[\s\S]*?;\n/gm, '').replace(/export default async function\s*\(/, 'async function handler(');
@@ -12,6 +12,7 @@ const orders = fields(['customerId', 'primeMemberId', 'status', 'subtotal', 'cre
 const promos = fields(['id', 'code', 'createdAt', 'isActive']);
 const promoRedemptions = fields(['promoCode', 'promoId', 'usedAt', 'releasedAt']);
 const rows = new Map([[customers, [{ id: 'alice', tgUserId: '111', primeMemberId: 'ABC123' }, { id: 'bob', tgUserId: '222', primeMemberId: 'DEF456' }, { id: 'carol', tgUserId: '333', primeMemberId: 'GHI789' }, { id: 'dave', tgUserId: '444', primeMemberId: 'JKL012' }]], [orders, []], [promos, []], [promoRedemptions, []]]);
+const charges=fields(['id','isActive','sortOrder']); rows.set(charges,[{id:'service',isActive:true,rate:47}]);
 const claims = [];
 const eq = (field, value) => row => row[field] === value;
 const and = (...checks) => row => checks.every(check => check(row));
@@ -36,7 +37,9 @@ const db = {
 class EndpointError extends Error { constructor(message, info) { super(message); this.code = info.code; } }
 const requireAdmin = async ctx => { if (ctx?.initData?.user?.id !== 999) throw new EndpointError('Admin required', { code: 'ADMIN_REQUIRED' }); };
 const manage = load('tgcloud/endpoints/managePromos.js', { db, EndpointError, desc: field => field, eq, sql, requireAdmin, deserializePromo, generatePromoCode, serializePromoDescription, promoRedemptions, promos });
-const validate = load('tgcloud/endpoints/validatePromo.js', { db, and, asc: field => field, eq, isNull: field => row => row[field] == null, or, sql, calculateCustomerTier: () => ({ tier: 'Silver' }), resolveTrustedFingerprint: (_customer, submitted) => submitted, checkPromoItems, calculatePromoDiscount, deserializePromo, customers, orders, promoRedemptions, promos });
+let unavailableGift=false;
+const canonicalizeOrderItems=async items=>{if(unavailableGift)throw Error('Unavailable variant');return {items:items.map(item=>({...item,name:'Gift '+item.variantId,price:2999,isFree:false}))}};
+const validate = load('tgcloud/endpoints/validatePromo.js', {charges, calculateFreeItemRedemption, calculateFeeReward, promoGiftItems, canonicalizeOrderItems, calculateChargesBreakdown:()=>({totalChargesAmount:47}), db, and, asc: field => field, eq, isNull: field => row => row[field] == null, or, sql, calculateCustomerTier: () => ({ tier: 'Silver' }), resolveTrustedFingerprint: (_customer, submitted) => submitted, checkPromoItems, calculatePromoDiscount, deserializePromo, customers, orders, promoRedemptions, promos });
 const validateReferral = load('tgcloud/endpoints/validateReferral.js', { db, eq, customers, orders });
 const publicPromos = load('tgcloud/endpoints/getActivePromos.js', { db, desc: field => field, eq, deserializePromo, promos });
 const context = id => ({ initData: { user: { id } } });
@@ -167,3 +170,28 @@ assert.equal((await validate({code:'BASKET',itemsSubtotal:6000,items:[{productId
 await manage({action:'update',id:'basket-promo',requiredItems:[{productId:'german',variantId:'half',quantity:2}]},context(999));
 assert.equal((await validate({code:'BASKET',itemsSubtotal:6000,items:[{productId:'german',variantId:'one',quantity:1}]},context(111))).valid,false,'Weight comparison does not bypass a required unit count');
 console.log('PASS: weight minimums preserve ALL-product conditions and unit-count requirements.');
+
+const giftItems=[{productId:'coffee',variantId:'large',quantity:2},{productId:'tea',variantId:'default',quantity:1}];
+const giftPromo=await manage({...input,id:'gift-new',code:'GIFTNEW',customerEligibility:'all',eligibleCustomerId:'',discountType:'free_product',freeItems:giftItems},context(999));
+assert.deepEqual(giftPromo.freeItems,giftItems);
+let reward=await validate({code:'GIFTNEW',itemsSubtotal:1000},context(111));
+assert.equal(reward.valid,true);assert.deepEqual(reward.freeItems,giftItems);assert.match(reward.freeProductName,/2 × Gift large/);
+unavailableGift=true;assert.equal((await validate({code:'GIFTNEW',itemsSubtotal:1000},context(111))).valid,false);unavailableGift=false;
+await manage({action:'update',id:'gift-new',title:'Preserved gifts'},context(999));assert.deepEqual((await manage({action:'list'},context(999))).find(row=>row.id==='gift-new').freeItems,giftItems);
+await assert.rejects(manage({...input,id:'empty-gift',code:'EMPTYGIFT',discountType:'free_product',freeItems:[]},context(999)),/Select at least one/);
+await assert.rejects(manage({...input,id:'dup-gift',code:'DUPGIFT',discountType:'free_product',freeItems:[giftItems[0],giftItems[0]]},context(999)),/duplicate/);
+for (const target of ['both','delivery','charges']) {
+ await manage({...input,id:'fee-'+target,code:'FEE'+target,customerEligibility:'all',eligibleCustomerId:'',discountType:'fee_waiver',feeTarget:target,feeDiscountMode:'fixed'},context(999));
+ const result=await validate({code:'FEE'+target,itemsSubtotal:1000,deliveryFee:140,chargesAmount:999999},context(111));
+ assert.equal(result.valid,true);assert.equal(result.discountAmount,0);assert.equal(result.shippingSubsidy,target==='charges'?0:140);assert.equal(result.chargeSubsidy,target==='delivery'?0:47,'Fee preview ignores client-submitted charge amounts');
+}
+console.log('PASS: free-item reward round-trip, quantities, unavailable variants, empty/duplicate rejection and authoritative fee targets.');
+
+await manage({...input,id:'cartgift',code:'CARTGIFT',customerEligibility:'all',eligibleCustomerId:'',discountType:'free_product',freeItemMode:'cart_items',freeItems:[{productId:'coffee',variantId:'large',quantity:1}]},context(999));
+let cartReward=await validate({code:'CARTGIFT',itemsSubtotal:2999,items:[{productId:'coffee',variantId:'large',quantity:1,price:0}]},context(111));
+assert.equal(cartReward.valid,true);assert.equal(cartReward.discountAmount,2999,'Redemption uses authoritative catalog price, not client price');assert.equal(cartReward.freeItemMode,'cart_items');
+assert.equal((await validate({code:'CARTGIFT',itemsSubtotal:2999,items:[{productId:'coffee',variantId:'small',quantity:1}]},context(111))).valid,false);
+assert.equal((await validate({code:'CARTGIFT',itemsSubtotal:2999},context(111))).valid,false);
+await manage({action:'update',id:'cartgift',freeItemMode:'bonus_items'},context(999));
+cartReward=await validate({code:'CARTGIFT',itemsSubtotal:2999},context(111));assert.equal(cartReward.valid,true);assert.equal(cartReward.discountAmount,0,'Explicit bonus mode keeps paid subtotal');
+console.log('PASS: authoritative cart redemption, missing/wrong variant rejection and explicit bonus preservation.');

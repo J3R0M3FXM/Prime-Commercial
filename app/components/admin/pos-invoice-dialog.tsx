@@ -58,7 +58,7 @@ export default function PosInvoiceDialog({orderNumber,paymentMethodId,onClose}:{
       else setError(err?.message||'Could not upload the invoice. Try again.');
     }finally{sending.current=false;setBusy(false);setProgress('');}
   };
-  return <div className="pos-dialog-backdrop"><section className="pos-dialog pos-invoice-dialog max-w-[430px]" role="dialog" aria-modal="true" aria-label="Customer invoice">
+  return <div className="pos-dialog-backdrop prime-invoice-backdrop"><section className="pos-dialog pos-invoice-dialog max-w-[430px]" role="dialog" aria-modal="true" aria-label="Customer invoice">
     <button type="button" className="pos-icon pos-dialog-close" aria-label="Close invoice" disabled={busy} onClick={onClose}><X/></button>
     <h2>Customer invoice</h2><p className="pos-hint">Order {orderNumber}</p>
     {!preview&&error&&<p role="alert" className="pos-message pos-message--error">{error}</p>}

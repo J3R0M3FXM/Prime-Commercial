@@ -45,6 +45,16 @@ async function create(id,extra={}) {
 const action=(id,name,input={})=>workflow.applyWorkflowAction(row(id),name,input);
 const paid=(id,amount,extra={})=>action(id,'confirmPayment',{confirmedAmount:amount,providerVerified:true,...extra});
 
+await create('legacy-cancellation',{status:'Cancellation Requested'});
+assert.deepEqual((await workflow.attachWorkflow(row('legacy-cancellation'),true)).actions,['cancel']);
+await assert.rejects(action('legacy-cancellation','cancel',{reason:'short'}));
+const legacyBalance=balance();
+await action('legacy-cancellation','cancel',{reason:'Customer requested cancellation'});
+assert.equal(row('legacy-cancellation').status,'Cancelled');
+assert.equal(balance(),legacyBalance,'Unverified legacy payments must not be refunded');
+assert.equal(sqlite.prepare("SELECT status FROM inventory_reservations WHERE order_id='legacy-cancellation'").get().status,'released');
+await assert.rejects(action('legacy-cancellation','cancel',{reason:'Customer requested cancellation'}));
+
 await create('zero-due',{subtotal:0,total_amount:0,payable_now:0,payment_status:'Unpaid',payment_proof_image:null});
 await assert.rejects(action('zero-due','confirmPayment',{confirmedAmount:0}),e=>e.code==='PROVIDER_CONFIRMATION_REQUIRED');
 await action('zero-due','confirmPayment',{confirmedAmount:0,zeroDueApproved:true});

@@ -73,3 +73,22 @@ export async function isAdminUser(ctx) {
     return false;
   }
 }
+
+// Customer ordering access is independent of Admin POS access.
+export const STORE_STATUS_KEY = 'store_accepting_orders';
+export async function readStoreStatus() {
+  const row = await db.select({ value: systemSettings.value }).from(systemSettings)
+    .where(eq(systemSettings.key, STORE_STATUS_KEY)).get();
+  // Existing stores stay open until an Admin explicitly closes ordering.
+  return { acceptingOrders: row ? row.value?.acceptingOrders === true : true };
+}
+export async function requireStoreOpen() {
+  if (!(await readStoreStatus()).acceptingOrders) {
+    throw new EndpointError('STORE IS CLOSED | NOT ACCEPTING ORDERS. Your cart is saved; please return when the store opens.', { code: 'STORE_CLOSED' });
+  }
+}
+
+/** Only implemented instruction/proof flows may be offered in checkout. */
+export function isCheckoutPaymentType(value) {
+  return ['manual_transfer', 'qr_code', 'secured_payment_link'].includes(value);
+}

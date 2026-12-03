@@ -1,6 +1,5 @@
 import { api, db, EndpointError } from 'sdk';
-import { getAutomationSettings } from './telegram-automation.js';
-import { resolveSecretaryPhoto } from './secretary-media.js';
+import { getAutomationSettings, resolveSecretaryPhoto } from './telegram-automation.js';
 
 function invalid(message) { throw new EndpointError(message, { code: 'INVALID_CAMPAIGN' }); }
 const keyPattern = /^[A-Za-z0-9_-]{16,128}$/;

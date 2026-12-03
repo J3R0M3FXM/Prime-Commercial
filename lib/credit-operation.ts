@@ -1,14 +1,28 @@
 type Pending = { key: string; signature: string; operationId: string };
 const memory = new Map<string, Pending>();
 
-export function hasPendingCreditOperation(customerId: string, kind: 'conversion' | 'transfer') {
+export function hasPendingCreditOperation(customerId: string, kind: 'conversion' | 'transfer' | 'compensation') {
   const key = `prime_credit_request:${customerId}:${kind}`;
   try { if (/^[a-f0-9]{32}$/.test(JSON.parse(localStorage.getItem(key) || 'null')?.operationId)) return true; } catch { /* Use memory fallback. */ }
   return memory.has(key);
 }
 
+/** Restore an unconfirmed form after an app update or reload without creating a new request. */
+export function getPendingCreditOperationPayload(customerId: string, kind: 'conversion' | 'transfer' | 'compensation'): Record<string, unknown> | null {
+  const key=`prime_credit_request:${customerId}:${kind}`;
+  let pending=memory.get(key);
+  try {
+    const saved=JSON.parse(localStorage.getItem(key) || 'null');
+    if(typeof saved?.signature==='string' && /^[a-f0-9]{32}$/.test(saved?.operationId)) pending=saved;
+  } catch {}
+  try {
+    const payload=pending?JSON.parse(pending.signature):null;
+    return payload && typeof payload==='object' && !Array.isArray(payload)?payload:null;
+  } catch {return null;}
+}
+
 /** Keep an unconfirmed financial request stable across retries and WebView reloads. */
-export function beginCreditOperation(customerId: string, kind: 'conversion' | 'transfer', payload: Record<string, string | number>): Pending {
+export function beginCreditOperation(customerId: string, kind: 'conversion' | 'transfer' | 'compensation', payload: Record<string, string | number>): Pending {
   if (!customerId) throw new Error('Refresh your account before continuing.');
   const key = `prime_credit_request:${customerId}:${kind}`;
   const signature = JSON.stringify(payload);

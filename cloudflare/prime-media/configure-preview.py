@@ -121,7 +121,7 @@ def deploy_preview():
     module = Path(__file__).parent / 'dist' / 'worker.mjs'
     if not module.is_file():
         raise RuntimeError('Build the Worker bundle first.')
-    origins = ['https://app8830494959.tgcloud.ai', 'http://127.0.0.1:4193']
+    origins = ['https://app8830494959.tgcloud.ai', 'http://127.0.0.1:4193', 'https://localhost']
     scripts = api('GET', f'/accounts/{account}/workers/scripts', token)
     if any(item.get('id') == WORKER_NAME for item in scripts):
         raise RuntimeError('Preview Worker already exists; inspect it before any overwrite.')

@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS native_runtime_config (id TEXT PRIMARY KEY, value TEXT NOT NULL);

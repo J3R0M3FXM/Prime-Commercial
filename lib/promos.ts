@@ -6,6 +6,7 @@ export type PromoVoucherType =
   | 'cashback_voucher';
 
 export type PromoDiscountType = 
+  | 'free_product' | 'fee_discount' | 'fee_waiver'
   | 'fixed' 
   | 'percentage' 
   | 'free_shipping' 
@@ -167,4 +168,19 @@ export function calculatePromoDiscount(
   }
 
   return { discount: 0, isFreeShipping: false, shippingSubsidy: 0, cashbackPoints: 0 };
+}
+
+export function calculateFeeReward(promo: {discountType?: string; discountValue?: number; feeTarget?: string; feeDiscountMode?: string} | null | undefined, deliveryFee = 0, chargesAmount = 0) {
+  const money = (value: unknown) => Math.round(Math.max(0, Number(value) || 0) * 100) / 100;
+  const fee = money(deliveryFee), charges = money(chargesAmount);
+  if (!['fee_discount', 'fee_waiver'].includes(promo?.discountType || '')) return { shippingSubsidy: 0, chargeSubsidy: 0 };
+  const delivery = promo!.feeTarget !== 'charges' ? fee : 0;
+  const configured = promo!.feeTarget !== 'delivery' ? charges : 0;
+  const eligible = money(delivery + configured);
+  const value = money(promo!.discountValue);
+  const subsidy = promo!.discountType === 'fee_waiver' ? eligible : Math.min(eligible,
+    promo!.feeDiscountMode === 'percentage' ? money(eligible * Math.min(100, value) / 100) : value);
+  // Apply a shared fixed cap once, to delivery first, then configured charges.
+  const shippingSubsidy = promo!.feeDiscountMode === 'percentage' && promo!.discountType !== 'fee_waiver' ? money(delivery * Math.min(100,value) / 100) : Math.min(delivery, subsidy);
+  return { shippingSubsidy, chargeSubsidy: money(subsidy - shippingSubsidy) };
 }

@@ -37,7 +37,7 @@ export default async function handler(input = {}, ctx) {
   if (!['store', 'delivery'].includes(mode)) throw new EndpointError('Choose store pickup or delivery.', { code: 'INVALID_ORDER_TYPE' });
   if (input.action === 'deliveryQuote') return await quoteDelivery(input.destination?.lat,input.destination?.lon);
   if (input.action === 'quote') {
-    const quote = await pricePosSale(input);
+    const quote = await pricePosSale(input, ctx?.nativeRoute);
     return { ...quote, totalAmount: quote.total };
   }
   const paymentState = String(input.paymentState || 'paid');
@@ -51,13 +51,14 @@ export default async function handler(input = {}, ctx) {
     deliveryFee:mode==='delivery'?Number(input.deliveryFee):0, courierId:mode==='delivery'?text(input.courierId,120):'',
     destination: input.destination || null, deliveryPaymentMethod: input.deliveryPaymentMethod || 'upon_checkout',
     chargeIds: input.chargeIds || [], manualCharges: input.manualCharges || [], promoCode: text(input.promoCode,100),
+    staffFeeMode:input.staffFeeMode || 'none', staffFeeTarget:input.staffFeeTarget || 'both', staffFeeValue:Number(input.staffFeeValue || 0),
     discountMode: input.discountMode || 'none', discountValue: Number(input.discountValue || 0), storeCreditsUsed: Number(input.storeCreditsUsed || 0),
     expectedPayableNow: input.expectedPayableNow == null ? null : Number(input.expectedPayableNow),
     items:input.items, expectedTotal:input.expectedTotal == null ? null : Number(input.expectedTotal),
   };
   const prior = await findCheckoutOperation({customerId:'pos-'+String(admin.id),requestKey:key});
   if(prior.ok) {
-    if(input.action!=='resume' && prior.requestSnapshot?.expectedTotal !== undefined && canonicalRequest({paymentState:'paid',paymentMethodId:'',destination:null,deliveryPaymentMethod:'upon_checkout',chargeIds:[],manualCharges:[],promoCode:'',discountMode:'none',discountValue:0,storeCreditsUsed:0,expectedPayableNow:null,...prior.requestSnapshot})!==canonicalRequest(request))
+    if(input.action!=='resume' && prior.requestSnapshot?.expectedTotal !== undefined && canonicalRequest({staffFeeMode:'none',staffFeeTarget:'both',staffFeeValue:0,paymentState:'paid',paymentMethodId:'',destination:null,deliveryPaymentMethod:'upon_checkout',chargeIds:[],manualCharges:[],promoCode:'',discountMode:'none',discountValue:0,storeCreditsUsed:0,expectedPayableNow:null,...prior.requestSnapshot})!==canonicalRequest(request))
       throw new EndpointError('Retry the original sale before changing its details.',{code:'IDEMPOTENCY_CONFLICT'});
     const saved = await db.select().from(orders).where(eq(orders.id,prior.operationId)).get();
     if(saved) {
@@ -118,7 +119,7 @@ export default async function handler(input = {}, ctx) {
   }
 
   const legacy = prior.canonicalSnapshot?.cart && !prior.canonicalSnapshot?.pricing ? prior.canonicalSnapshot : null;
-  let pricing = prior.canonicalSnapshot?.pricing || (legacy ? {...legacy,payableNow:legacy.total,payableOnDelivery:0,deliveryPaymentMethod:'upon_checkout',promo:null,promoDiscount:0,shippingSubsidy:0,staffDiscount:0,discountMode:'none',discountValue:0,creditsUsed:0} : await pricePosSale(request));
+  let pricing = prior.canonicalSnapshot?.pricing || (legacy ? {...legacy,payableNow:legacy.total,payableOnDelivery:0,deliveryPaymentMethod:'upon_checkout',promo:null,promoDiscount:0,shippingSubsidy:0,staffDiscount:0,discountMode:'none',discountValue:0,creditsUsed:0} : await pricePosSale(request, ctx?.nativeRoute));
   let { cart, chargeResult, deliveryFee, total } = pricing;
   if(input.expectedPayableNow!=null && Math.round(Number(input.expectedPayableNow)*100)!==Math.round(pricing.payableNow*100)) throw new EndpointError('Amount due now changed. Review the bill.',{code:'POS_TOTAL_CHANGED'});
   if(input.expectedTotal!=null && (!Number.isFinite(Number(input.expectedTotal)) || Math.round(Number(input.expectedTotal)*100)!==Math.round(total*100)))
@@ -158,7 +159,7 @@ export default async function handler(input = {}, ctx) {
 
     if (pricing.promo) {
       const claimed = await claimPromoUse({ operationId, promoId: pricing.promo.promoId, promoCode: pricing.promo.code,
-        customerId: linkedCustomer.id, deviceId:pricing.fingerprint?.deviceId || '', hardwareId:pricing.fingerprint?.hardwareId || '', deviceFingerprintId:pricing.fingerprint?.deviceFingerprintId || '', discountAmount: pricing.promoDiscount + pricing.shippingSubsidy, expiresAt });
+        customerId: linkedCustomer.id, deviceId:pricing.fingerprint?.deviceId || '', hardwareId:pricing.fingerprint?.hardwareId || '', deviceFingerprintId:pricing.fingerprint?.deviceFingerprintId || '', discountAmount: pricing.promoDiscount + (pricing.voucherShippingSubsidy ?? pricing.shippingSubsidy) + (pricing.chargeSubsidy || 0), expiresAt });
       if (!claimed.claimed) throw new EndpointError('Voucher use is no longer available.');
     }
     let receivedTransferUsed = 0;

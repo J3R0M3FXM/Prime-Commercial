@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+const session=process.env.NATIVE_ADMIN_SESSION;
+if(!session)throw new Error('NATIVE_ADMIN_SESSION from the authenticated APK is required. No mocked login or management-token substitute is accepted.');
+const base='https://prime-admin-gateway.jerome-businessplatform.workers.dev';
+const calls=['manageOrders','manageSupportTickets','manageCouriers','manageWarehouses','managePaymentMethods','manageMediaAssets'].map(name=>({name,input:{action:'list'}}));
+const started=performance.now();
+const response=await fetch(base+'/v1/rpc-batch',{method:'POST',headers:{Authorization:`Bearer ${session}`,'Content-Type':'application/json'},body:JSON.stringify({calls}),signal:AbortSignal.timeout(60000)});
+const body=await response.json();
+assert.equal(response.status,200,body.error);assert.equal(body.data.length,calls.length);
+body.data.forEach((result,index)=>assert.equal(result.error,undefined,`${calls[index].name}: ${result.error}`));
+assert.ok(body.data[0].data.orders);assert.ok(body.data[1].data.tickets);assert.ok(Array.isArray(body.data[2].data));
+console.log(JSON.stringify({passed:true,modules:calls.length,elapsedMs:Math.round(performance.now()-started)}));
+console.log('Read-only production runtime and authenticated native session; no customer data logged or modified.');

@@ -187,7 +187,7 @@ if (!isMainThread) {
       async get() { return null; },
     };
     const endpoint = load('tgcloud/endpoints/createOrder.js', {
-      db: fakeDb, EndpointError, eq: () => null, customers: {}, orders: {},
+      requireStoreOpen: async()=>{}, db: fakeDb, EndpointError, eq: () => null, customers: {}, orders: {},
       findCheckoutOperation: async () => ({ ok: false }),
     }, ['handler']).handler;
     await assert.rejects(() => endpoint({ operationKey: 'a'.repeat(24), paymentProofData: 'forged' }, { initData: { user: { id: 123 } } }), { code: 'PAYMENT_PROOF_REQUIRED' });
@@ -200,8 +200,8 @@ if (!isMainThread) {
       CREATE TABLE checkout_operations (customer_id TEXT, request_key TEXT, status TEXT);`);
     const paymentDb = adapter(payments);
     paymentDb.select = () => ({ from(table) { this.table = table; return this; }, where() { return this; },
-      async get() { return this.table === 'customers' ? { id: 'customer', tgUserId: '123' } : { id: 'qr', isActive: true }; } });
-    const dependencies = { bindReceiptAnalysis: async()=>({receiptOcrVerified:false}), db: paymentDb, EndpointError, eq: () => null, customers: 'customers', paymentMethods: 'paymentMethods' };
+      async get() { return this.table === 'customers' ? { id: 'customer', tgUserId: '123' } : { id: 'qr', isActive: true, paymentType: 'qr_code' }; } });
+    const dependencies = { isCheckoutPaymentType:type=>type==='qr_code', requireStoreOpen: async()=>{}, bindReceiptAnalysis: async()=>({receiptOcrVerified:false}), db: paymentDb, EndpointError, eq: () => null, customers: 'customers', paymentMethods: 'paymentMethods' };
     const startPayment = load('tgcloud/endpoints/createPaymentSession.js', dependencies, ['handler']).handler;
     const proof = load('tgcloud/endpoints/uploadPaymentProof.js', dependencies, ['handler']).handler;
     const ctx = { initData: { user: { id: 123 } } };

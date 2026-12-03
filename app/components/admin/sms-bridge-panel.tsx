@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { callServerless } from "@/lib/telegram-serverless-client";
 import { Capacitor } from "@capacitor/core";
-import { nativeSmsBridge } from "@/lib/secure-admin-auth";
+import { nativeSmsBridge, readNativeAdminSession } from "@/lib/secure-admin-auth";
 async function gateway(path:string,method="GET",body?:object){
  const initData=(window as any).Telegram?.WebApp?.initData||"";
- const response=await fetch(`https://prime-media-gateway.pages.dev/sms/${path}`,{method,headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},...(body?{body:JSON.stringify(body)}:{})});
+ const session=Capacitor.isNativePlatform()?await readNativeAdminSession():"";
+ const response=await fetch(`https://prime-media-gateway.pages.dev/sms/${path}`,{method,headers:{...(body?{"Content-Type":"application/json"}:{}),...(session?{Authorization:`Bearer ${session}`}:{"X-Telegram-Init-Data":initData})},...(body?{body:JSON.stringify(body)}:{})});
+ if(response.status===401 && Capacitor.isNativePlatform())window.dispatchEvent(new CustomEvent('prime-native-auth-required'));
  const result=await response.json();if(!response.ok)throw new Error(result.error||"Bridge unavailable.");return result;
 }
 export default function SmsBridgePanel(){
@@ -14,10 +16,12 @@ export default function SmsBridgePanel(){
  async function perform(action:()=>Promise<void>){setBusy(true);setMessage("");try{await action();}catch(error:any){setMessage(error.message||"Bridge unavailable.");}finally{setBusy(false);}}
  async function load(){
   if(isNative){
-   const local=await nativeSmsBridge.status();setDevices([]);setNativeStatus(local);setMessage(local?.paired?"Payment phone paired. Enable forwarding to start the persistent listener.":"Pair the payment phone to enable the embedded listener.");return;
+   const local=await nativeSmsBridge.status();setNativeStatus(local);
+   const list=await gateway("devices");setDevices(Array.isArray(list.devices)?list.devices:[]);setMessage(local?.status|| (local?.paired?"Payment phone paired.":"Pair this payment phone to enable forwarding."));return;
   }
   const [list,status]=await Promise.all([gateway("devices"),callServerless<any>("manageSmsEvidence",{action:"status"})]);setDevices(Array.isArray(list.devices)?list.devices:[]);setMessage(status.configured?"Server ready. Only MayaBiz confirmations are accepted.":"Server connection is awaiting configuration.");
  }
+ useEffect(()=>{void perform(load);},[]);
  return <details className="serverless-disclosure my-2"><summary>Owner phone · SMS Bridge</summary><div className="serverless-disclosure__body space-y-2 text-xs">
  <p>{isNative?"This Admin APK includes the payment-phone SMS listener and closed-app Admin alert monitor. Pair it here, then enable SMS forwarding and keep its listening notification enabled.":"Install PRIME SMS Bridge on the payment phone, pair it here, then enable SMS forwarding and its listening notification."} Staff still review each payment.</p>
  <div className="flex flex-wrap gap-2"><button disabled={busy} className="serverless-action" onClick={()=>void perform(load)}>Refresh phones</button><button disabled={busy} className="serverless-action" onClick={()=>void perform(async()=>{const result=await gateway("pairing","POST",{label:"Owner payment phone"});setCode(result.code);setMessage("Pairing code expires in ten minutes.");})}>Create pairing code</button>{isNative&&<>{nativeStatus?.enabled?<button disabled={busy} className="serverless-action" onClick={()=>void perform(async()=>{await nativeSmsBridge.pause();await load();})}>Pause forwarding</button>:<button disabled={busy||!nativeStatus?.paired} className="serverless-action" onClick={()=>void perform(async()=>{await nativeSmsBridge.enable();await load();})}>Enable forwarding</button>}</>}</div>

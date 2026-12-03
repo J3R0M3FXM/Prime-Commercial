@@ -7,6 +7,7 @@ import {
   type FormEvent,
 } from "react";
 import {
+  Film,
   ArrowLeft,
   Check,
   Loader2,
@@ -63,6 +64,7 @@ export default function TelegramServerlessMediaPanel({
     [reasonOptions, setReasonOptions] = useState<string[]>([]),
     [reasonDraft, setReasonDraft] = useState(""),
     [connection, setConnection] = useState("Checking R2 connection…");
+  const [connectionState, setConnectionState] = useState<"checking" | "ok" | "degraded" | "error">("checking");
   const [storageChat, setStorageChat] = useState(""),
     [savedChat, setSavedChat] = useState("");
   const [formOpen, setFormOpen] = useState(false),
@@ -150,6 +152,7 @@ export default function TelegramServerlessMediaPanel({
       setStorageChat(target.value.chatId || "");
       setSavedChat(target.value.chatId || "");
     } else warnings.push("Telegram storage setting could not load.");
+    setConnectionState(health.status === "fulfilled" && health.value.connected ? health.value.multipart ? "ok" : "degraded" : r2.status === "fulfilled" ? "degraded" : "error");
     setConnection(
       health.status === "fulfilled" && health.value.connected
         ? health.value.multipart
@@ -238,9 +241,9 @@ export default function TelegramServerlessMediaPanel({
       setGenerating(false);
       return;
     }
-    if (selected.size > (storage === "r2" ? 150 : 20) * 1024 * 1024) {
+    if (selected.size > (storage === "r2" ? 200 : 20) * 1024 * 1024) {
       setFile(null);
-      setError(`Choose a video up to ${storage === "r2" ? 150 : 20} MiB.`);
+      setError(`Choose a video up to ${storage === "r2" ? 200 : 20} MiB.`);
       return;
     }
     const controller = new AbortController();
@@ -430,11 +433,10 @@ export default function TelegramServerlessMediaPanel({
           <ArrowLeft size={16} />
         </button>
         <div className="serverless-panel-header__copy">
-          <h1>{formOpen ? (editing ? "Edit Media" : "Upload Media") : "Media Library"}</h1>
-          <p>Manager · R2 and Telegram storage</p>
+          <h1>Media Manager</h1>
         </div>
         <button
-          className="serverless-action"
+          className="serverless-action media-upload-action"
           disabled={!authorized || busy}
           onClick={() => {
             reset();
@@ -470,12 +472,12 @@ export default function TelegramServerlessMediaPanel({
         <p className="media-message">Open the Admin panel in Telegram.</p>
       ) : (
         <>
-          <p className="media-message" role="status">
+          <p className={`media-message media-connection media-connection--${connectionState}`} role="status">
             {connection}
           </p>
-          <nav className="media-manager-tabs" aria-label="Media sections">
-            <button type="button" aria-current={!formOpen ? "page" : undefined} disabled={busy} onClick={reset}>Library · {videos.length}</button>
-            <button type="button" aria-current={formOpen ? "page" : undefined} disabled={busy} onClick={() => setFormOpen(true)}>{editing ? "Edit Media" : "Uploader"}</button>
+          <nav className="media-manager-tabs prime-system-tabs" aria-label="Media sections">
+            <button type="button" aria-current={!formOpen ? "page" : undefined} disabled={busy} onClick={reset}><Film aria-hidden="true" />Library · {videos.length}</button>
+            <button type="button" aria-current={formOpen ? "page" : undefined} disabled={busy} onClick={() => setFormOpen(true)}><Upload aria-hidden="true" />{editing ? "Edit Media" : "Uploader"}</button>
           </nav>
           <section className="media-takedown-queue" aria-label="Takedown requests" hidden={formOpen}>
             <h2>Takedown Requests · {takedownRequests.filter((request) => request.status === "pending").length} Need Review</h2>
@@ -617,7 +619,7 @@ export default function TelegramServerlessMediaPanel({
                     void pickFile();
                   }}
                 >
-                  <option value="r2">Cloudflare R2 · Up to 150 MiB</option>
+                  <option value="r2">Cloudflare R2 · Up to 200 MiB</option>
                   <option value="telegram">Telegram · Up to 20 MiB</option>
                 </select>
               </label>

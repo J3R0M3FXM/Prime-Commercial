@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+const root=process.cwd()+'/';
+const {default:auth}=await import(root+'cloudflare/prime-auth/src/index.mjs');
+const {default:gateway}=await import(root+'cloudflare/prime-admin-gateway/src/index.mjs');
+const request=url=>new Request(url);
+let gets=0;
+const a=await (await auth.fetch(request('https://example.test/health'),{AUTH_CODES:{get:async key=>{assert.equal(key,'health:read-only-probe');gets++;return null;}}})).json();
+assert.equal(a.kv,true);assert.equal(gets,1);
+assert.equal((await (await auth.fetch(request('https://example.test/health'),{AUTH_CODES:{get:async()=>{throw Error('offline')}}})).json()).kv,false);
+assert.equal((await (await auth.fetch(request('https://example.test/health'),{})).json()).kv,false);
+const queries=[];
+const g=await (await gateway.fetch(request('https://example.test/health'),{ADMIN_DB:{prepare:sql=>{queries.push(sql);return {first:async()=>sql.startsWith('SELECT 1')?{ok:1}:{signature:String(Date.now())}};}}})).json();
+assert.equal(g.database,true);assert.ok(g.schedulerLastRunAt);assert.equal(queries.length,2);assert.ok(queries.every(sql=>sql.startsWith('SELECT')));
+const failed=await (await gateway.fetch(request('https://example.test/health'),{ADMIN_DB:{prepare:()=>{throw Error('offline')}}})).json();assert.equal(failed.database,false);assert.equal(failed.schedulerLastRunAt,null);
+console.log('PASS: read-only D1/KV health probes, scheduler timestamp, absent bindings and outage reporting');

@@ -1,4 +1,7 @@
 "use client";
+import { Capacitor } from '@capacitor/core';
+import { readNativeAdminSession } from './secure-admin-auth';
+import { callServerless } from './telegram-serverless-client';
 
 export type R2Video = {
   id: string;
@@ -28,7 +31,7 @@ const origin = String(
 )
   .trim()
   .replace(/\/$/, "");
-const maxBytes = 150 * 1024 * 1024;
+const maxBytes = 200 * 1024 * 1024;
 const uploadPrefix = "prime_r2_upload_v1:";
 
 export function r2MediaEnabled(): boolean {
@@ -51,17 +54,19 @@ async function request<T>(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20_000);
   try {
+    const session = Capacitor.isNativePlatform() ? await readNativeAdminSession() : '';
     const response = await fetch(origin + path, {
       signal: controller.signal,
       method,
       headers: {
-        "X-Telegram-Init-Data": initData(),
+        ...(session ? { Authorization: `Bearer ${session}` } : { "X-Telegram-Init-Data": initData() }),
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });
     const result = await response.json().catch(() => ({}));
+    if(response.status===401 && Capacitor.isNativePlatform())window.dispatchEvent(new CustomEvent('prime-native-auth-required'));
     if (!response.ok)
       throw new Error(
         String(result.error || "Cloudflare media request failed."),
@@ -132,15 +137,15 @@ export async function uploadR2Video(
     file.size < 12 ||
     file.size > maxBytes
   ) {
-    throw new Error("Choose an MP4 up to 150 MiB.");
+    throw new Error("Choose an MP4 up to 200 MiB.");
   }
   if (!metadata.title.trim()) throw new Error("Video title is required.");
   const marker = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   if (String.fromCharCode(...Array.from(marker.subarray(4, 8))) !== "ftyp")
     throw new Error("The selected file is not a valid MP4.");
-  const account = String(
-    (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.id || "",
-  );
+  const account = Capacitor.isNativePlatform()
+    ? String((await callServerless<{ tgUserId: string }>('getTelegramSession', {})).tgUserId || '')
+    : String((window as any).Telegram?.WebApp?.initDataUnsafe?.user?.id || '');
   if (!/^\d+$/.test(account))
     throw new Error("A Telegram account is required for resumable uploads.");
   const cacheKey =

@@ -1,7 +1,7 @@
 .prime-account {
   color: #0c1e3c;
   background: #edf3fc;
-  font-family: 'Google Sans', 'Google Sans Text', Arial, sans-serif;
+  font-family: 'Lato Condensed', 'Lato', sans-serif;
   font-size: 13px;
   font-weight: 500;
 }
@@ -170,7 +170,7 @@
 .prime-account__timeline > div > div { padding: 7px 4px; border-bottom: 1px solid #d8e3f2; }
 .prime-account__timeline > div > div:last-child { border-bottom: 0; }
 .prime-account__timeline .line-clamp-2 { font-size: 11px; }
-.prime-account__live-date { font: 600 14px/1.2 'Google Sans', 'Google Sans Text', Arial, sans-serif !important; }
+.prime-account__live-date { font: 600 14px/1.2 'Lato Condensed', 'Lato', sans-serif !important; }
 
 .prime-account__share > div:first-child { padding-left: 0; }
 .prime-account__share p { color: #52637d !important; font-size: 11px !important; }
@@ -221,10 +221,10 @@
 .prime-account__mid span { min-width: 0; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
 .prime-account__mid button { flex: none; line-height: 0; }
 .prime-account__tier-label { color: #e7f0ff !important; font: 600 10px/1.1 'Roboto Condensed', sans-serif !important; }
-.prime-account__tier-value { min-width: 0 !important; padding: 0 !important; color: #fff !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; font: 500 13px/1.1 'Google Sans', 'Google Sans Text', Arial, sans-serif !important; }
+.prime-account__tier-value { min-width: 0 !important; padding: 0 !important; color: #fff !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; font: 500 13px/1.1 'Lato Condensed', 'Lato', sans-serif !important; }
 .prime-account__tier-rate { color: #e7f0ff !important; font: 400 10px/1.1 'Roboto Condensed', sans-serif !important; white-space: nowrap; }
 .prime-account__tier > .prime-account__tier-label { color: #e7f0ff !important; font: 600 10px/1.1 'Roboto Condensed', sans-serif !important; }
-.prime-account__tier > .prime-account__tier-value { min-width: 0 !important; padding: 0 !important; font: 500 13px/1.1 'Google Sans', 'Google Sans Text', Arial, sans-serif !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+.prime-account__tier > .prime-account__tier-value { min-width: 0 !important; padding: 0 !important; font: 500 13px/1.1 'Lato Condensed', 'Lato', sans-serif !important; background: none !important; border: 0 !important; box-shadow: none !important; }
 .prime-account__tier > .prime-account__tier-rate { color: #e7f0ff !important; font: 400 10px/1.1 'Roboto Condensed', sans-serif !important; }
 .prime-account__balance-grid { padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
 .prime-account__balance-grid .prime-account__balance-card {
@@ -237,8 +237,20 @@
 #mobile-portrait-viewport .prime-shopfront-shell .prime-account .prime-account__balance-label,
 #mobile-portrait-viewport .prime-shopfront-shell .prime-account .prime-account__balance-label span { font-family: 'Roboto Condensed', sans-serif !important; font-size: 12px !important; font-weight: 600 !important; line-height: 1.08 !important; letter-spacing: 0 !important; text-transform: uppercase !important; }
 #mobile-portrait-viewport .prime-shopfront-shell .prime-account .prime-account__username { font-family: 'Roboto Condensed', sans-serif !important; font-size: 11px !important; font-weight: 400 !important; }
-.prime-account__balance-value { margin-top: 3px; color: #0a1c3a; font: 500 13px/1.2 'Google Sans', 'Google Sans Text', Arial, sans-serif; white-space: nowrap; }
+.prime-account__balance-value { margin-top: 3px; color: #0a1c3a; font: 500 13px/1.2 'Lato Condensed', 'Lato', sans-serif; white-space: nowrap; }
 .prime-account__help { position: absolute; top: 4px; right: 4px; width: 16px; height: 16px; padding: 0; color: #59718c; }
 .prime-account__help svg { width: 15px; height: 15px; }
 .prime-account__balance-grid .prime-account__balance-action { min-height: 25px; margin-top: auto; padding: 3px 5px; border: 1px solid #b9c9da; border-radius: 5px; background: #f8fafc; color: #0d3853; font: 600 10px/1 'Roboto Condensed', sans-serif; text-transform: uppercase; }
 .prime-account__balance-action:disabled { opacity: .5; }
+
+/* The Admin profile embeds the same account content in its existing page scroller. */
+.prime-account--embedded > div:first-child { min-height: 0; overflow: visible; }
+.prime-account--embedded .prime-account__body { flex: none; overflow: visible; }
+.prime-account--staff .prime-account__tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0; }
+.prime-account--staff .prime-account__tabs button { min-width: 0; min-height: 44px; flex-direction: row; gap: 6px; white-space: normal; }
+.prime-account--staff .prime-account__tabs button:nth-child(odd) { border-left: 0; }
+.prime-account--staff .prime-account__tabs button:nth-child(n+3) { border-top: 1px solid #e5eaf2; }
+.customer-profiles__review-status { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid #d8e4f4; border-radius: 9px; background: white; }
+.customer-profiles__security { display: grid; gap: 10px; min-width: 0; }
+
+.prime-account :is(h2,h3,h4) { font-family: 'Roboto Condensed', sans-serif !important; font-weight: 400 !important; }
