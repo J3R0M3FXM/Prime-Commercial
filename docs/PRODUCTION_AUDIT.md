@@ -1,5 +1,9 @@
 # Production Reconstruction Audit
 
+## Customer Correction Android Package — 2026-12-03
+
+Delivered `/storage/emulated/0/Download/PRIME-Admin-Mobile-v1.4.24.apk`, versionCode 30, with all 120 validated revision-658 web files matching the package byte for byte. Sandbox Gradle build passed in 2m 34s using the existing Termux runner. Signature verification matches v1.4.23; all 15 launcher PNGs, 36 application class descriptors, native libraries, Capacitor configuration and plugin registrations are preserved. APK size: 21,709,104 bytes; SHA-256: `89b4294e163ca55f3dc8247b6e8feea1a098090604aef2c32bcccb5d4f38b5b0`. Build and verification evidence: `/data/data/com.termux/files/usr/tmp/prime-customer-apk-20261203`. Installation and phone visual behavior remain unverified.
+
 ## Customer Profile and Promotion Corrections — 2026-12-03
 
 Validated Sandbox source `a63fa86` and promoted the two corrected files as Checkout `ec09bf9`. Sandbox now includes Checkout's current Admin, Expenses, native services and feature source while retaining the separate Equalizer project. Customer styling targets the existing embedded Account profile, tabs and cards rather than removed profile elements. The scheduler manifest again pins Checkout's actual auth/schema source; all shared dependency hashes also match the fresh cloud snapshot. Restoring declared dependencies resolved the POS launcher dependency failure without changing package files.
