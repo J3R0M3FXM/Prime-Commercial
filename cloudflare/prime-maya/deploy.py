@@ -25,6 +25,12 @@ metadata = {
     'main_module': 'worker.mjs', 'compatibility_date': '2026-12-01',
     'bindings': [{'name': 'MAYA_EVENTS', 'type': 'd1', 'id': database_id}],
 }
+test_config = Path.home() / '.config/prime-commercial/maya-sandbox-test.json'
+if test_config.exists():
+    if test_config.stat().st_mode & 0o077:
+        raise RuntimeError('Test configuration must be private')
+    metadata['bindings'].append({'name': 'SANDBOX_TEST_CONFIG', 'type': 'plain_text', 'text': test_config.read_text()})
+metadata['keep_bindings'] = ['secret_text']
 path = base + '/workers/scripts/prime-maya-webhook'
 config.multipart_upload(path, token, metadata, ROOT / 'cloudflare/prime-maya/src/index.mjs')
 config.api('POST', path + '/subdomain', token, {'enabled': True, 'previews_enabled': False})
