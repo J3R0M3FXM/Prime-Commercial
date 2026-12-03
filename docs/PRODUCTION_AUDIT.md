@@ -1,5 +1,14 @@
 # Production Reconstruction Audit
 
+## Customer Profile and Promotion Corrections — 2026-12-03
+
+Validated Sandbox source `a63fa86` and promoted the two corrected files as Checkout `ec09bf9`. Sandbox now includes Checkout's current Admin, Expenses, native services and feature source while retaining the separate Equalizer project. Customer styling targets the existing embedded Account profile, tabs and cards rather than removed profile elements. The scheduler manifest again pins Checkout's actual auth/schema source; all shared dependency hashes also match the fresh cloud snapshot. Restoring declared dependencies resolved the POS launcher dependency failure without changing package files.
+
+The full `npm run validate:miniapp` passed, including Customer/Expenses workflows, scheduler checks, native authorization and the 2,487-module production build. The exact 120-file Sandbox dist was promoted without rebuilding in Checkout. Static-only push uploaded 21 changed files; fresh fetch confirms app8830494959 revision **658**, 100 backend modules and webhook in sync. Backend inventory has no missing/extra modules. The pre-existing `geoapifyAddress.js` source/snapshot difference is excluded from this release; no backend/schema or GitHub scheduler deployment was performed.
+
+All 25 public HTML, application JS/CSS and offline-worker downloads match the validated files by SHA-256. Root: `77b726058673b0cbd734bc7cdbab02b947f04ff350551fe675f1c6b269c49dd9`; entry JS: `097a09ea1f417f5fd700654e8edfcd3a1ae8e3417c963bd841933461da839abd`; entry CSS: `244aae61c293fa6b8897b5ae1a4c2afd443bfff2c85133f21263fe0d926d725d`. Prior dist, validation log and public-hash evidence are retained at `/data/data/com.termux/files/usr/tmp/customer-profile-release-BAK6eP`. Both Git trees were clean at deployment. Phone visual acceptance remains unverified; no APK was rebuilt in this release.
+
+
 ## Order History Delivery Payment Label — 2026-11-18
 
 Deployed app8830494959 revision **536**, source9f388d1 / Checkout f931c96. Full Sandbox validation and2380-module build passed; all9 source files and119 build files match between worktrees. The initial build copy hit ENOSPC; the deployment attempt was canceled and a fresh fetch confirmed the cloud remained revision535. After owner requested retry,8 incomplete generated files were recopied and every hash was verified before deployment. The previous independent build remains retained. Scoped push deployed getMyOrders.js, createOrder.js and order-delivery-payment.js plus19 changed static files (2.7MB). Fresh fetch confirms92 modules at revision536; all three changed backend modules match validated source and the unchanged seven scheduler dependency hashes remain valid.
