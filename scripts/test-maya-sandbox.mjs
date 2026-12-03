@@ -2,6 +2,12 @@ import assert from 'node:assert/strict';
 import { sandboxClient, sandboxWebhook, paymentEvents } from '../cloudflare/prime-maya/sandbox-client.mjs';
 
 const keys = { publicKey: 'pk-fixture', secretKey: 'sk-fixture' };
+assert.throws(() => sandboxClient(keys, fetch, 'unknown'), /Unknown/);
+await sandboxClient(keys, async (url, options) => {
+  assert.equal(url, 'https://pg-sandbox.paymaya.com/checkout/v1/webhooks');
+  assert.equal(options.headers.Authorization, 'Basic ' + btoa('sk-fixture:'));
+  return Response.json([]);
+}, 'checkout').listWebhooks();
 assert.throws(() => sandboxClient({}), /key pair/);
 let rows = [];
 let writes = 0;

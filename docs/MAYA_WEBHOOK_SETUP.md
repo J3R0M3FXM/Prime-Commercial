@@ -2,6 +2,8 @@
 
 ## Secure sandbox credential setup
 
+Correction after full one-time-flow review: Checkout credentials are **not generally blocked**. Checkout creation and its product-scoped retrieval/webhook-list APIs work; K007 applies to the shared `/payments/v1` routes tested with those credentials. See `docs/MAYA_API_REVIEW.md` for the endpoint matrix, live sandbox findings and remaining implementation gates. The setup tool now explicitly selects Checkout's `/checkout/v1/webhooks` and wallet's `/payments/v1/webhooks`, without silently changing credentials or environments. The earlier result below is retained as historical evidence of the initial wrong-scope probe.
+
 Live check on 2026-12-04, using the owner's supplied sandbox credentials with explicit permission: Pay with Maya secret authentication succeeded. PAYMENT_SUCCESS, PAYMENT_FAILED and PAYMENT_EXPIRED already pointed to the expected sandbox receiver; PAYMENT_CANCELLED was added and all four required registrations read-back verified. Existing AUTHORIZED registration was preserved. Checkout webhook-list authentication returned HTTP 401 / K007 (invalid key scope); this is a product permission issue, not evidence that the webhook URL is offline. Checkout registration remains unverified pending appropriately scoped credentials from Maya. Keys are private local configuration only, never in source or logs. No payment was created or settled and no real customer/order was changed. Actual provider webhook delivery still needs a sandbox payment.
 
 Rotate any keys shared in chat first. From the Sandbox repository, run:

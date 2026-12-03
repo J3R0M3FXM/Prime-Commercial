@@ -12,7 +12,7 @@ try {
   if (config.environment !== 'sandbox') throw new Error('Sandbox configuration required.');
   const response = await fetch(sandboxWebhook, { redirect: 'error', signal: AbortSignal.timeout(15000) });
   if (!response.ok || (await response.json()).environment !== 'sandbox') throw new Error('Sandbox receiver readiness check failed.');
-  const clients = ['checkout', 'wallet'].map(product => ({ product, client: sandboxClient(config[product]) }));
+  const clients = ['checkout', 'wallet'].map(product => ({ product, client: sandboxClient(config[product], fetch, product) }));
   for (const { product, client } of clients) {
     try {
     if (register) {
