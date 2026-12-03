@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
     }
 
     private void buildUi() {
-        int bg = Color.rgb(16,17,20), secondary = Color.rgb(160,162,174), white = Color.WHITE;
+        int bg = Color.rgb(6,21,43), secondary = Color.rgb(157,177,204), white = Color.WHITE;
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(24), dp(28), dp(24), dp(20)); root.setBackgroundColor(bg);
         TextView title = text("Equalizer", 30, white); title.setGravity(Gravity.CENTER); root.addView(title, new LinearLayout.LayoutParams(-1, dp(48)));
         TextView subtitle = text("Lightweight audio enhancement", 14, secondary); subtitle.setGravity(Gravity.CENTER); root.addView(subtitle, new LinearLayout.LayoutParams(-1, dp(30)));

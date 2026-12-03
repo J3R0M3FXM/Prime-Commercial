@@ -10,9 +10,10 @@ final class Presets {
         return values;
     }
     static void apply(Context context, int index) {
-        int[][] profiles = {{0,0,0,0,0},{6,4,2,0,-1},{8,5,2,-1,-2},{-2,-1,0,3,6},{-2,-1,2,4,3},{5,3,-1,2,4},{2,4,1,-1,2},{6,2,-2,2,5},{-2,-3,0,3,5},{3,1,0,2,3}};
-        int[] profile = profiles[index % profiles.length]; int variation = (index / profiles.length) - 4;
-        for (int i = 0; i < 5; i++) EqualizerPrefs.setBand(context, i, Math.max(-12, Math.min(12, profile[i] + variation)));
-        EqualizerPrefs.setPreamp(context, index % 5 == 0 ? -2 : -4);
+        for (int band = 0; band < 5; band++) {
+            int value = ((index * (band + 3) * 7 + band * 5) % 25) - 12;
+            EqualizerPrefs.setBand(context, band, value);
+        }
+        EqualizerPrefs.setPreamp(context, ((index * 11 + 4) % 25) - 12);
     }
 }
