@@ -34,6 +34,7 @@ import { normalizeMedia, type MediaVideo } from "@/lib/media-library";
 import { inspectVideo, type ThumbnailChoice } from "@/lib/video-thumbnails";
 import TelegramMediaImage from "../telegram-media-image";
 import "./media-panel.css";
+import "./manager-workspace.css";
 type ManagedVideo = MediaVideo & { featured?: boolean };
 type TakedownRequest = { id: string; storage_type: string; video_id: string; video_title: string; requester_id: string; reason: string; description?: string; status: string; created_at: number };
 const empty = {
@@ -421,22 +422,23 @@ export default function TelegramServerlessMediaPanel({
   };
   return (
     <main
-      className="serverless-admin-panel prime-media-admin"
+      className="serverless-admin-panel prime-media-admin manager-workspace"
       aria-label="Media management"
     >
-      <header className="serverless-panel-header">
+      <header className="manager-workspace__header">
         <button
-          className="serverless-action"
+          className="manager-workspace__icon-button"
           onClick={onBack}
           aria-label="Back to Admin"
         >
           <ArrowLeft size={16} />
         </button>
-        <div className="serverless-panel-header__copy">
+        <div className="manager-workspace__heading">
           <h1>Media Manager</h1>
+          <p>Videos, uploads and publishing</p>
         </div>
         <button
-          className="serverless-action media-upload-action"
+          className="manager-workspace__primary media-upload-action"
           disabled={!authorized || busy}
           onClick={() => {
             reset();
@@ -448,7 +450,7 @@ export default function TelegramServerlessMediaPanel({
           Upload
         </button>
         <button
-          className="serverless-action"
+          className="manager-workspace__icon-button"
           disabled={!authorized || busy || loading}
           onClick={() => void load()}
           aria-label="Refresh media"
@@ -475,7 +477,7 @@ export default function TelegramServerlessMediaPanel({
           <p className={`media-message media-connection media-connection--${connectionState}`} role="status">
             {connection}
           </p>
-          <nav className="media-manager-tabs prime-system-tabs" aria-label="Media sections">
+          <nav className="media-manager-tabs" aria-label="Media sections">
             <button type="button" aria-current={!formOpen ? "page" : undefined} disabled={busy} onClick={reset}><Film aria-hidden="true" />Library · {videos.length}</button>
             <button type="button" aria-current={formOpen ? "page" : undefined} disabled={busy} onClick={() => setFormOpen(true)}><Upload aria-hidden="true" />{editing ? "Edit Media" : "Uploader"}</button>
           </nav>
