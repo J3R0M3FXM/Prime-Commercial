@@ -19,8 +19,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: yes | sdkmanager --licenses >/dev/null || true
-      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - run: chmod +x ../android/gradlew
       - run: ../android/gradlew assembleRelease
       - uses: actions/upload-artifact@v4
