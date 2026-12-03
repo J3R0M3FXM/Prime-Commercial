@@ -21,7 +21,8 @@ jobs:
           java-version: '17'
       - run: chmod +x ../android/gradlew
       - run: ../android/gradlew assembleRelease
+      - run: find app/build/outputs/apk -type f -name '*.apk' -print
       - uses: actions/upload-artifact@v4
         with:
           name: equalizer-release-apk
-          path: equalizer-android/app/build/outputs/apk/release/app-release.apk
+          path: equalizer-android/app/build/outputs/apk/release/*.apk
