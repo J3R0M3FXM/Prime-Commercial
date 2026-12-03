@@ -2,6 +2,8 @@
 
 ## Secure sandbox credential setup
 
+Live check on 2026-12-04, using the owner's supplied sandbox credentials with explicit permission: Pay with Maya secret authentication succeeded. PAYMENT_SUCCESS, PAYMENT_FAILED and PAYMENT_EXPIRED already pointed to the expected sandbox receiver; PAYMENT_CANCELLED was added and all four required registrations read-back verified. Existing AUTHORIZED registration was preserved. Checkout webhook-list authentication returned HTTP 401 / K007 (invalid key scope); this is a product permission issue, not evidence that the webhook URL is offline. Checkout registration remains unverified pending appropriately scoped credentials from Maya. Keys are private local configuration only, never in source or logs. No payment was created or settled and no real customer/order was changed. Actual provider webhook delivery still needs a sandbox payment.
+
 Rotate any keys shared in chat first. From the Sandbox repository, run:
 
 ```sh
@@ -12,7 +14,7 @@ node scripts/configure-maya-sandbox.mjs --register
 
 The first command prompts without echo and atomically stores both product key pairs in `~/.config/prime-commercial/maya-sandbox.json` with mode 0600, outside Git. The second checks sandbox receiver readiness and authenticates each product's secret key against Maya's webhook-list API without changing registrations. The third registers missing payment events and verifies them through a fresh list. Existing registrations pointing elsewhere stop the operation without replacement; successful earlier registrations remain if a later request fails, and rerunning skips them. No automatic retry is performed for uncertain POST results. Provider response bodies and authorization headers are never printed.
 
-These tools are sandbox-only. They do not create payments, change storefront methods, deploy keys into a Worker or settle orders. New credentials have not been supplied through private setup, so live Maya authentication and event registration are not yet verified. Run `node scripts/test-maya-sandbox.mjs` for isolated contract tests. API contract reference: https://developers.maya.ph/reference/configuring-your-webhook-for-maya-checkout.
+These tools are sandbox-only. They do not create payments, change storefront methods, deploy keys into a Worker or settle orders. Product-specific live verification status is recorded above. Each product is checked independently so Checkout permission failures do not hide the wallet result. Run `node scripts/test-maya-sandbox.mjs` for isolated contract tests. API contract reference: https://developers.maya.ph/reference/configuring-your-webhook-for-maya-checkout.
 
 ## Application fields
 

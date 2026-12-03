@@ -24,4 +24,5 @@ assert.equal(writes, 4, 'Conflicting registrations must remain untouched');
 await assert.rejects(sandboxClient(keys, async () => new Response('secret-provider-error', { status: 401 })).listWebhooks(), /HTTP 401/);
 await assert.rejects(sandboxClient(keys, async () => { throw new Error('sk-fixture'); }).listWebhooks(), error => !error.message.includes('sk-fixture'));
 await assert.rejects(sandboxClient(keys, async () => Response.json({ unexpected: true })).listWebhooks(), /Unexpected/);
+await assert.rejects(sandboxClient(keys, async () => Response.json({ code: 'K007', message: 'sensitive provider detail' }, { status: 401 })).listWebhooks(), error => /K007.*scope/.test(error.message) && !error.message.includes('sensitive'));
 console.log('PASS: sandbox-only origins, secret authentication, idempotent registration, conflict preservation, read-back checks and sanitized errors.');

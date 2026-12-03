@@ -13,7 +13,14 @@ export function sandboxClient(credentials, transport = fetch) {
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
     } catch { throw new Error('Maya sandbox request failed; inspect registration before retrying.'); }
-    if (!response.ok) throw new Error('Maya sandbox rejected request (HTTP ' + response.status + ').');
+    if (!response.ok) {
+      let code = '';
+      try {
+        const body = await response.json();
+        if (/^K[0-9]{3}$/.test(body?.code || '')) code = body.code;
+      } catch {}
+      throw new Error('Maya sandbox rejected request (HTTP ' + response.status + (code ? ', ' + code : '') + ').' + (code === 'K007' ? ' This key lacks the required API scope.' : ''));
+    }
     try { return await response.json(); } catch { throw new Error('Maya sandbox returned invalid JSON.'); }
   }
   async function listWebhooks() {
