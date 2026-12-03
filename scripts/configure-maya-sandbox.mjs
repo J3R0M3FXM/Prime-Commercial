@@ -14,12 +14,17 @@ try {
   if (!response.ok || (await response.json()).environment !== 'sandbox') throw new Error('Sandbox receiver readiness check failed.');
   const clients = ['checkout', 'wallet'].map(product => ({ product, client: sandboxClient(config[product]) }));
   for (const { product, client } of clients) {
+    try {
     if (register) {
       await client.registerWebhooks();
       console.log(product + ': four sandbox payment events registered and read-back verified.');
     } else {
       const rows = await client.listWebhooks();
       console.log(product + ': sandbox authentication succeeded; ' + rows.length + ' webhook registrations.');
+    }
+    } catch (error) {
+      console.error(product + ': ' + error.message);
+      process.exitCode = 1;
     }
   }
   console.log('Order settlement remains disabled. Actual Maya delivery still requires a sandbox test payment.');
