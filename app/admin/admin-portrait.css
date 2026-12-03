@@ -22,7 +22,7 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 }
 /* Keep the portrait workspace close to the viewport edges across modules. */
 #mobile-portrait-viewport.admin-viewport .prime-admin-app > :is(.admin-shell,.serverless-admin-panel,.secretary-configurator.secretary-configurator) {
-  padding-left: 2px !important; padding-right: 2px !important;
+  padding-left: 10px !important; padding-right: 10px !important;
 }
 #mobile-portrait-viewport.admin-viewport .serverless-admin-panel .serverless-record { padding-inline: 7px; }
 #mobile-portrait-viewport.admin-viewport .serverless-disclosure__body { padding-inline: 7px; }
@@ -84,17 +84,17 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
   overflow: visible; border: 0; border-radius: 0; background: transparent;
 }
 #mobile-portrait-viewport.admin-viewport .prime-admin-tool-list > button {
-  min-width: 0; min-height: 58px; border: 1px solid #d7e3ec;
-  border-radius: 10px; background: #fff; padding: 8px;
+  min-width: 0; min-height: 78px; border: 1px solid #e0e7ef;
+  border-radius: 12px; background: #fff; padding: 10px;
 }
 #mobile-portrait-viewport.admin-viewport .prime-admin-tool-list :is(strong,small) {
   white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
 }
-#mobile-portrait-viewport.admin-viewport .serverless-panel-header { flex-wrap: wrap; margin: 0 0 10px; }
+#mobile-portrait-viewport.admin-viewport .serverless-panel-header { flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 10px; border: 1px solid #e0e7ef; border-radius: 12px; background: #fff; }
 #mobile-portrait-viewport.admin-viewport .serverless-panel-header__copy { min-width: 100px; }
 #mobile-portrait-viewport.admin-viewport .serverless-panel-toolbar { flex-wrap: wrap; }
 #mobile-portrait-viewport.admin-viewport .serverless-admin-panel :is(section.border.bg-white,article.serverless-record) {
-  border: 1px solid #d7e3ec; border-radius: 10px; background: #fff;
+  border: 1px solid #d7e3ec; border-radius: 12px; background: #fff;
 }
 #mobile-portrait-viewport.admin-viewport .serverless-admin-panel :is(button.border,button.serverless-action) {
   border-radius: 8px;
@@ -109,13 +109,13 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 #mobile-portrait-viewport.admin-viewport .serverless-fields > [class*="col-span-full"],
 #mobile-portrait-viewport.admin-viewport .serverless-fields > [class*="col-span-2"] { grid-column: 1 / -1; }
 #mobile-portrait-viewport.admin-viewport .serverless-field { display: grid; gap: 4px; color: #607185; font-size: 11px; line-height: 1.3; }
-#mobile-portrait-viewport.admin-viewport .serverless-field :is(input,select,textarea) { width: 100%; min-height: 38px; border-radius: 8px; padding: 8px; font-size: 13px; }
+#mobile-portrait-viewport.admin-viewport .serverless-field :is(input,select,textarea) { width: 100%; min-height: 40px; border-radius: 9px; padding: 8px 10px; font-size: 13px; }
 #mobile-portrait-viewport.admin-viewport .serverless-dialog-backdrop { padding: 8px; }
 #mobile-portrait-viewport.admin-viewport .serverless-dialog { max-width: 430px; max-height: calc(100dvh - 16px); overflow-y: auto; overflow-x: hidden; }
 #mobile-portrait-viewport.admin-viewport .serverless-dialog__header { top: 0; }
 #mobile-portrait-viewport.admin-viewport .serverless-dialog__footer { flex-wrap: wrap; }
-#mobile-portrait-viewport.admin-viewport .serverless-disclosure { border-radius: 10px; background: #fff; }
-#mobile-portrait-viewport.admin-viewport .serverless-disclosure > summary { padding: 10px; background: #edf4fb; color: #173c5c; cursor: pointer; }
+#mobile-portrait-viewport.admin-viewport .serverless-disclosure { border-radius: 12px; background: #fff; }
+#mobile-portrait-viewport.admin-viewport .serverless-disclosure > summary { padding: 10px 12px; background: #f8fafc; color: #173c5c; cursor: pointer; }
 #mobile-portrait-viewport.admin-viewport .serverless-record { border-radius: 10px; }
 #mobile-portrait-viewport.admin-viewport .serverless-action--primary { background: #153954 !important; border-color: #153954 !important; color: #fff !important; }
 #mobile-portrait-viewport.admin-viewport .serverless-switch:has(> .serverless-switch__track) { position: relative; display: flex; gap: 8px; }
@@ -228,8 +228,8 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 /* POS: staged register and full-width address suggestions; isolated from shared form grids. */
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel { --pos-ink:#153954; --pos-muted:#607185; background:#f4f6f9; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel [hidden] { display:none !important; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-workspace { min-width:0; margin:0; padding:0 8px 12px; border:0; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-header { box-sizing:border-box; flex-wrap:nowrap; height:38.5px; min-height:38.5px; max-height:38.5px; gap:8px; margin:0 8px 8px; padding:0 !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-workspace { min-width:0; margin:0; padding:0 0 12px; border:0; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-header { box-sizing:border-box; flex-wrap:nowrap; height:auto; min-height:48px; max-height:none; gap:8px; margin:0 0 10px; padding:8px 10px !important; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-header h1 { margin:0; font-size:16px !important; font-weight:400 !important; line-height:1 !important; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-header p { margin:2px 0 0; font-size:10px; line-height:1; color:var(--pos-muted); }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-header .pos-icon { flex-basis:30px; width:30px; height:30px; min-height:30px; padding:6px; }
@@ -263,12 +263,12 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-text-action { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:36px; padding:6px 0 6px 6px; border:0; background:transparent; color:#1d6182; font-size:12px; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-search { display:flex; align-items:center; gap:8px; padding:0 12px; border:1px solid #d2dce6; border-radius:9px; background:#fff; color:var(--pos-muted); }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-search input { width:100%; min-width:0; height:44px; border:0; outline:0; background:transparent; color:#172c40; font-size:14px; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-categories { display:flex; gap:6px; overflow-x:auto; padding:0 0 3px; scrollbar-width:thin; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-categories button { flex:0 0 auto; white-space:nowrap; min-height:38px; padding:8px 12px; border:1px solid #d2dde7; border-radius:20px; background:#fff; color:#607185; font-size:12px; font-weight:400; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-categories button[aria-pressed=true] { border-color:#153954; background:#153954; color:white; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-categories { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; overflow-x:hidden; padding:0 0 8px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-categories button { min-width:0; white-space:normal; overflow-wrap:anywhere; min-height:40px; padding:7px 4px; border:1px solid transparent; border-radius:8px; background:#facc15; color:#10243a; font-size:12px; line-height:1.2; font-weight:400; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-categories button[aria-pressed=true] { border-color:#10243a; box-shadow:inset 0 0 0 2px #10243a; color:#10243a; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-product-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:6px; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-product { display:flex; flex-direction:column; align-items:stretch; gap:6px; min-width:0; width:100%; padding:6px; text-align:left; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden; background:#fff; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-product-image { display:block; width:100%; aspect-ratio:1; object-fit:contain; border-radius:6px; background:#f8fafc; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-product-image { display:block; width:100%; aspect-ratio:4/3; object-fit:contain; border-radius:6px; background:#f8fafc; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-product-copy { flex:1; min-width:0; overflow-wrap:anywhere; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-product:disabled { opacity:.55; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-product:focus-visible { outline:2px solid #1d6182; outline-offset:2px; }
@@ -284,22 +284,6 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-quantity button { display:flex; width:36px; height:36px; align-items:center; justify-content:center; padding:0; border:1px solid #d4dfe8; border-radius:7px; background:#f8fafc; color:#153954; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-quantity span { width:24px; text-align:center; color:#153954; font-size:13px; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-line-total { text-align:right; color:#172c40; font-size:13px; font-weight:400; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.admin-shell,.serverless-admin-panel,.secretary-configurator) {
-  font-size: 14px !important;
-  line-height: 1.45 !important;
-}
-#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.admin-shell,.serverless-admin-panel,.secretary-configurator) :is(p,li,dt,dd,label,button,summary,input,select,textarea) {
-  font-size: 14px !important;
-  line-height: 1.4 !important;
-}
-#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.admin-shell,.serverless-admin-panel,.secretary-configurator) :is(small,.text-xs) {
-  font-size: 12px !important;
-  line-height: 1.4 !important;
-}
-#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.admin-shell,.serverless-admin-panel,.secretary-configurator) :is(h1,h2,h3) {
-  font-size: 20px !important;
-  line-height: 1.2 !important;
-}
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-totals-row { display:flex; align-items:baseline; justify-content:space-between; gap:12px; color:#42576c; font-size:13px; line-height:1.5; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-totals-row > :last-child { flex-shrink:0; font-variant-numeric:tabular-nums; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-subtotal { padding:12px; background:#f8fafc; }
@@ -405,7 +389,7 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-orders-panel.orders-register .prime-order-workflow button.prime-workflow-button--success { border-color:#337b58; background:#337b58; color:#fff; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-orders-panel.orders-register .prime-order-workflow button:disabled { border-color:#d8e0e7; background:#f1f4f7; color:#8795a3; opacity:1; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-orders-panel.orders-register .prime-order-workflow :is(p,label) { font-size:12px; line-height:1.5; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-orders-panel.orders-register .prime-order-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2px; padding:3px; border:1px solid #d7e2eb; border-radius:9px; background:#e8eef3; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-orders-panel.orders-register .prime-order-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px; padding:3px; border:1px solid #d7e2eb; border-radius:9px; background:#e8eef3; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-orders-panel.orders-register .prime-order-tabs button { min-height:34px; padding:5px 2px; border:0; border-radius:6px; background:transparent; color:#667a8c; font-size:11px; font-weight:400; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-orders-panel.orders-register .prime-order-tabs button[aria-selected=true] { background:#fff; color:#153954; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-orders-panel.orders-register .serverless-order-detail .serverless-disclosure { margin:0 0 8px; border:1px solid #d8e2eb !important; border-radius:3px !important; background:#fff !important; overflow:hidden; }
@@ -434,18 +418,19 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register { min-width:0; max-width:430px; overflow-x:hidden; overflow-y:auto; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register :is(section,article,nav,fieldset,details,button,pre) { min-width:0; max-width:100%; overflow-wrap:anywhere; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register .om-order-main strong { min-width:0; overflow-wrap:anywhere; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register .prime-order-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); overflow:visible; gap:2px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register .prime-order-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; gap:2px; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register .prime-order-tabs button { padding:7px 2px; font-size:10px; white-space:normal; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register .om-action-feedback { display:block; min-height:16px; font-size:11px; }
 
 /* Solid order controls, including navigation, tabs, editors and workflow actions. */
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:not(.om-order-button) { background:#176dc2 !important; border-color:#155aa1 !important; color:#fff !important; opacity:1; font-family:'Lato Condensed','Lato',sans-serif !important; text-transform:none !important; font-weight:700; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:is(.prime-workflow-button--modify) { background:#087d86 !important; border-color:#06656d !important; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:is(.prime-workflow-button--hold) { background:#956000 !important; border-color:#795000 !important; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:is(.prime-workflow-button--danger,[class*="text-red"],[class*="text-rose"]) { background:#bd2434 !important; border-color:#9f1c2a !important; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:is(.prime-workflow-button--success,[class*="bg-emerald"]) { background:#087b4d !important; border-color:#06673f !important; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register .prime-order-tabs button { background:#40536b !important; border-color:#35475e !important; }
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register .prime-order-tabs button[aria-selected=true] { background:#176dc2 !important; border-color:#155aa1 !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:not(.om-order-button) { background:#fff !important; border-color:#d9e2ed !important; color:#334155 !important; opacity:1; font-family:'Lato Condensed','Lato',sans-serif !important; text-transform:none !important; font-weight:700; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button.prime-workflow-button { background:#176dc2 !important; border-color:#155aa1 !important; color:#fff !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:is(.prime-workflow-button--modify) { background:#087d86 !important; border-color:#06656d !important;  color:#fff !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:is(.prime-workflow-button--hold) { background:#956000 !important; border-color:#795000 !important;  color:#fff !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:is(.prime-workflow-button--danger,[class*="text-red"],[class*="text-rose"]) { background:#bd2434 !important; border-color:#9f1c2a !important;  color:#fff !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:is(.prime-workflow-button--success,[class*="bg-emerald"]) { background:#087b4d !important; border-color:#06673f !important;  color:#fff !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register .prime-order-tabs button { background:#f1f5f9 !important; border-color:#e2e8f0 !important; color:#475569 !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register .prime-order-tabs button[aria-selected=true] { background:#153954 !important; border-color:#153954 !important; color:#fff !important; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:disabled { background:#64748b !important; border-color:#536478 !important; color:#fff !important; opacity:1 !important; cursor:not-allowed; }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:not(:disabled):not(.om-order-button):hover { filter:brightness(.94); }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register button:not(:disabled):not(.om-order-button):active { filter:brightness(.85); }
@@ -470,8 +455,6 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 /* Invoice preview stays inside the portrait POS sheet. */
 #mobile-portrait-viewport .pos-invoice-dialog { max-height:90dvh; overflow-y:auto; text-align:left; }
 #mobile-portrait-viewport .pos-invoice-preview { display:block; width:100%; height:auto; margin:12px 0; border:1px solid #e2e8f0; }
-#mobile-portrait-viewport .pos-unpaid-invoice { display:flex; flex-direction:column; gap:5px; padding:10px 0; border-bottom:1px solid #e2e8f0; }
-#mobile-portrait-viewport .pos-invoice-actions { display:flex; flex-wrap:wrap; gap:8px 16px; }
 
 /* Compact portrait POS catalogue and variant popup. */
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.serverless-pos-panel .pos-page[aria-label="Catalog workspace"] > .pos-card > .pos-card-heading { min-height:32px; padding:6px 8px; }
@@ -496,83 +479,45 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
 .customer-profiles .serverless-record__copy strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .customer-profiles .serverless-record__copy small { display: block; font-size: 11px; line-height: 1.5; color: #64748b; }
 .customer-profiles__count { margin: 10px 5px; color: #64748b; font-size: 12px; }
-.customer-profiles__hero { display: flex; align-items: center; gap: 10px; padding: 18px 12px; border: 1px solid #ddd6fe; border-radius: 20px; background: linear-gradient(120deg,#ede9fe,#fff 85%); }
-.customer-profiles__hero > div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
-.customer-profiles__hero h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.2; }
-.customer-profiles__hero p { margin: 2px 0; color: #64748b; font-size: 11px; }
-.customer-profiles__avatar { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 50%; color: #7c3aed; background: #e4dcfb; }
-.customer-profiles__active, .customer-profiles__banned { font-size: 10px; align-self: flex-start; color: #047857; }
-.customer-profiles__banned { color: #be123c; }
-.customer-profiles__stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
-.customer-profiles__stats article { min-width: 0; padding: 13px 8px; border: 1px solid #e2e5ea; background: #fff; border-radius: 16px; }
-.customer-profiles__stats small { display: block; color: #64748b; font-size: 10px; margin-bottom: 7px; }
-.customer-profiles__stats strong { display: block; font-size: 16px; font-weight: 600; color: #6d28d9; overflow-wrap: anywhere; font-family: 'Lato Condensed', 'Lato', sans-serif; }
-.customer-profiles__contact { padding: 4px 12px; border-radius: 16px; background: #fff; border: 1px solid #e2e5ea; }
-.customer-profiles__contact p { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; margin: 0; font-size: 12px; }
-.customer-profiles__contact p + p { border-top: 1px solid #f1f5f9; }
-.customer-profiles__contact span { color: #64748b; }
-.customer-profiles__contact b { text-align: right; font-weight: 400; overflow-wrap: anywhere; }
 .customer-profiles .serverless-disclosure > summary { padding: 13px 12px; font-family: 'Roboto Condensed', sans-serif; font-weight: 400; }
-.customer-profiles__account-button { justify-content: center; min-height: 42px; }
 
-/* Zobaze customer module skin: blue app bar, compact white records, and POS-style cards. */
-#mobile-portrait-viewport.admin-viewport .prime-admin-app .customer-profiles { background: #e3e3e3; font-family: 'Lato Condensed', 'Lato', sans-serif; }
-#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-panel-header { min-height: 56px; margin: 0 -8px 8px; padding: 8px 10px; background: #4569dc; color: #fff; box-shadow: 0 2px 5px #0003; }
-#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-panel-header h1,
-#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-panel-header p { color: #fff; }
-#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-panel-header h1 { font-family: 'Roboto Condensed', sans-serif; font-weight: 400; }
-#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-panel-header .serverless-action { min-width: 40px; min-height: 40px; border: 0; background: transparent; color: #fff; }
-#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-record,
-#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-disclosure { border: 1px solid #d0d0d0; border-radius: 3px; background: #fff; box-shadow: 0 2px 4px #0002; overflow: hidden; }
-#mobile-portrait-viewport.admin-viewport .customer-profiles button.serverless-record { padding: 11px 10px; width: 100%; }
-.customer-profiles .serverless-record__copy strong { font-size: 15px; color: #29313d; }
-.customer-profiles .serverless-record__copy small { color: #68727f; }
-.customer-profiles .serverless-record__summary > .rounded-full { border-radius: 2px; background: #eef2fa; color: #4569dc; }
-.customer-profiles__count { margin: 8px 5px; color: #596675; }
-.customer-profiles .serverless-search { border: 1px solid #c6cbd2; border-radius: 3px; background: #fff; box-shadow: 0 1px 3px #0001; }
-.customer-profiles__hero { border: 1px solid #c8c8c8; border-radius: 3px; background: #fff; box-shadow: 0 2px 4px #0002; }
-.customer-profiles__hero h2 { color: #29313d; }
-.customer-profiles__avatar { flex-basis: 48px; height: 48px; border-radius: 50%; color: #fff; background: #4569dc; }
-.customer-profiles__active, .customer-profiles__banned { padding: 4px 7px; border-radius: 3px; background: #e7f6ea; color: #25834b; }
-.customer-profiles__banned { background: #fde8e8; color: #c43d3d; }
-.customer-profiles__stats { gap: 6px; }
-.customer-profiles__stats article { padding: 12px 8px; border: 1px solid #d0d0d0; border-radius: 3px; box-shadow: 0 1px 3px #0001; }
-.customer-profiles__stats strong { color: #4569dc; }
-.customer-profiles__contact { border-radius: 3px; border-color: #d0d0d0; box-shadow: 0 1px 3px #0001; }
-.customer-profiles__contact p + p { border-color: #e7e7e7; }
-.customer-profiles__contact b { color: #29313d; }
-.customer-profiles .serverless-disclosure > summary { color: #29313d; }
-.customer-profiles__account-button { border-color: #4569dc; background: #4569dc; color: #fff; }
-
-/* Promo management follows the same quiet, portrait card hierarchy as Customers. */
-.promo-module { background: #f3f4f6; }
-.promo-module .serverless-record { border: 1px solid #e2e5ea; border-radius: 16px; overflow: hidden; background: #fff; }
-.promo-module .serverless-record__copy strong { font-family: 'Lato Condensed', 'Lato', sans-serif; font-size: 16px; font-weight: 400; overflow-wrap: anywhere; }
-.promo-module .serverless-record__copy small { color: #64748b; line-height: 1.5; }
-.promo-module .serverless-record__summary { padding-block: 9px; }
-.promo-editor { width: 100%; max-width: 430px; font-family: 'Lato Condensed', 'Lato', sans-serif; }
-.promo-editor .serverless-dialog__body { background: #f3f4f6; }
-.promo-editor .serverless-dialog__body > .serverless-fields,
-.promo-editor .serverless-disclosure,
-.promo-requirements { min-width: 0; border: 1px solid #e2e5ea; border-radius: 14px; background: #fff; }
-.promo-editor .serverless-dialog__body > .serverless-fields { padding: 12px; gap: 14px 10px; }
-.promo-editor .serverless-field small { font-size: 10px; line-height: 1.4; color: #64748b; }
-.promo-editor .serverless-disclosure > summary,
-.promo-requirements legend { font-family: 'Roboto Condensed', sans-serif; font-weight: 400; font-size: 14px; }
-.promo-requirements { padding: 12px; margin: 14px 0; }
-.promo-requirements legend { padding: 0 6px; color: #6d28d9; }
-.promo-requirement { min-width: 0; padding: 10px; margin-top: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; }
-.promo-requirement .serverless-fields { gap: 10px; margin-top: 10px; }
-.promo-editor .serverless-field :is(input, select, textarea) { min-width: 0; width: 100%; }
-
-.promo-editor .serverless-dialog__header h2 { font-family: 'Roboto Condensed', sans-serif; font-weight: 400; }
+/* Promo workspace: full-width rows, two-column fields, one vertical scroll. */
+.promo-module, .promo-editor { width:100%; max-width:430px; min-width:0; overflow-x:clip; font-family:'Lato Condensed','Lato',sans-serif; }
+.promo-overview { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:8px 0; border-block:1px solid #e2e8f0; }
+.promo-overview > div { display:flex; flex-direction:column; padding:10px; border-right:1px solid #e2e8f0; }
+.promo-overview > div:last-child { border:0; }
+.promo-overview strong { color:#2563eb; font-size:21px; font-weight:400; }
+.promo-overview span,.promo-hint { color:#64748b; font-size:12px; line-height:1.4; }
+.promo-module .serverless-record { border:0; border-bottom:1px solid #e2e8f0; border-radius:0; background:#fff; }
+.promo-module .serverless-record__copy { min-width:0; overflow-wrap:anywhere; }
+.promo-module .serverless-record__copy strong { font-size:16px; font-weight:400; }
+.promo-module .serverless-record__summary { padding:10px 8px; }
+.promo-module .serverless-record-list { gap:4px; }
+.promo-editor .serverless-dialog__body { padding:12px; background:#fff; overflow-x:hidden; }
+.promo-editor .serverless-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.promo-editor :is(.serverless-field,.serverless-switch,.serverless-disclosure,.serverless-disclosure__body) { min-width:0; }
+.promo-editor .serverless-field :is(input,select,textarea) { width:100%; min-width:0; max-width:100%; font-size:13px; min-height:40px; }
+.promo-editor .serverless-field small { font-size:11px; line-height:1.4; color:#64748b; }
+.promo-editor :is(.serverless-disclosure,.promo-basics,.promo-gifts) { border:0; border-bottom:1px solid #e2e8f0; border-radius:0; background:transparent; padding-bottom:12px; }
+.promo-editor .serverless-disclosure > summary { padding:12px 0; font-size:14px; }
+.promo-section-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.promo-section-heading h3,.promo-editor h2,.promo-editor summary,.promo-requirements legend { font-family:'Roboto Condensed',sans-serif; font-weight:400; }
+.promo-hint { margin:8px 0; overflow-wrap:anywhere; }
+.promo-gift,.promo-requirement { min-width:0; padding:10px 0; margin:8px 0; border-bottom:1px solid #e2e8f0; border-radius:0; }
+.promo-requirements { min-width:0; padding:0; margin:0; border:0; }
+.promo-requirements legend { font-size:12px; color:#64748b; margin-bottom:8px; }
+.promo-editor .serverless-disclosure__body { padding:4px 0 10px; }
+.promo-editor .serverless-dialog__footer { flex-shrink:0; }
+html[data-prime-theme="dark"] :is(.promo-editor,.promo-module) { color:var(--prime-text,#e2e8f0); }
+html[data-prime-theme="dark"] .promo-editor .serverless-dialog__body,
+html[data-prime-theme="dark"] .promo-module .serverless-record { background:var(--prime-surface,#111827); }
 
 #mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.admin-shell,.serverless-admin-panel,.secretary-configurator) {
-  font-size: 14px !important;
+  font-size: 13px !important;
   line-height: 1.45 !important;
 }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.admin-shell,.serverless-admin-panel,.secretary-configurator) :is(p,li,dt,dd,label,button,summary,input,select,textarea) {
-  font-size: 14px !important;
+  font-size: 13px !important;
   line-height: 1.4 !important;
 }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.admin-shell,.serverless-admin-panel,.secretary-configurator) :is(small,.text-xs) {
@@ -580,6 +525,323 @@ body:has(#mobile-portrait-viewport.admin-viewport) { background: #020617 !import
   line-height: 1.4 !important;
 }
 #mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.admin-shell,.serverless-admin-panel,.secretary-configurator) :is(h1,h2,h3) {
-  font-size: 20px !important;
+  font-size: 18px !important;
   line-height: 1.2 !important;
 }
+
+/* Shared mobile workspace: one vertical page, consistent surfaces and readable controls. */
+#mobile-portrait-viewport.admin-viewport .prime-admin-app {
+  --admin-ink: #142c43;
+  --admin-muted: #64748b;
+  --admin-line: #e0e7ef;
+  --admin-surface: #fff;
+  --admin-canvas: #f3f6fa;
+  background: var(--admin-canvas);
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app > :is(.admin-shell,.serverless-admin-panel,.secretary-configurator) {
+  scroll-padding-block: 12px 24px;
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.serverless-record,.serverless-disclosure,.admin-section,.admin-stat,.asset-row,.support-ticket-card) {
+  border-color: var(--admin-line);
+  box-shadow: 0 2px 6px rgb(15 23 42 / 3%);
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.serverless-record-list,.asset-list) { gap: 8px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-record { padding: 10px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.serverless-panel-toolbar,.serverless-record__actions,.serverless-actions) { gap: 8px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.serverless-action,.admin-icon-button) { min-height: 40px; border-radius: 9px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-action:not(.serverless-action--primary):not(.serverless-action--danger) {
+  border-color: var(--admin-line); background: #fff; color: #334155;
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .orders-register :is(button.serverless-action--primary,button.bg-slate-900) {
+  background: #153954 !important; border-color: #153954 !important; color: #fff !important;
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid #2563a6; outline-offset: 2px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app textarea { resize: vertical; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is([role=tablist],.serverless-panel-toolbar,.support-toolbar) { min-width: 0; flex-wrap: wrap; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app [role=tablist] > button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.serverless-empty,.support-empty) {
+  padding: 24px 12px; border: 1px dashed #cbd5e1; border-radius: 12px; background: #f8fafc;
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-dialog {
+  border: 1px solid #d7e0eb; border-radius: 16px 16px 10px 10px;
+  box-shadow: 0 16px 48px rgb(2 6 23 / 20%); scroll-padding-block: 64px;
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-dialog__header { padding: 12px; background: #fff; border-bottom-color: var(--admin-line); }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-dialog__body { padding: 12px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-dialog__footer { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 10px 12px; background: #fff; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-dialog__footer > button { min-width: 0; justify-content: center; }
+
+/* Dashboard reference: compact frosted blue panels within the existing shell. */
+#mobile-portrait-viewport.admin-viewport .prime-admin-app > .admin-reference-home.admin-shell {background:radial-gradient(ellipse at 20% 5%,#fff9,transparent 60%),#e9f2ff;padding-top:8px;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .admin-command-home {padding:0 0 10px !important;background:transparent;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .admin-module-launcher__heading {
+ position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 8px;
+ padding:9px 11px 5px;border:1px solid #fff;border-radius:11px;background:linear-gradient(132deg,#ffffffd9 0%,#edf4ffb8 65%,#d7e8ff 78%,#008aff 78.4%,#08b9ff 89%,#daedff 100%);box-shadow:0 2px 5px #285b9229;
+}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .admin-module-launcher__heading > div {min-width:0;padding-left:9px;border-left:2px solid #0064ff;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .admin-eyebrow {font-size:10px;line-height:1.15;color:#52658b;text-transform:uppercase;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .admin-module-launcher__heading h1 {margin:2px 0 0;font-family:'Roboto Condensed',sans-serif;font-size:20px;line-height:1.1;font-weight:400;color:#071839;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .admin-module-launcher__heading p {margin:3px 0 0;color:#41577e;font-size:11px !important;line-height:1.2;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .admin-module-launcher__count {display:inline-flex;align-items:center;gap:4px;align-self:end;border:1px solid white;border-radius:16px;padding:3px 7px;background:linear-gradient(#fff,#c9f5d8);box-shadow:0 2px 3px #194c4e36;color:#166534;font-size:10px;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .admin-module-launcher__count::before {content:'';width:6px;height:6px;background:#15803d;border-radius:50%;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-store-control {grid-column:1 / -1;gap:5px;margin:3px 0 0;padding:5px 0 0;border:0;border-top:1px solid #cfdef1;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-store-control h2 {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-store-control p {margin:0;font-size:8px !important;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-store-control > button[role=switch] {min-width:47px;min-height:28px;padding:3px 7px;font-size:10px;border-radius:5px;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-kpis {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-kpis button {display:grid;grid-template-columns:29px minmax(0,1fr);grid-template-rows:auto auto;column-gap:6px;row-gap:1px;align-items:center;align-content:center;min-height:48px;padding:6px;border:1px solid #fff;border-radius:9px;background:linear-gradient(130deg,#fffffff0,#e3eeffb8);box-shadow:0 2px 3px #27518030;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-kpi-icon {display:grid;place-items:center;grid-row:1 / 3;grid-column:1;width:29px;height:31px;border-radius:9px;background:linear-gradient(135deg,#edf4ff,#d1e2f7);color:#0064ff;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-kpi-icon svg {width:21px;height:21px;stroke-width:2.1;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-kpis .prime-admin-kpi-label {grid-column:2;grid-row:1;color:#091d43;font-size:9px;line-height:1.1;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-kpis button strong {grid-column:2;grid-row:2;color:#071839;font-size:18px;line-height:1;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-kpis button small {display:none;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .admin-module-search {min-height:32px;margin:8px 0 10px;padding:0 12px;gap:9px;border:1px solid #fff;border-radius:20px;background:linear-gradient(#ffffffd9,#e5efffb8);box-shadow:inset 0 0 0 1px #c2dbfb,0 2px 3px #27518040;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .admin-module-search > input {min-height:32px;font-size:12px;color:#243f69;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .admin-module-search > svg {width:19px;height:19px;flex-basis:19px;color:#415f96;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-group {margin-top:9px;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-group > h2 {display:flex;align-items:center;gap:8px;margin:0 4px 6px;font-family:'Roboto Condensed',sans-serif;font-weight:400;font-size:15px !important;line-height:1.1;letter-spacing:0;text-transform:none;color:#071839;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-group > h2::before {content:'';flex:0 0 9px;height:11px;background:linear-gradient(120deg,#00ceff,#0062ff 60%,#064797);border:1px solid #a8edff;border-radius:3px;transform:skew(-30deg);box-shadow:1px 1px 2px #1682d94d;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-group > h2::after {content:'';height:1px;flex:1;background:linear-gradient(90deg,#c1d8f3,#85b5f3);}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 7px;overflow:visible;border:0;border-radius:0;background:transparent;}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .admin-reference-home .prime-admin-tool-list > button {position:relative;display:flex;align-items:center;gap:7px;min-width:0;min-height:44px;padding:4px 7px;border:1px solid #fff;border-radius:9px;background:linear-gradient(125deg,#fffffff0,#e4efffbf);box-shadow:0 2px 3px #27518036;text-align:left;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-list > button > span:nth-child(2) {flex:1;min-width:0;display:grid;gap:1px;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-list strong {font-family:'Roboto Condensed',sans-serif;font-weight:400;font-size:13px;line-height:1.1;color:#071839;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-list small {margin:0;font-size:9px !important;line-height:1.15;color:#41577e;white-space:normal;overflow-wrap:normal;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-list > button > svg {display:none;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-icon {display:grid;place-items:center;width:31px;height:31px;flex:0 0 31px;padding:5px;border-radius:9px;background:linear-gradient(135deg,#edf4ff,#d1e2ed);box-shadow:0 2px 3px #38608812;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-icon svg {width:22px;height:22px;}
+#mobile-portrait-viewport.admin-viewport .admin-reference-home :is(.prime-admin-kpis button,.prime-admin-tool-list > button):focus-visible {outline:2px solid #0064ff;outline-offset:2px;}
+@media(max-width:360px){#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-kpis button{grid-template-columns:24px minmax(0,1fr);column-gap:4px;padding:5px;}#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-kpi-icon{width:24px;height:29px;}#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-list > button{padding-inline:5px;gap:5px;}#mobile-portrait-viewport.admin-viewport .admin-reference-home .prime-admin-tool-icon{width:28px;height:30px;flex-basis:28px;}}
+
+/* Compact specialist workspaces use the same visual hierarchy. */
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-pos-panel .pos-product strong { font-size: 12px !important; line-height: 1.25 !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-pos-panel .pos-header p { font-size: 11px !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-pos-panel .pos-card { border-color: var(--admin-line); border-radius: 12px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .courier-rate-band { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 10px; border: 1px solid var(--admin-line); border-radius: 10px; background: #f8fafc; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .courier-rate-band > button { min-height: 40px; align-self: end; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.asset-controls,.asset-upload,.asset-pagination) { gap: 8px; flex-wrap: wrap; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .asset-row { padding: 10px 0; gap: 10px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .asset-preview { width: 44px; height: 44px; flex-basis: 44px; border-radius: 8px; overflow: hidden; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .asset-copy strong { font-size: 13px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .prime-support { padding: 0; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .prime-support :is(.support-ticket-card,.support-message,.support-faq,.support-rich-editor) { border-radius: 10px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .support-rich-toolbar { display: flex; flex-wrap: wrap; gap: 4px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.support-formatted,.support-rich-input) { overflow-x: hidden; overflow-wrap: anywhere; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.support-formatted,.support-rich-input) table { width: 100%; table-layout: fixed; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.support-formatted,.support-rich-input) :is(th,td) { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.support-formatted,.support-rich-input) :is(img,video) { max-width: 100%; height: auto; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.serverless-system-panel,.serverless-notifications-panel) > div { width: 100%; min-width: 0; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.serverless-system-panel,.serverless-notifications-panel) > div > section { padding: 12px; border-radius: 12px; border-color: var(--admin-line); }
+@media (max-width: 359px) {
+  #mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-dialog .serverless-fields { grid-template-columns: minmax(0,1fr); }
+  #mobile-portrait-viewport.admin-viewport .prime-admin-app .pos-field-grid--three { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #mobile-portrait-viewport.admin-viewport .prime-admin-app .om-edit-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+.delivery-slip-overlay{position:fixed;inset:0;margin:0 auto;max-width:430px;background:#e2e8f0;z-index:250;display:flex;flex-direction:column;overflow:hidden;font-family:'Lato Condensed','Lato',sans-serif}
+.delivery-slip-overlay header,.delivery-slip-overlay footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px;background:white;flex-shrink:0}
+.delivery-slip-overlay header strong{font-family:'Roboto Condensed',sans-serif;font-weight:400}
+.delivery-slip-overlay button,.delivery-slip-overlay a{padding:10px 12px;border-radius:8px;background:#0f172a;color:white;font-size:14px}
+.delivery-slip-overlay button:disabled{opacity:.5}
+.delivery-slip-content{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px}
+.delivery-slip-content img{display:block;width:304px;max-width:100%;height:auto;margin:auto}
+.delivery-slip-content [role=alert]{background:#fff1f2;color:#9f1239;padding:12px;overflow-wrap:anywhere}
+.delivery-slip-bluetooth{display:grid;gap:8px;padding:12px;margin-bottom:16px;border-radius:10px;background:white;font-size:14px}
+.delivery-slip-bluetooth p{color:#475569}
+.delivery-slip-bluetooth label{display:grid;gap:4px}
+.delivery-slip-bluetooth select{min-width:0;width:100%;padding:10px 6px;border:1px solid #cbd5e1;border-radius:8px;background:white}
+
+/* Screenshot reference theme, scoped to System and Media; all monitor controls remain live. */
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) {
+  background: linear-gradient(135deg,#e1edfc 0%,#f7fbff 35%,#d5e6fb 67%,#f4f8ff 100%);
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app > main.serverless-admin-panel:is(.serverless-system-panel,.prime-media-admin) {
+  padding: 5px 8px 16px !important; color: #061630;
+  background: linear-gradient(137deg,transparent 0 12%,#ffffff70 12% 16%,transparent 16% 23%,#ffffff60 23% 26%,transparent 26%),linear-gradient(135deg,#edf5ff,#f8fbff 52%,#e7f0fd);
+}
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-system-content { width: 100%; }
+#mobile-portrait-viewport.admin-viewport :is(.serverless-system-panel,.prime-media-admin) .serverless-panel-header {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 10px 4px !important;
+  background: linear-gradient(135deg,transparent 78%,#d6e9ff 78% 83%,#0878fa 83% 90%,#0045ba 90%);
+  border: 0 !important;
+}
+#mobile-portrait-viewport.admin-viewport :is(.serverless-system-panel,.prime-media-admin) .serverless-panel-header h1 { font-size: 21px; font-weight: 700 !important; line-height: 1.1; }
+#mobile-portrait-viewport.admin-viewport :is(.serverless-system-panel,.prime-media-admin) .serverless-panel-header > button {
+  display: grid; place-items: center; width: 34px; height: 29px; padding: 4px; border: 1px solid #b9cce6;
+  border-radius: 6px; background: linear-gradient(#fff,#edf4ff); box-shadow: 0 2px 3px #24457224;
+}
+#mobile-portrait-viewport.admin-viewport :is(.serverless-system-panel,.prime-media-admin) .prime-system-tabs {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0; margin-bottom: 10px;
+  border: 1px solid white; border-radius: 9px; background: linear-gradient(110deg,#fff9,#dce9fb80); box-shadow: 0 3px 7px #37628b24;
+}
+#mobile-portrait-viewport.admin-viewport :is(.serverless-system-panel,.prime-media-admin) .prime-system-tabs > button {
+  display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 33px;
+  padding: 6px 3px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #061630; font-size: 13px; font-weight: 700;
+}
+#mobile-portrait-viewport.admin-viewport :is(.serverless-system-panel,.prime-media-admin) .prime-system-tabs > button:is([aria-selected=true],[aria-current=page]) {
+  border-color: #00aaff; color: white; background: linear-gradient(115deg,#001e50,#004baf 65%,#00265d); box-shadow: inset 0 1px 1px #63c9ff,0 2px 4px #0b3f6940;
+}
+#mobile-portrait-viewport.admin-viewport :is(.serverless-system-panel,.prime-media-admin) .prime-system-tabs svg { width: 18px; height: 18px; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor {
+  width: 100%; margin: 0; padding: 9px 6px 18px; border: 1px solid #fff; border-radius: 12px;
+  background: linear-gradient(125deg,#ffffffa8,#f7fbffc9); box-shadow: 0 6px 12px #4c78a517;
+}
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-heading { padding: 0 3px 7px; margin-bottom: 8px; border-bottom: 1px solid #ceddf0; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-summary {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0 0 8px; padding: 7px 12px;
+  border-radius: 9px; overflow: hidden; background: linear-gradient(115deg,#e2f4eb,#daf1e7,#c3e9d9); color: #06451d; font-size: 12px; font-weight: 700;
+}
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-summary::after { content: ''; position: absolute; width: 130px; height: 65px; right: -20px; top: 8px; border: 13px solid #4ac49b14; border-radius: 50%; transform: rotate(-28deg); pointer-events: none; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-summary.text-red-700 { background: #ffe5e5; color: #a31924; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-summary > svg { width: 23px; height: 23px; flex: 0 0 23px; color: white; fill: #00a438; filter: drop-shadow(0 0 3px #45d56566); }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-summary.text-red-700 > svg { fill: #c32332; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 1px; color: #5b6a83; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-updated { position: relative; padding-left: 23px; font-size: 10px; line-height: 1.3; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-updated > svg { position: absolute; width: 14px; height: 14px; left: 0; top: 5px; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-toolbar > button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 27px; min-width: 91px; padding: 4px 9px;
+  border: 1px solid #00adff; border-radius: 7px; color: white; font-size: 11px; font-weight: 700;
+  background: linear-gradient(#0069d9,#00439d 65%,#002b67); box-shadow: inset 0 1px 2px #5ac4ff,0 3px 4px #1d528e38;
+}
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service {
+  display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; min-height: 47px;
+  padding: 6px; margin: 0; border: 1px solid #fff; border-radius: 9px; background: linear-gradient(125deg,#fff,#f0f5fc);
+  box-shadow: 0 2px 2px #26466b40; text-align: left;
+}
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service:focus-visible { outline: 2px solid #0085ff; outline-offset: 1px; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-icon {
+  width: 31px; height: 31px; flex: 0 0 31px; padding: 4px; margin: 0; border-radius: 8px; background: linear-gradient(130deg,#f0f6ff,#dbe8f6); stroke-width: 2.6; color: #1557b0;
+}
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-copy { display: block; min-width: 0; flex: 1; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-name { display: block; font-size: 9.5px; line-height: 1.12; font-weight: 700; overflow-wrap: normal; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-status { display: block; margin-top: 5px; white-space: nowrap; font-size: 9px; line-height: 1.1; font-weight: 600; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-status > span { color: #00ac42; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-status.text-red-700 > span { color: #c32332; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) > .prime-admin-global-header { padding-bottom: 5px; background: transparent; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-identity-header { background-color: transparent; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-queue-monitor {
+  margin: 0 8px 4px; width: calc(100% - 16px); min-height: 43px; border: 1px solid white; border-radius: 11px;
+  background: linear-gradient(115deg,#fff,#e4eefc); box-shadow: 0 3px 6px #224b7e2b;
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-queue-monitor > div { position: relative; padding-left: 22px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-queue-icon { display: block; position: absolute; left: 6px; width: 16px; height: 16px; color: #0064ec; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-queue-monitor span { font-size: 7px !important; color: #061630; letter-spacing: -.2px !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-queue-monitor strong { font-size: 14px; color: #061630; }
+@media(max-width:360px) {
+  #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service { gap: 3px; padding: 5px 3px; }
+  #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-icon { width: 24px; height: 27px; flex-basis: 24px; padding: 2px; }
+  #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-name { font-size: 9px; }
+  #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-service-status { font-size: 8.5px; }
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-live-clock__date::before,
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-live-clock__time-value::before {
+  content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 4px; vertical-align: -1px; background: center / contain no-repeat;
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-live-clock__date::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23003985' stroke-width='2'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M16 3v4M8 3v4M3 11h18'/%3E%3C/svg%3E");
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-live-clock__time-value::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23003985' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E");
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-queue-monitor > div { border: 0; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-queue-monitor > div:not(:last-child)::after { content: ''; position: absolute; right: 0; top: 8px; height: 25px; width: 1px; background: #c7d7ee; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-identity-header__logo { max-width: 36%; height: 31px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app:has(> :is(.serverless-system-panel,.prime-media-admin)) .prime-live-clock__time-text { font-size: 11px !important; }
+
+/* Independently phased live-service lights; failure indicators never blink green. */
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-light {
+  display: inline-block; width: 8px; height: 8px; margin-right: 3px; vertical-align: 0;
+  border-radius: 50%; background: #ff354d; box-shadow: 0 0 4px #ff354d80;
+}
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-light--healthy {
+  background: #166534; box-shadow: 0 0 0 1px #14532d,0 0 4px #16653470;
+  animation-name: prime-service-light; animation-timing-function: ease-in-out; animation-iteration-count: infinite;
+}
+@keyframes prime-service-light { 0%,35%,100% { opacity: 1; box-shadow: 0 0 0 1px #14532d,0 0 4px #16653480; } 65% { opacity: .55; box-shadow: 0 0 0 1px #16653450; } }
+@media(prefers-reduced-motion:reduce) { #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-light--healthy { animation: none !important; } }
+/* Media Manager adopts the reference theme without changing its upload workflow. */
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .serverless-panel-header { flex-wrap: wrap; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .serverless-panel-header > button:not(:first-child) { width: auto; min-width: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .serverless-panel-header > button.media-upload-action { padding-inline: 9px; color: white !important; background: linear-gradient(#0069d9,#00317e); border-color: #00aaff !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-manager-tabs { margin: 9px 0; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin :is(.media-storage-settings,.media-upload-form,.media-takedown-queue,.media-admin-library article) {
+  margin: 8px 0; padding: 10px !important; border: 1px solid white !important; border-radius: 10px !important;
+  background: linear-gradient(125deg,#ffffffdb,#edf4fbd9) !important; box-shadow: 0 3px 6px #26466b25 !important;
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-message {
+  border: 1px solid #ffffffb0; border-radius: 8px; background: linear-gradient(115deg,#eef5ff,#dceaff); color: #254a74; padding: 9px 10px; font-size: 11px;
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-message--error { background: #fff0f1; color: #a71932; border-color: #f4c6ce; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .serverless-action--primary {
+  color: white !important; background: linear-gradient(#0069d9,#00439d 65%,#002b67) !important; border-color: #00aaff !important; box-shadow: inset 0 1px 2px #5ac4ff,0 3px 4px #1d528e38;
+}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin :is(input:not([type=checkbox]),select,textarea) { border-color: #c0d2ea; background: #ffffffde; border-radius: 7px; box-shadow: inset 0 1px 2px #29517c0a; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-storage-settings > summary { font-size: 12px; color: #12396c; padding: 3px 0; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-takedown-queue h2 { font-size: 13px; margin-bottom: 5px; color: #18395d; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-admin-library { gap: 0; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-admin-library article > :is(img,span) { border-radius: 7px; overflow: hidden; background: #dce9f8; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-admin-actions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-admin-actions > button { min-width: 0; min-height: 32px; border-radius: 6px; background: linear-gradient(#fff,#e7f0fc); border: 1px solid #c4d6ed; padding: 5px 3px !important; font-size: 10px !important; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-admin-actions > .serverless-action--danger { background: #fff0f1; color: #aa2435 !important; }
+
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-light--degraded {
+  background: #ff9700; box-shadow: 0 0 3px #ff8c00,0 0 7px #ffae00a0;
+  animation-name: prime-service-degraded; animation-timing-function: steps(1,end); animation-iteration-count: infinite;
+}
+@keyframes prime-service-degraded { 0%,18%,26%,48%,64%,100% { opacity: 1; } 21%,53%,72%,78% { opacity: .2; } 24%,57%,75%,84% { opacity: .65; } }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-summary.text-orange-700 { background: linear-gradient(115deg,#fff1d9,#ffe3b5); color: #995200; }
+#mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-summary.text-orange-700 > svg { fill: #f48a00; }
+@media(prefers-reduced-motion:reduce) { #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-monitor-light--degraded { animation: none !important; } }
+
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-connection--ok { background: linear-gradient(115deg,#e4f4ee,#d4eee3); color: #155b37; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-connection--degraded { background: linear-gradient(115deg,#fff1d9,#ffe3b5); color: #995200; }
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .serverless-admin-panel.prime-media-admin .media-connection--error { background: #fff0f1; color: #a71932; }
+
+.prime-product-sheets { width:100%; min-width:0; margin:8px 0; border-block:1px solid #cbd5e1; padding:8px 0; font-family:'Lato Condensed','Lato',sans-serif; font-size:12px; }
+.prime-product-sheets__heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:7px; }
+.prime-product-sheets__heading > span { display:flex; align-items:center; gap:5px; font-family:'Roboto Condensed',sans-serif; font-size:16px; font-weight:400; }
+.prime-product-sheets select { max-width:48%; min-height:34px; padding:4px; border:1px solid #cbd5e1; background:white; }
+.prime-product-sheets__actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:7px 0; }
+.prime-product-sheets button,.prime-product-sheets__actions label { display:flex; align-items:center; justify-content:center; gap:4px; min-width:0; min-height:38px; padding:5px; border:1px solid #b4c8dc; background:#e9f2fb; color:#123c65; font-weight:700; cursor:pointer; }
+.prime-product-sheets__actions label { position:relative; overflow:hidden; }
+.prime-product-sheets__actions input { position:absolute; inset:0; opacity:0; width:100%; cursor:pointer; }
+.prime-product-sheets button:disabled,.prime-product-sheets label[aria-disabled=true] { opacity:.5; cursor:not-allowed; }
+.prime-product-sheets__instructions summary { cursor:pointer; color:#315777; font-size:11px; }
+.prime-product-sheets__instructions p { margin:6px 0; line-height:1.4; }
+.prime-product-sheets__message { display:flex; align-items:center; gap:5px; }
+.prime-product-sheets__error { color:#b91c1c; }
+.prime-product-sheets__notice { color:#15803d; }
+.prime-product-sheets__warning { color:#92400e; }
+.prime-product-sheets__preview { min-width:0; overflow-wrap:anywhere; margin-top:8px; }
+.prime-product-sheets__preview h2 { font-family:'Roboto Condensed',sans-serif; font-weight:400; font-size:16px; }
+.prime-product-sheets__preview p { margin:4px 0; line-height:1.4; }
+.prime-product-sheets__preview [role=alert] { color:#b91c1c; padding:5px 0; }
+.prime-product-sheets__record { padding:7px 0; border-bottom:1px solid #dce4ee; }
+.prime-product-sheets__record summary { display:flex; justify-content:space-between; gap:6px; cursor:pointer; font-weight:700; }
+.prime-product-sheets__record summary span { color:#475569; font-weight:400; }
+.prime-product-sheets button.prime-product-sheets__apply { background:#15803d; color:white; border-color:#15803d; }
+
+/* Pricing preview uses the product editor's portrait width and vertical flow. */
+.prime-pricing-matrix {min-width:0;max-width:100%;font-family:'Lato Condensed','Lato',sans-serif;}
+.prime-pricing-matrix p {font-size:11px;line-height:1.4;overflow-wrap:anywhere;}
+.prime-pricing-matrix summary,.prime-pricing-matrix strong {font-family:'Roboto Condensed',sans-serif;font-weight:400;}
+.prime-pricing-matrix__row {min-width:0;border-top:1px solid #e2e8f0;padding:8px 0;}
+.prime-pricing-matrix__line {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap;}
+.prime-pricing-matrix__line span {font-size:10px;color:#64748b;}
+.prime-pricing-matrix select {width:100%;min-width:0;max-width:100%;}
+.prime-pricing-matrix__confirm {display:flex;align-items:flex-start;gap:8px;font-size:11px;}
+.prime-pricing-matrix [role=alert] {color:#b91c1c;}
+.prime-pricing-matrix [role=status] {color:#15803d;}
+
+/* The same invoice sheet is available in POS creation and Orders payment management. */
+#mobile-portrait-viewport .prime-invoice-backdrop {position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:#02061799;padding:12px;}
+#mobile-portrait-viewport.admin-viewport .prime-admin-app :is(.serverless-pos-panel,.orders-register) .prime-invoice-backdrop .pos-invoice-dialog {position:relative;width:100%;max-width:406px;padding:24px 16px 16px;background:white;color:#153954;border-radius:8px;overflow-x:hidden;font-family:'Lato Condensed','Lato',sans-serif;}
+#mobile-portrait-viewport .prime-invoice-backdrop h2 {font-family:'Roboto Condensed',sans-serif;font-weight:400;font-size:22px;}
+#mobile-portrait-viewport .prime-invoice-backdrop .pos-dialog-close {position:absolute;top:8px;right:8px;}
+#mobile-portrait-viewport .prime-invoice-backdrop svg {width:18px;height:18px;flex-shrink:0;}
+#mobile-portrait-viewport .prime-invoice-backdrop .pos-primary {display:inline-flex;align-items:center;justify-content:center;gap:5px;background:#153954;color:white;padding:9px 6px;font-size:11px;min-width:0;}
+#mobile-portrait-viewport .prime-invoice-backdrop .pos-text-action {display:inline-flex;align-items:center;gap:5px;margin:8px 0;color:#174b83;font-size:12px;}
+#mobile-portrait-viewport .prime-invoice-backdrop .pos-hint {font-size:12px;margin:8px 0;}
+
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .promo-editor .serverless-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }

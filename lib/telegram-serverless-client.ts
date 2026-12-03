@@ -23,102 +23,66 @@ let mediaCacheOwner = "";
 const isVisualPreview = import.meta.env.VITE_UI_PREVIEW === '1';
 const NATIVE_ADMIN_GATEWAY = 'https://prime-admin-gateway.jerome-businessplatform.workers.dev';
 
-const nativeReadRoutes: Record<string, string> = {
-  getTelegramSession: '/session',
-  manageProducts: '/v1/products',
-  getCatalog: '/v1/products',
-  manageCustomers: '/v1/customers',
-  manageOrders: '/v1/orders',
-  managePaymentMethods: '/v1/payment-methods',
-  getPublicPaymentMethods: '/v1/payment-methods',
-  managePromos: '/v1/promos',
-  manageWarehouses: '/v1/warehouses',
-  manageCouriers: '/v1/couriers',
-  manageSupportTickets: '/v1/support-tickets',
-  manageCharges: '/v1/charges',
-  getPublicCharges: '/v1/charges',
-  manageAccountHistory: '/v1/account-history',
-  manageMediaAssets: '/v1/media-assets',
-  manageNotifications: '/v1/admin-read',
-  manageDeviceSecurity: '/v1/device-security',
-  manageSmsEvidence: '/v1/admin-read',
-  manageStoryCampaigns: '/v1/admin-read',
-  manageVideos: '/v1/admin-read',
-  manageAutomation: '/v1/admin-read',
-  manageOcrSettings: '/v1/admin-read',
-  manageIplocateSettings: '/v1/admin-read',
-  manageTomtomSettings: '/v1/admin-read',
-};
+type NativeRead = { name: string; input: Record<string, unknown>; resolve: (value: any) => void; reject: (error: Error) => void };
+let nativeReadQueue: NativeRead[] = [];
+let nativeReadTimer: ReturnType<typeof setTimeout> | undefined;
 
-function camelizeNative(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(camelizeNative);
-  if (!value || typeof value !== 'object') return value;
-  const result = Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [
-    key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()), camelizeNative(item),
-  ]));
-  if (result.telegramPhotoKey && !result.telegramPhotoUrl) result.telegramPhotoUrl = result.telegramPhotoKey;
-  if (result.telegramPhotoKey && !result.photoUrl) result.photoUrl = result.telegramPhotoKey;
-  if (result.photoKey && !result.photoUrl) result.photoUrl = result.photoKey;
-  return result;
+function nativeRequestError(body: any, fallback: string, status?: number): Error {
+  const code=body?.code || body?.parameters?.code || (status===401?'NATIVE_AUTH_REQUIRED':undefined);
+  if (code==='NATIVE_AUTH_REQUIRED') window.dispatchEvent(new CustomEvent('prime-native-auth-required'));
+  if (code==='NATIVE_RUNTIME_CONNECT_REQUIRED') window.dispatchEvent(new CustomEvent('prime-native-runtime-required'));
+  return Object.assign(new Error(String(body?.error || fallback)), {
+    code,
+    type:body?.type,
+    parameters:body?.parameters,
+  });
+}
+
+async function flushNativeReads() {
+  const calls = nativeReadQueue;
+  nativeReadQueue = [];
+  nativeReadTimer = undefined;
+  try {
+    const session = await readNativeAdminSession();
+    if (!session) throw nativeRequestError({code:'NATIVE_AUTH_REQUIRED'},'Native Admin session is missing. Sign in again.');
+    const unique = [...new Map(calls.map(call => [JSON.stringify([call.name,call.input]), {name:call.name,input:call.input}])).values()];
+    const response = await fetch(new URL('/v1/rpc-batch', NATIVE_ADMIN_GATEWAY), {
+      method: 'POST', headers: {Authorization:`Bearer ${session}`,'Content-Type':'application/json'},
+      body: JSON.stringify({calls:unique}), cache:'no-store', signal:AbortSignal.timeout(60_000),
+    });
+    const body = await response.json();
+    if (!response.ok || !Array.isArray(body.data) || body.data.length !== unique.length) throw nativeRequestError(body,'Admin reads failed.',response.status);
+    calls.forEach(call => {
+      const index = unique.findIndex(item => JSON.stringify([item.name,item.input]) === JSON.stringify([call.name,call.input]));
+      const result = body.data[index];
+      if (result.error) call.reject(nativeRequestError(result,'Admin read failed.')); else call.resolve(result.data);
+    });
+  } catch(error) { calls.forEach(call=>call.reject(error instanceof Error?error:new Error('Admin reads failed.'))); }
+}
+
+function queueNativeRead<T>(name: string, input: Record<string, unknown>): Promise<T> {
+  return new Promise((resolve,reject)=>{
+    nativeReadQueue.push({name,input,resolve,reject});
+    if(nativeReadQueue.length>=24){if(nativeReadTimer)clearTimeout(nativeReadTimer);void flushNativeReads();}
+    else if(!nativeReadTimer)nativeReadTimer=setTimeout(()=>void flushNativeReads(),40);
+  });
 }
 
 async function callNativeAdminGateway<T>(name: string, input: Record<string, unknown>): Promise<T> {
-  if (name === 'manageMediaAssets' && (input.action === 'uploadPublicImage' || input.action === 'uploadProductImage')) {
-    const session = await readNativeAdminSession();
-    if (!session) throw new Error('Native Admin session is missing. Sign in again.');
-    const response = await fetch(new URL('/v1/media-upload', NATIVE_ADMIN_GATEWAY), { method: 'POST', headers: { Authorization: `Bearer ${session}`, 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal: AbortSignal.timeout(60_000) });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(String(body?.error || `Native media upload failed (${response.status}).`));
-    return body?.data as T;
-  }
-  if (name === 'getMediaContent') {
-    const session = await readNativeAdminSession();
-    if (!session) throw new Error('Native Admin session is missing. Sign in again.');
-    const url = new URL('/v1/media-content', NATIVE_ADMIN_GATEWAY);
-    url.searchParams.set('id', String(input.id || ''));
-    if (input.chunkIndex != null) url.searchParams.set('chunkIndex', String(input.chunkIndex));
-    const response = await fetch(url, { headers: { Authorization: `Bearer ${session}` }, cache: 'no-store', signal: AbortSignal.timeout(30_000) });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(String(body?.error || `Native media request failed (${response.status}).`));
-    return body as T;
-  }
-  const path = nativeReadRoutes[name];
-  if (!path) throw new Error(`The native Admin gateway does not support ${name} yet.`);
+  if (!['geoapifyAddress','createPosOrder','getTelegramSession','getPosBootstrap'].includes(name)
+    && (((name.startsWith('manage') || ['sendPosInvoice','mediaTakedownRequests'].includes(name)) && ['list','get','status','posList'].includes(String(input.action || ''))) || ['getCatalog','getPublicOrderQueue','getPublicPaymentMethods','getPublicCharges','getPublicSupportFaqs','getPublicVideos'].includes(name))) return queueNativeRead<T>(name,input);
   const session = await readNativeAdminSession();
-  if (!session) throw new Error('Native Admin session is missing. Sign in again.');
-  const url = new URL(path, NATIVE_ADMIN_GATEWAY);
-  const requestedLimit = Number(input.limit || 50);
-  const requestedOffset = Number(input.offset || 0);
-  if (Number.isFinite(requestedLimit)) url.searchParams.set('limit', String(requestedLimit));
-  if (Number.isFinite(requestedOffset)) url.searchParams.set('offset', String(requestedOffset));
-  if (name === 'manageOrders' && input.action) url.searchParams.set('action', String(input.action));
-  if (name === 'manageOrders' && input.orderId) url.searchParams.set('orderId', String(input.orderId));
-  if (name === 'manageSupportTickets') {
-    if (input.action) url.searchParams.set('action', String(input.action));
-    if (input.id) url.searchParams.set('id', String(input.id));
-  }
-  if (name === 'manageDeviceSecurity') {
-    url.searchParams.set('action', String(input.action || 'staffDetail'));
-    if (input.customerId) url.searchParams.set('customerId', String(input.customerId));
-  }
-  if (name === 'manageMediaAssets') url.searchParams.set('action', String(input.action || 'list'));
-  if (path === '/v1/admin-read') {
-    url.searchParams.set('name', name);
-    url.searchParams.set('action', String(input.action || ''));
-  }
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      headers: { Authorization: `Bearer ${session}` }, cache: 'no-store',
-      mode: 'cors',
-      signal: AbortSignal.timeout(12_000),
-    });
-  } catch (error) {
-    throw new Error(`Native Admin gateway network error (${url.pathname}): ${error instanceof Error ? error.message : 'request failed'}`);
-  }
+  if (!session) throw nativeRequestError({code:'NATIVE_AUTH_REQUIRED'},'Native Admin session is missing. Sign in again.');
+  const response = await fetch(new URL('/v1/rpc', NATIVE_ADMIN_GATEWAY), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, input }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(60_000),
+  });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(String(body?.error || `Native Admin gateway request failed (${response.status} ${url.pathname}).`));
-  return (name === 'getTelegramSession' ? body : camelizeNative(body?.data)) as T;
+  if (!response.ok) throw nativeRequestError(body,`Admin request failed (${response.status}).`,response.status);
+  return body.data as T;
 }
 
 function visualPreviewResponse(name: string, input: Record<string, unknown>): unknown {
@@ -140,6 +104,7 @@ function visualPreviewResponse(name: string, input: Record<string, unknown>): un
   if (name === 'manageCharges') return action === 'list' ? [] : { success: true };
   if (name === 'manageOrders') return action === 'list' ? [] : { success: true };
   if (name === 'getPublicOrderQueue') return { ordersInQueue: 3, ordersInProcessing: 2, averageReadyMinutes: 12, trafficFlowStatus: 'MODERATE' };
+  if (name === 'health' && ['getStoreStatus', 'setStoreStatus'].includes(action)) return { acceptingOrders: input.acceptingOrders !== false };
   if (name === 'manageOcrSettings') return action === 'status' ? { googleVisionConfigured: false, ocrSpaceConfigured: false, provider: 'ocr_space' } : { success: true };
   if (name === 'manageIplocateSettings' || name === 'manageTomtomSettings') return action === 'status' ? { configured: false } : { success: true };
   if (name === 'manageAutomation') return action === 'list' ? [] : { success: true };
@@ -184,17 +149,7 @@ export function callServerless<T>(
 ): Promise<T> {
   if (isVisualPreview) return Promise.resolve(visualPreviewResponse(name, input) as T);
   if (typeof window === 'undefined') return Promise.reject(new Error('Telegram Mini App is not available.'));
-  if (Capacitor?.isNativePlatform?.()) {
-    if (name === 'geoapifyAddress') {
-      return import('@/lib/tomtom').then(async ({ searchAddressesTomTom, reverseGeocodeTomTom }) => {
-        const action = String(input.action || 'autocomplete');
-        if (action === 'reverse') {
-          const result = await reverseGeocodeTomTom(Number(input.lat), Number(input.lon));
-          return { results: result ? [result] : [] } as T;
-        }
-        return { results: await searchAddressesTomTom(String(input.text || ''), { limit: 8 }) } as T;
-      });
-    }
+  if (Capacitor.isNativePlatform()) {
     return callNativeAdminGateway<T>(name, input);
   }
   const bridge = window.Telegram?.WebApp?.Serverless;
@@ -556,6 +511,7 @@ export function recordCurrentDeviceSession(options: { force?: boolean; userId?: 
 }
 
 export async function getTelegramServerlessSession(options: { heartbeat?: boolean } = {}): Promise<TelegramServerlessSession> {
+  if (Capacitor.isNativePlatform()) return callNativeAdminGateway<TelegramServerlessSession>('getTelegramSession', {});
   if (isVisualPreview) return { authenticated: true, sessionReady: true, isAdmin: true, tgUserId: '999000001', tgName: 'Preview Admin', tgUsername: 'prime_preview', primeMemberId: 'PM-PREVIEW', user: { id: 'preview-admin', name: 'Preview Admin', role: 'admin' } };
   // Serverless can be injected later than initData after Android resumes.
   for (let attempt = 0; attempt < 150 && !hasTelegramServerlessBridge(); attempt++) {
