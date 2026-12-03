@@ -845,3 +845,32 @@ html[data-prime-theme="dark"] .promo-module .serverless-record { background:var(
 #mobile-portrait-viewport .prime-invoice-backdrop .pos-hint {font-size:12px;margin:8px 0;}
 
 #mobile-portrait-viewport.admin-viewport .prime-admin-app .promo-editor .serverless-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+
+/* Zobaze customer module skin: blue app bar, compact white records, and POS-style cards. */
+#mobile-portrait-viewport.admin-viewport .prime-admin-app .customer-profiles { background: #e3e3e3; font-family: 'Lato Condensed', 'Lato', sans-serif; }
+#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-panel-header { min-height: 56px; margin: 0 -8px 8px; padding: 8px 10px; background: #4569dc; color: #fff; box-shadow: 0 2px 5px #0003; }
+#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-panel-header h1,
+#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-panel-header p { color: #fff; }
+#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-panel-header h1 { font-family: 'Roboto Condensed', sans-serif; font-weight: 400; }
+#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-panel-header .serverless-action { min-width: 40px; min-height: 40px; border: 0; background: transparent; color: #fff; }
+#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-record,
+#mobile-portrait-viewport.admin-viewport .customer-profiles .serverless-disclosure { border: 1px solid #d0d0d0; border-radius: 3px; background: #fff; box-shadow: 0 2px 4px #0002; overflow: hidden; }
+#mobile-portrait-viewport.admin-viewport .customer-profiles button.serverless-record { padding: 11px 10px; width: 100%; }
+.customer-profiles .serverless-record__copy strong { font-size: 15px; color: #29313d; }
+.customer-profiles .serverless-record__copy small { color: #68727f; }
+.customer-profiles .serverless-record__summary > .rounded-full { border-radius: 2px; background: #eef2fa; color: #4569dc; }
+.customer-profiles__count { margin: 8px 5px; color: #596675; }
+.customer-profiles .serverless-search { border: 1px solid #c6cbd2; border-radius: 3px; background: #fff; box-shadow: 0 1px 3px #0001; }
+.customer-profiles__hero { border: 1px solid #c8c8c8; border-radius: 3px; background: #fff; box-shadow: 0 2px 4px #0002; }
+.customer-profiles__hero h2 { color: #29313d; }
+.customer-profiles__avatar { flex-basis: 48px; height: 48px; border-radius: 50%; color: #fff; background: #4569dc; }
+.customer-profiles__active, .customer-profiles__banned { padding: 4px 7px; border-radius: 3px; background: #e7f6ea; color: #25834b; }
+.customer-profiles__banned { background: #fde8e8; color: #c43d3d; }
+.customer-profiles__stats { gap: 6px; }
+.customer-profiles__stats article { padding: 12px 8px; border: 1px solid #d0d0d0; border-radius: 3px; box-shadow: 0 1px 3px #0001; }
+.customer-profiles__stats strong { color: #4569dc; }
+.customer-profiles__contact { border-radius: 3px; border-color: #d0d0d0; box-shadow: 0 1px 3px #0001; }
+.customer-profiles__contact p + p { border-color: #e7e7e7; }
+.customer-profiles__contact b { color: #29313d; }
+.customer-profiles .serverless-disclosure > summary { color: #29313d; }
+.customer-profiles__account-button { border-color: #4569dc; background: #4569dc; color: #fff; }

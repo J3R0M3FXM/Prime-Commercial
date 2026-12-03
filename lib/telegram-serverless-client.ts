@@ -149,7 +149,7 @@ export function callServerless<T>(
 ): Promise<T> {
   if (isVisualPreview) return Promise.resolve(visualPreviewResponse(name, input) as T);
   if (typeof window === 'undefined') return Promise.reject(new Error('Telegram Mini App is not available.'));
-  if (Capacitor.isNativePlatform()) {
+  if (Capacitor?.isNativePlatform?.()) {
     return callNativeAdminGateway<T>(name, input);
   }
   const bridge = window.Telegram?.WebApp?.Serverless;
@@ -511,7 +511,7 @@ export function recordCurrentDeviceSession(options: { force?: boolean; userId?: 
 }
 
 export async function getTelegramServerlessSession(options: { heartbeat?: boolean } = {}): Promise<TelegramServerlessSession> {
-  if (Capacitor.isNativePlatform()) return callNativeAdminGateway<TelegramServerlessSession>('getTelegramSession', {});
+  if (Capacitor?.isNativePlatform?.()) return callNativeAdminGateway<TelegramServerlessSession>('getTelegramSession', {});
   if (isVisualPreview) return { authenticated: true, sessionReady: true, isAdmin: true, tgUserId: '999000001', tgName: 'Preview Admin', tgUsername: 'prime_preview', primeMemberId: 'PM-PREVIEW', user: { id: 'preview-admin', name: 'Preview Admin', role: 'admin' } };
   // Serverless can be injected later than initData after Android resumes.
   for (let attempt = 0; attempt < 150 && !hasTelegramServerlessBridge(); attempt++) {
