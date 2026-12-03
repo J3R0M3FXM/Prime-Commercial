@@ -1,5 +1,17 @@
 # Production Reconstruction Audit
 
+## Customer and Media Workspace Release — 2026-12-03
+
+Unified Customer and Media Manager headers, neutral surfaces, portrait spacing, typography and controls; removed conflicting legacy skins while preserving existing account, credit, security, upload and publishing workflows. Validated source: Sandbox `5945ee8`, promoted as Checkout `6b3e5d7`.
+
+Release checks completed in stages after replacing a retired Media visual-class assertion: final typecheck, Customer and Media tests, remaining release gate and 2,489-module production build passed. Customer browser fixtures covered 360/390/430px layouts; Media screenshots used actual test-rendered component DOM with exact compiled CSS. These checks are not physical-device acceptance or live TezPOS pixel measurements.
+
+Deployed exact 120-file dist through a static-only push to revision **659**; 100 backend modules and webhook remain synchronized. All 25 checked public files match local hashes. The pre-existing geoapifyAddress source/snapshot difference remains excluded; no backend/schema deployment occurred.
+
+Delivered `/storage/emulated/0/Download/PRIME-Admin-Mobile-v1.4.25.apk`, versionCode 31, 21,708,216 bytes. SHA-256: `2d5c2497c9e6f99d18424a8afa3efa5855fa90b7102bd8d1f112d72ebd67fafe`. Signature matches the previous release; 120 packaged web files, 15 launcher PNGs, 36 native class descriptors, plugin registrations and native libraries were verified. Installation and phone behavior remain unverified.
+
+Evidence: `/data/data/com.termux/files/usr/tmp/manager-redesign-release` (Gradle result, APK verification and public hashes), `/data/data/com.termux/files/usr/tmp/customer-ui-visual` (Customer and Media screenshots).
+
 ## Customer Correction Android Package — 2026-12-03
 
 Delivered `/storage/emulated/0/Download/PRIME-Admin-Mobile-v1.4.24.apk`, versionCode 30, with all 120 validated revision-658 web files matching the package byte for byte. Sandbox Gradle build passed in 2m 34s using the existing Termux runner. Signature verification matches v1.4.23; all 15 launcher PNGs, 36 application class descriptors, native libraries, Capacitor configuration and plugin registrations are preserved. APK size: 21,709,104 bytes; SHA-256: `89b4294e163ca55f3dc8247b6e8feea1a098090604aef2c32bcccb5d4f38b5b0`. Build and verification evidence: `/data/data/com.termux/files/usr/tmp/prime-customer-apk-20261203`. Installation and phone visual behavior remain unverified.
