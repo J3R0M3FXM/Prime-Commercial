@@ -87,7 +87,7 @@ storeSaveFails=false;
 await act(async()=>storeSwitch().click());
 assert.equal(storeSwitch().getAttribute('aria-checked'),'true');
 const tiles=()=>[...document.querySelectorAll('.prime-admin-tool-list button')];
-assert.equal(tiles().length,16,'Every module must remain available');
+assert.equal(tiles().length,17,'Every module must remain available');
 const names=tiles().map(button=>button.querySelector('strong').textContent);
 for(const name of names){
  const beforeNavigation=calls.length;
@@ -97,7 +97,7 @@ for(const name of names){
  assert.equal(queueIntervals.at(-1),name==='System'?15000:30000,'System queue refreshes every 15 seconds; other module cadence is retained');
  assert.equal(typeof queueRead.input.diagnosticCycle,name==='System'?'number':'undefined','System queue bypasses the normal read cache');
  await act(async()=>[...document.querySelectorAll('button')].find(button=>button.textContent==='Back to Admin').click());
- assert.equal(tiles().length,16);
+ assert.equal(tiles().length,17);
 }
 const search=document.querySelector('input[aria-label="Find Admin module"]');
 async function type(value){await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value').set.call(search,value);search.dispatchEvent(new Event('input',{bubbles:true}));});}
@@ -106,7 +106,7 @@ await type('sms');assert.equal(tiles().length,1);assert.match(tiles()[0].textCon
 await type('FaQ');assert.equal(tiles().length,1);assert.match(tiles()[0].textContent,/Support/);
 await type('not-a-real-module');assert.equal(tiles().length,0);assert.match(document.body.textContent,/No matching workspace/);
 assert.equal(calls.length,reads,'Module search must not issue backend requests');
-await act(async()=>[...document.querySelectorAll('button')].find(button=>button.textContent==='Clear search').click());assert.equal(tiles().length,16);
+await act(async()=>[...document.querySelectorAll('button')].find(button=>button.textContent==='Clear search').click());assert.equal(tiles().length,17);
 await act(async()=>root.unmount());
 window.setInterval=baseInterval;
 dom.window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
@@ -174,4 +174,4 @@ await act(async()=>logisticsRoot.unmount());
 const css=readFileSync('app/admin/admin-portrait.css','utf8');const rules=postcss.parse(css);
 for(const rule of rules.nodes.filter(node=>node.type==='rule'&&node.selector.includes('.pos-categories')&&!node.selector.includes('button'))){assert.equal(rule.nodes.find(node=>node.prop==='overflow-x')?.value,'hidden','POS categories may not create a horizontal scroller');}
 assert.match(css,/\.courier-rate-band\s*\{[^}]*grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
-console.log('PASS: all 16 dashboard routes and back navigation, local module/submodule search, System API/diagnostics success and failure, current native endpoints, existing courier editor and vertical layout contracts.');
+console.log('PASS: all 17 dashboard routes and back navigation, local module/submodule search, System API/diagnostics success and failure, current native endpoints, existing courier editor and vertical layout contracts.');

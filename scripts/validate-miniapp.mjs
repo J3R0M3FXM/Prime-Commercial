@@ -93,6 +93,8 @@ run('node', ['scripts/test-session-connection.mjs'], 'session transport recovery
 run('node', ['scripts/test-storefront-cart-startup.mjs'], 'product and cart flow with stalled media and network recovery');
 run('node', ['scripts/test-pos-ui.mjs'], 'rendered POS register controls');
 run('node', ['scripts/test-checkout-idempotency.mjs'], 'checkout and POS collision/retry hardening');
+run('node', ['scripts/test-expenses.mjs'], 'admin expense ledger and private receipts');
+run('node', ['scripts/test-expenses-ui.mjs'], 'rendered expense workflow and CSV export');
 run('node', ['scripts/test-credit-operations.mjs'], 'points conversion and Store Credit transfer safety');
 run('node', ['scripts/test-admin-auth.mjs'], 'Telegram and native Admin authorization');
 run('node', ['scripts/test-admin-alerts.mjs'], 'native alert deduplication and meaningful order updates');

@@ -1,4 +1,5 @@
 "use client";
+import ExpensesPanel from '@/app/components/admin/expenses-panel';
 import StoreStatusControl from '@/app/components/admin/store-status-control';
 import NativeRuntimeGate from '@/app/components/admin/native-runtime-gate';
 
@@ -29,9 +30,10 @@ import { clearNativeAdminSession, readNativeAdminSession, resumeNativeAdminLogin
 import { Capacitor } from "@capacitor/core";
 import { initializeAdminPushNotifications } from "@/lib/admin-push-notifications";
 
-type ModuleId = "assets" | "orders" | "pos" | "customers" | "visitors" | "inventory" | "products" | "warehouse" | "couriers" | "payments" | "charges" | "promos" | "media" | "broadcast" | "system" | "support";
+type ModuleId = "expenses" | "assets" | "orders" | "pos" | "customers" | "visitors" | "inventory" | "products" | "warehouse" | "couriers" | "payments" | "charges" | "promos" | "media" | "broadcast" | "system" | "support";
 type Screen = { module: ModuleId; orderId?: string; filter?: string } | null;
 const modules: Array<{ id: ModuleId; name: string; icon: any; accent: string; description: string }> = [
+  {id:"expenses",name:"Expenses",icon:Receipt,accent:"#bd2435",description:"Income, expenses and cash flow"},
   {id:"assets",name:"Assets",icon:FolderOpen,accent:"#0089b9",description:"Reusable images, videos and files"},
   {id:'support',name:'Support',icon:Users,accent:'#0089b9',description:'Customer Tickets and FAQs'},
   { id: "orders", name: "Orders", icon: ClipboardList, accent: "#ff8500", description: "Payment proofs and order flow" }, { id: "pos", name: "POS", icon: ShoppingBag, accent: "#07964d", description: "Store and delivery sales" }, { id: "customers", name: "Customers", icon: Users, accent: "#3159c9", description: "Accounts, credits and tiers" }, { id: "visitors", name: "Visitors", icon: User, accent: "#d28b08", description: "Enrolled app visitors" }, { id: "inventory", name: "Inventory", icon: Boxes, accent: "#7048df", description: "Stock and reservations" }, { id: "products", name: "Products", icon: Package, accent: "#00868e", description: "Live product catalog" }, { id: "warehouse", name: "Warehouse", icon: Layers, accent: "#ff8500", description: "Warehouse configuration" }, { id: "couriers", name: "Couriers", icon: Truck, accent: "#f14b37", description: "Delivery options and rates" }, { id: "payments", name: "Payments", icon: CreditCard, accent: "#0089b9", description: "Methods and receipts" }, { id: "charges", name: "Charges", icon: Receipt, accent: "#526787", description: "Checkout fee rules" }, { id: "promos", name: "Promos", icon: Tag, accent: "#008db6", description: "Vouchers and rules" }, { id: "media", name: "Media", icon: Film, accent: "#008e48", description: "Customer video gallery" }, { id: "broadcast", name: "Secretary", icon: Send, accent: "#008fd5", description: "Telegram automation" }, { id: "system", name: "System", icon: Sliders, accent: "#0064ff", description: "Diagnostics and settings" },
@@ -98,6 +100,7 @@ export default function AdminPage() {
   if (checking) return <SplashScreen title="ADMIN ACCESS" subtitle="VERIFYING TELEGRAM ADMIN SESSION..." progress={bootProgress} />; if (!authorized && connectionFailed) return <SessionConnectionError onRetry={() => { setChecking(true); setAuthAttempt(attempt => attempt + 1); }} />; if (!authorized) return <AdminGate onNativeLogin={Capacitor.isNativePlatform() ? () => { void startNativeAdminLogin("https://auth.codespacelabs.online").then(() => setAuthAttempt(attempt => attempt + 1)).catch(() => undefined); } : undefined} />;
   const back = () => setScreen(null); const open = (id: ModuleId) => { if (id === "warehouse" || id === "couriers") setLogisticsSection(id === "warehouse" ? "warehouse" : "courier"); setScreen({ module: id }); };
   const withAdminShell = (content: ReactNode) => <NativeRuntimeGate onReady={setRuntimeReady}><div className="prime-admin-app"><header className="prime-admin-global-header"><PrimeIdentityHeader accessLabel="CORE ADMIN ACCESS" /><PrimeOrderQueue queue={publicOrderQueue} /></header>{content}</div></NativeRuntimeGate>;
+  if (screen?.module === "expenses") return withAdminShell(<ExpensesPanel onBack={back} />);
   if (screen?.module === "orders") return withAdminShell(<TelegramServerlessOrdersPanel initialOrderId={screen.orderId || null} initialFilter={screen.filter || "all"} onBack={back} />);
   if (screen?.module === "products") return withAdminShell(<TelegramServerlessCatalogPanel inventoryMode={false} onBack={back} />);
   if (screen?.module === "inventory") return withAdminShell(<TelegramServerlessCatalogPanel inventoryMode onBack={back} />);
@@ -120,14 +123,14 @@ export default function AdminPage() {
     { title: "Commerce", ids: ["orders", "pos", "products", "inventory"] },
     { title: "Fulfillment", ids: ["warehouse", "couriers"] },
     { title: "Customers & Content", ids: ["customers", "visitors", "assets", "media", "broadcast", "support"] },
-    { title: "Rules & System", ids: ["payments", "charges", "promos", "system"] },
+    { title: "Rules & System", ids: ["expenses", "payments", "charges", "promos", "system"] },
   ];
   const searchTerms: Record<ModuleId, string> = {
     orders: "receipt payment review dispatch refunds tracking", pos: "sale ticket invoice customer delivery billing",
     products: "catalog variant photo", inventory: "stock reservations", warehouse: "address map dispatch",
     couriers: "delivery pricing distance rate bands", customers: "account points credit tiers device fingerprints",
     visitors: "enrollment identity device", payments: "methods bank wallet qr payment links sms bridge",
-    charges: "fees schedule", promos: "voucher discounts eligibility rewards", assets: "upload image video files",
+    expenses: "expense income cash flow receipt categories ledger export", charges: "fees schedule", promos: "voucher discounts eligibility rewards", assets: "upload image video files",
     media: "gallery categories takedown", broadcast: "secretary flows menus simulator broadcast stories schedule",
     support: "tickets faq replies attachments", system: "diagnostics api tomtom ocr iplocate",
   };

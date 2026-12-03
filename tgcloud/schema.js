@@ -7,6 +7,21 @@
  * in endpoint logic and in migration reconciliation.
  */
 import { table, text, integer, numeric, json, boolean, blob, index, uniqueIndex, sql } from 'sdk/db';
+// Admin cash-flow ledger. Amounts are integer centavos; receipts never use public media URLs.
+export const expenseEntries = table('expense_entries', {
+  id: text('id').primaryKey(), type: text('type').notNull(), amountCents: integer('amount_cents').notNull(),
+  category: text('category').notNull(), entryDate: text('entry_date').notNull(), entryTime: text('entry_time').notNull(),
+  payee: text('payee').notNull().default(''), method: text('method').notNull(), reference: text('reference').notNull().default(''),
+  notes: text('notes').notNull().default(''), receiptId: text('receipt_id'), status: text('status').notNull().default('active'),
+  voidReason: text('void_reason').notNull().default(''), version: integer('version').notNull().default(1),
+  createdBy: text('created_by').notNull(), updatedBy: text('updated_by').notNull(), createdAt: integer('created_at').notNull(), updatedAt: integer('updated_at').notNull(),
+  lastOperationId: text('last_operation_id').notNull(), lastOperationPayload: text('last_operation_payload').notNull(), history: json('history').notNull().default([]),
+}, t => ({ dateIndex: index('expense_entries_date_idx').on(t.entryDate,t.status,t.id), categoryIndex: index('expense_entries_category_idx').on(t.category,t.entryDate) }));
+export const expenseReceipts = table('expense_receipts', {
+  id: text('id').primaryKey(), name: text('name').notNull(), data: text('data').notNull(), contentType: text('content_type').notNull(),
+  createdBy: text('created_by').notNull(), createdAt: integer('created_at').notNull(),
+});
+
 export const deviceRegistrations = table('device_registrations', {
   id: text('id').primaryKey(), telegramUserId: text('telegram_user_id').notNull(), installationId: text('installation_id').notNull(),
   fingerprintId: text('fingerprint_id').notNull().default(''), metadata: json('metadata').notNull().default({}),
