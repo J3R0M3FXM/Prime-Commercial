@@ -1,5 +1,21 @@
 # Maya application onboarding
 
+## Secure sandbox credential setup
+
+Rotate any keys shared in chat first. From the Sandbox repository, run:
+
+```sh
+python cloudflare/prime-maya/configure-sandbox.py
+node scripts/configure-maya-sandbox.mjs
+node scripts/configure-maya-sandbox.mjs --register
+```
+
+The first command prompts without echo and atomically stores both product key pairs in `~/.config/prime-commercial/maya-sandbox.json` with mode 0600, outside Git. The second checks sandbox receiver readiness and authenticates each product's secret key against Maya's webhook-list API without changing registrations. The third registers missing payment events and verifies them through a fresh list. Existing registrations pointing elsewhere stop the operation without replacement; successful earlier registrations remain if a later request fails, and rerunning skips them. No automatic retry is performed for uncertain POST results. Provider response bodies and authorization headers are never printed.
+
+These tools are sandbox-only. They do not create payments, change storefront methods, deploy keys into a Worker or settle orders. New credentials have not been supplied through private setup, so live Maya authentication and event registration are not yet verified. Run `node scripts/test-maya-sandbox.mjs` for isolated contract tests. API contract reference: https://developers.maya.ph/reference/configuring-your-webhook-for-maya-checkout.
+
+## Application fields
+
 Application name: **Prime Checkout** (Maya Checkout) or **Prime Pay with Maya** (Pay with Maya).
 
 Description: Online payments for Prime customers with payment-status notifications.
