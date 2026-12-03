@@ -4,7 +4,8 @@ import {DatabaseSync} from 'node:sqlite';
 const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE expense_entries(id TEXT PRIMARY KEY,type TEXT,amount_cents INTEGER,category TEXT,entry_date TEXT,entry_time TEXT,payee TEXT,method TEXT,reference TEXT,notes TEXT,receipt_id TEXT,status TEXT,void_reason TEXT,version INTEGER,created_by TEXT,updated_by TEXT,created_at INTEGER,updated_at INTEGER,last_operation_id TEXT,last_operation_payload TEXT,history TEXT);
 CREATE TABLE expense_receipts(id TEXT PRIMARY KEY,name TEXT,data TEXT,content_type TEXT,created_by TEXT,created_at INTEGER);`);
-const db={async get(query,p={}){return sql.prepare(query).get(p);},async all(query,p={}){return sql.prepare(query).all(p);},async run(query,p={}){return {rowsAffected:Number(sql.prepare(query).run(p).changes)};}};
+const named=p=>{assert.ok(Object.keys(p).every(key=>key.startsWith(':')),'TGCloud parameters require colon-prefixed names');return p;};
+const db={async get(query,p={}){return sql.prepare(query).get(named(p));},async all(query,p={}){return sql.prepare(query).all(named(p));},async run(query,p={}){return {rowsAffected:Number(sql.prepare(query).run(named(p)).changes)};}};
 class EndpointError extends Error{constructor(message,{code}){super(message);this.code=code;}}
 let authCalls=0;
 const requireAdmin=async ctx=>{authCalls++;if(!ctx?.admin)throw new EndpointError('Admin access required.',{code:'ADMIN_REQUIRED'});return {id:ctx.id||'333'};};

@@ -140,53 +140,55 @@ function expenseFilter(input) {
   if(input.search){params.search='%'+expenseText(input.search,120).replace(/[\\%_]/g,'\\$&')+'%';where.push("(category LIKE :search ESCAPE '\\' OR payee LIKE :search ESCAPE '\\' OR reference LIKE :search ESCAPE '\\' OR notes LIKE :search ESCAPE '\\')");}
   return {where:where.join(' AND '),params,from,to};
 }
+const expenseParams = values => Object.fromEntries(Object.entries(values || {}).map(([key,value]) => [':' + key.replace(/^:/,''),value]));
+const expenseDb = {get:(query,values)=>db.get(query,expenseParams(values)),all:(query,values)=>db.all(query,expenseParams(values)),run:(query,values)=>db.run(query,expenseParams(values))};
 async function handleExpenses(input,admin) {
   const action=input.action.slice(8),actor=String(admin.id),now=Date.now();
   if(action==='list'||action==='export') {
     const {where,params,from,to}=expenseFilter(input);
-    const summary=await db.get(`SELECT count(*) AS count,coalesce(sum(CASE WHEN status='active' AND type='expense' THEN amount_cents ELSE 0 END),0) AS expenses,coalesce(sum(CASE WHEN status='active' AND type='income' THEN amount_cents ELSE 0 END),0) AS income FROM expense_entries WHERE ${where}`,params);
+    const summary=await expenseDb.get(`SELECT count(*) AS count,coalesce(sum(CASE WHEN status='active' AND type='expense' THEN amount_cents ELSE 0 END),0) AS expenses,coalesce(sum(CASE WHEN status='active' AND type='income' THEN amount_cents ELSE 0 END),0) AS income FROM expense_entries WHERE ${where}`,params);
     if(action==='export'&&summary.count>5000)expenseError('More than 5,000 entries match. Reduce the date range or filters before exporting.','EXPORT_LIMIT');
     const page=Number(input.page||1);if(!Number.isSafeInteger(page)||page<1||page>100000)expenseError('Invalid page.');
-    const rows=await db.all(`SELECT ${expenseFields} FROM expense_entries WHERE ${where} ORDER BY entry_date DESC,entry_time DESC,created_at DESC,id DESC LIMIT :limit OFFSET :offset`,{...params,limit:action==='export'?5001:30,offset:action==='export'?0:(page-1)*30});
+    const rows=await expenseDb.all(`SELECT ${expenseFields} FROM expense_entries WHERE ${where} ORDER BY entry_date DESC,entry_time DESC,created_at DESC,id DESC LIMIT :limit OFFSET :offset`,{...params,limit:action==='export'?5001:30,offset:action==='export'?0:(page-1)*30});
     if(action==='export'&&(rows.length>5000||JSON.stringify(rows).length>4*1024*1024))expenseError('This export is too large. Reduce the date range or filters.','EXPORT_LIMIT');
-    const categories=await db.all('SELECT min(category) AS name FROM expense_entries GROUP BY lower(category) ORDER BY lower(category) LIMIT 300');
-    const breakdown=await db.all(`SELECT min(category) AS category,type,sum(amount_cents) AS amount_cents FROM expense_entries WHERE ${where} AND status='active' GROUP BY lower(category),type ORDER BY amount_cents DESC LIMIT 300`,params);
+    const categories=await expenseDb.all('SELECT min(category) AS name FROM expense_entries GROUP BY lower(category) ORDER BY lower(category) LIMIT 300');
+    const breakdown=await expenseDb.all(`SELECT min(category) AS category,type,sum(amount_cents) AS amount_cents FROM expense_entries WHERE ${where} AND status='active' GROUP BY lower(category),type ORDER BY amount_cents DESC LIMIT 300`,params);
     return {entries:rows.map(expenseRow),summary:{...summary,net:summary.income-summary.expenses},categories:categories.map(row=>row.name),breakdown,page,pageSize:30,from,to};
   }
   if(action==='uploadReceipt') {
     const id=expenseText(input.id,80,true),data=input.data;
     if(!/^[A-Za-z0-9_-]{16,80}$/.test(id)||typeof data!=='string'||data.length>640000||!/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(data)||data.length%4)expenseError('Use a JPEG receipt photo smaller than 450 KiB.');
-    const old=await db.get('SELECT id,data FROM expense_receipts WHERE id=:id',{id});
+    const old=await expenseDb.get('SELECT id,data FROM expense_receipts WHERE id=:id',{id});
     if(old){if(old.data!==data)expenseError('Receipt request changed. Select the photo again.','REQUEST_CONFLICT');return {id};}
-    await db.run('INSERT INTO expense_receipts(id,name,data,content_type,created_by,created_at) VALUES(:id,:name,:data,\'image/jpeg\',:actor,:now) ON CONFLICT(id) DO NOTHING',{id,name:expenseText(input.name,120,true),data,actor,now});
-    const stored=await db.get('SELECT id,data FROM expense_receipts WHERE id=:id',{id});if(stored.data!==data)expenseError('Receipt upload conflict.','REQUEST_CONFLICT');return {id};
+    await expenseDb.run('INSERT INTO expense_receipts(id,name,data,content_type,created_by,created_at) VALUES(:id,:name,:data,\'image/jpeg\',:actor,:now) ON CONFLICT(id) DO NOTHING',{id,name:expenseText(input.name,120,true),data,actor,now});
+    const stored=await expenseDb.get('SELECT id,data FROM expense_receipts WHERE id=:id',{id});if(stored.data!==data)expenseError('Receipt upload conflict.','REQUEST_CONFLICT');return {id};
   }
   const id=expenseText(input.id,100,action!=='create');
   if(action==='detail'||action==='receipt') {
-    const entry=await db.get('SELECT * FROM expense_entries WHERE id=:id',{id});if(!entry)expenseError('Entry not found.','NOT_FOUND');
+    const entry=await expenseDb.get('SELECT * FROM expense_entries WHERE id=:id',{id});if(!entry)expenseError('Entry not found.','NOT_FOUND');
     if(action==='detail')return {entry:expenseRow(entry)};
-    const receipt=entry.receipt_id?await db.get('SELECT id,name,content_type,data FROM expense_receipts WHERE id=:id',{id:entry.receipt_id}):null;
+    const receipt=entry.receipt_id?await expenseDb.get('SELECT id,name,content_type,data FROM expense_receipts WHERE id=:id',{id:entry.receipt_id}):null;
     return {receipt};
   }
   if(!['create','update','void'].includes(action))expenseError('Unsupported expense action.','INVALID_ACTION');
   const operationId=expenseText(input.operationId,80,true);if(!/^[A-Za-z0-9_-]{16,80}$/.test(operationId))expenseError('A stable save request is required.');
   const values=action==='void'?{void_reason:expenseText(input.reason,300,true)}:expenseValues(input);
   const payload=JSON.stringify({action,values});const entryId=action==='create'?'expense-'+operationId:id;
-  const current=await db.get('SELECT * FROM expense_entries WHERE id=:id',{id:entryId});
+  const current=await expenseDb.get('SELECT * FROM expense_entries WHERE id=:id',{id:entryId});
   if(current?.last_operation_id===operationId){if(current.last_operation_payload!==payload)expenseError('Save request changed. Reload the entry.','REQUEST_CONFLICT');return {entry:expenseRow(current)};}
   if(action==='create'&&current)expenseError('Entry already exists.','REQUEST_CONFLICT');
   if(action!=='create'&&(!current||current.status!=='active'))expenseError('Entry is missing or has already been voided.','NOT_FOUND');
   if(action!=='create'&&(!Number.isSafeInteger(input.version)||input.version!==current.version))expenseError('Another admin changed this entry. Reload before saving.','VERSION_CONFLICT');
-  if(values.receipt_id&&!await db.get('SELECT id FROM expense_receipts WHERE id=:id',{id:values.receipt_id}))expenseError('Upload the selected receipt before saving.');
+  if(values.receipt_id&&!await expenseDb.get('SELECT id FROM expense_receipts WHERE id=:id',{id:values.receipt_id}))expenseError('Upload the selected receipt before saving.');
   const event=JSON.stringify({action,by:actor,at:now,version:action==='create'?1:current.version+1,values});
   if(action==='create') {
-    await db.run(`INSERT INTO expense_entries(id,type,amount_cents,category,entry_date,entry_time,payee,method,reference,notes,receipt_id,status,void_reason,version,created_by,updated_by,created_at,updated_at,last_operation_id,last_operation_payload,history) VALUES(:id,:type,:amount_cents,:category,:entry_date,:entry_time,:payee,:method,:reference,:notes,:receipt_id,'active','',1,:actor,:actor,:now,:now,:operationId,:payload,json_array(json(:event))) ON CONFLICT(id) DO NOTHING`,{...values,id:entryId,actor,now,operationId,payload,event});
+    await expenseDb.run(`INSERT INTO expense_entries(id,type,amount_cents,category,entry_date,entry_time,payee,method,reference,notes,receipt_id,status,void_reason,version,created_by,updated_by,created_at,updated_at,last_operation_id,last_operation_payload,history) VALUES(:id,:type,:amount_cents,:category,:entry_date,:entry_time,:payee,:method,:reference,:notes,:receipt_id,'active','',1,:actor,:actor,:now,:now,:operationId,:payload,json_array(json(:event))) ON CONFLICT(id) DO NOTHING`,{...values,id:entryId,actor,now,operationId,payload,event});
   } else {
     const assignments=action==='void'?"status='voided',void_reason=:void_reason":Object.keys(values).map(key=>key+'=:'+key).join(',');
-    const result=await db.run(`UPDATE expense_entries SET ${assignments},version=version+1,updated_by=:actor,updated_at=:now,last_operation_id=:operationId,last_operation_payload=:payload,history=json_insert(history,'$[#]',json(:event)) WHERE id=:id AND version=:version AND status='active'`,{...values,id:entryId,version:input.version,actor,now,operationId,payload,event});
+    const result=await expenseDb.run(`UPDATE expense_entries SET ${assignments},version=version+1,updated_by=:actor,updated_at=:now,last_operation_id=:operationId,last_operation_payload=:payload,history=json_insert(history,'$[#]',json(:event)) WHERE id=:id AND version=:version AND status='active'`,{...values,id:entryId,version:input.version,actor,now,operationId,payload,event});
     if(Number(result.rowsAffected??result.changes??0)!==1)expenseError('Another admin changed this entry. Reload before saving.','VERSION_CONFLICT');
   }
-  const saved=await db.get('SELECT * FROM expense_entries WHERE id=:id',{id:entryId});
+  const saved=await expenseDb.get('SELECT * FROM expense_entries WHERE id=:id',{id:entryId});
   if(action==='create'&&saved.last_operation_payload!==payload)expenseError('Save request conflict.','REQUEST_CONFLICT');
   return {entry:expenseRow(saved)};
 }
