@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChevronDown, Loader2, RefreshCw, Search, ShieldCheck, UserRound, Wrench } from "lucide-react";
+import { ArrowLeft, ChevronDown, Loader2, RefreshCw, Search, UserRound, Wrench } from "lucide-react";
 import { callServerless, getTelegramServerlessSession } from "@/lib/telegram-serverless-client";
 import { formatPHP } from "@/lib/currency";
 import DeviceSecurityDossier from './device-security-dossier';
 import CustomerCompensation from './customer-compensation';
 import AccountModal from '../account-modal';
+import './customer-workspace.css';
+import './manager-workspace.css';
 
 type Customer = {
   id: string; tgUserId?: string; tgName?: string; tgUsername?: string; phoneNumber?: string;
@@ -163,21 +165,20 @@ export default function TelegramServerlessCustomersPanel({ onBack }: { onBack: (
     });
   }, [selected]);
 
-  return <main className="serverless-admin-panel customer-profiles" aria-label="Telegram Serverless customer management">
-    <header className="serverless-panel-header">
-      <button type="button" onClick={selected ? () => setSelected(null) : onBack} className="serverless-action" aria-label={selected ? "Back to customers" : "Back to Admin modules"}><ArrowLeft className="h-4 w-4"/></button>
-      <div className="serverless-panel-header__copy"><h1>{selected ? "Customer Profile" : "Customers"}</h1><p><ShieldCheck className="mr-1 inline h-3 w-3 text-emerald-700"/>Verified Telegram staff</p></div>
-      {selected && <button type="button" onClick={() => void openCustomer(selected)} disabled={loading} className="serverless-action" aria-label="Refresh customer profile"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}/></button>}
-      {!selected && <div className="flex gap-1"><button type="button" onClick={() => void loadCustomers()} disabled={!authorized || loading || repairing} className="serverless-action" aria-label="Refresh customers"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}/></button></div>}
+  return <main className="serverless-admin-panel customer-profiles manager-workspace" aria-label="Telegram Serverless customer management">
+    <header className="manager-workspace__header">
+      <button type="button" onClick={selected ? () => setSelected(null) : onBack} className="manager-workspace__icon-button" aria-label={selected ? "Back to customers" : "Back to Admin modules"}><ArrowLeft aria-hidden="true"/></button>
+      <div className="manager-workspace__heading"><h1>{selected ? "Customer Profile" : "Customers"}</h1><p>{selected ? "Account details and activity" : "Accounts, balances and activity"}</p></div>
+      <button type="button" onClick={() => selected ? void openCustomer(selected) : void loadCustomers()} disabled={!authorized || loading || repairing} className="manager-workspace__icon-button" aria-label={selected ? "Refresh customer profile" : "Refresh customers"}><RefreshCw aria-hidden="true" className={loading ? "animate-spin" : ""}/></button>
     </header>
     {error && <div role="alert" className="my-2 border border-red-200 bg-red-50 p-2 text-xs text-red-800">{error}</div>}
     {(authLoading || loading) && <div className="my-2 flex justify-center border bg-white p-5"><Loader2 className="h-5 w-5 animate-spin"/></div>}
     {authorized && !selected && <>
       <label className="serverless-search my-2"><Search aria-hidden="true" className="h-4 w-4"/><input aria-label="Search customers" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search customers, phone, or PRIME ID"/>{search && <button type="button" onClick={() => setSearch("")} aria-label="Clear customer search" className="serverless-search__clear">×</button>}</label>
-      <p className="customer-profiles__count">{visible.length} {visible.length === 1 ? "customer" : "customers"}</p>
-      <div className="serverless-record-list">
-        {visible.map(customer => <button type="button" key={customer.id} className="serverless-record text-left" disabled={loading} onClick={() => void openCustomer(customer)}>
-          <span className="serverless-record__summary"><span className="rounded-full bg-slate-100 p-2"><UserRound className="h-4 w-4 text-slate-600"/></span><span className="serverless-record__copy"><strong>{customer.tgName || "Telegram customer"}</strong><small>{customer.tgUsername ? `@${customer.tgUsername} · ` : ""}{customer.primeMemberId || "Visitor"}</small><small>{customer.totalOrders || 0} orders · {formatPHP(Number(customer.lifetimeSpent || 0))}</small></span><ChevronDown className="h-4 w-4 -rotate-90 text-slate-400"/></span>
+      <div className="customer-workspace__list-heading"><h2>{search ? "Search Results" : "Customer Directory"}</h2><p className="customer-profiles__count" aria-live="polite">{visible.length} {visible.length === 1 ? "account" : "accounts"}</p></div>
+      <div className="serverless-record-list customer-workspace__records">
+        {visible.map(customer => <button type="button" key={customer.id} className="serverless-record customer-workspace__row text-left" disabled={loading} onClick={() => void openCustomer(customer)}>
+          <span className="serverless-record__summary"><span className="customer-workspace__avatar"><UserRound aria-hidden="true"/></span><span className="serverless-record__copy"><strong>{customer.tgName || "Telegram customer"}</strong><small>{customer.tgUsername ? `@${customer.tgUsername} · ` : ""}{customer.primeMemberId || "Visitor"}</small><small className="customer-workspace__activity">{customer.totalOrders || 0} orders <span aria-hidden="true">·</span> {formatPHP(Number(customer.lifetimeSpent || 0))}</small></span><ChevronDown aria-hidden="true" className="customer-workspace__chevron"/></span>
         </button>)}
         {!loading && visible.length === 0 && <div className="border border-dashed bg-white p-6 text-center text-xs text-slate-500">{customers.length ? "No customers match this search." : "No Serverless customers yet."}</div>}
       </div>

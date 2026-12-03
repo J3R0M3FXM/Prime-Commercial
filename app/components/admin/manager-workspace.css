@@ -1,0 +1,22 @@
+#mobile-portrait-viewport.admin-viewport .prime-admin-app > .manager-workspace {
+  --workspace-canvas: #f5f6f8; --workspace-surface: #fff; --workspace-ink: #202d3a;
+  --workspace-muted: #697785; --workspace-line: #e5e9ee; --workspace-accent: #153954; --workspace-link: #153954;
+  color: var(--workspace-ink); background: var(--workspace-canvas) !important;
+}
+#mobile-portrait-viewport .manager-workspace .manager-workspace__header {
+  display: flex; align-items: center; gap: 10px; margin: -10px -10px 16px;
+  padding: 14px 12px; border-bottom: 1px solid var(--workspace-line); background: var(--workspace-surface);
+}
+#mobile-portrait-viewport .manager-workspace .manager-workspace__heading { flex: 1; min-width: 0; }
+#mobile-portrait-viewport .manager-workspace .manager-workspace__heading h1 { margin: 0; color: var(--workspace-ink); font-size: 21px !important; line-height: 1.25 !important; }
+#mobile-portrait-viewport .manager-workspace .manager-workspace__heading p { margin: 3px 0 0; color: var(--workspace-muted); font-size: 12px !important; line-height: 1.4 !important; }
+#mobile-portrait-viewport .manager-workspace .manager-workspace__icon-button {
+  display: flex; align-items: center; justify-content: center; flex: 0 0 40px;
+  width: 40px; height: 40px; padding: 0; color: var(--workspace-ink); background: transparent; border: 0; border-radius: 8px;
+}
+#mobile-portrait-viewport .manager-workspace .manager-workspace__icon-button svg { width: 20px; height: 20px; }
+#mobile-portrait-viewport .manager-workspace .manager-workspace__primary { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 8px; color: #fff; background: var(--workspace-accent); font-size: 13px; }
+#mobile-portrait-viewport .manager-workspace .manager-workspace__primary svg { width: 16px; height: 16px; }
+#mobile-portrait-viewport .manager-workspace :is(button,summary,input,textarea,select):focus-visible { outline: 2px solid var(--workspace-link); outline-offset: 3px; }
+#mobile-portrait-viewport .manager-workspace button:disabled { opacity: .45; cursor: default; }
+html[data-prime-theme='dark'] #mobile-portrait-viewport .prime-admin-app > .manager-workspace { --workspace-canvas: #101820; --workspace-surface: #17222e; --workspace-ink: #edf3f9; --workspace-muted: #b3c2d1; --workspace-line: #344454; --workspace-link: #bdd9ee; }
