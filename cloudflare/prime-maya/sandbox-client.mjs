@@ -2,7 +2,9 @@ const origin = 'https://pg-sandbox.paymaya.com';
 export const sandboxWebhook = 'https://prime-maya-webhook.jerome-businessplatform.workers.dev/webhooks/maya/sandbox';
 export const paymentEvents = ['PAYMENT_SUCCESS', 'PAYMENT_FAILED', 'PAYMENT_EXPIRED', 'PAYMENT_CANCELLED'];
 
-export function sandboxClient(credentials, transport = fetch) {
+export function sandboxClient(credentials, transport = fetch, product = 'wallet') {
+  if (!['checkout', 'wallet'].includes(product)) throw new Error('Unknown Maya product.');
+  const webhookPath = product === 'checkout' ? '/checkout/v1/webhooks' : '/payments/v1/webhooks';
   if (!/^pk-[A-Za-z0-9]+$/.test(credentials?.publicKey || '') || !/^sk-[A-Za-z0-9]+$/.test(credentials?.secretKey || '')) throw new Error('Valid Maya key pair required.');
   async function request(method, path, body, secret = true) {
     let response;
@@ -24,7 +26,7 @@ export function sandboxClient(credentials, transport = fetch) {
     try { return await response.json(); } catch { throw new Error('Maya sandbox returned invalid JSON.'); }
   }
   async function listWebhooks() {
-    const rows = await request('GET', '/payments/v1/webhooks');
+    const rows = await request('GET', webhookPath);
     if (!Array.isArray(rows)) throw new Error('Unexpected Maya webhook list; registration stopped.');
     return rows;
   }
@@ -38,7 +40,7 @@ export function sandboxClient(credentials, transport = fetch) {
       }
       for (const name of paymentEvents) {
         if (!rows.some(row => row.name === name && row.callbackUrl === sandboxWebhook)) {
-          await request('POST', '/payments/v1/webhooks', { name, callbackUrl: sandboxWebhook });
+          await request('POST', webhookPath, { name, callbackUrl: sandboxWebhook });
         }
       }
       const confirmed = await listWebhooks();
