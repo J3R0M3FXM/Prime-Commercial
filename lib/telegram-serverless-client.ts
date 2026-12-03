@@ -184,7 +184,7 @@ export function callServerless<T>(
 ): Promise<T> {
   if (isVisualPreview) return Promise.resolve(visualPreviewResponse(name, input) as T);
   if (typeof window === 'undefined') return Promise.reject(new Error('Telegram Mini App is not available.'));
-  if (Capacitor.isNativePlatform()) {
+  if (Capacitor?.isNativePlatform?.()) {
     if (name === 'geoapifyAddress') {
       return import('@/lib/tomtom').then(async ({ searchAddressesTomTom, reverseGeocodeTomTom }) => {
         const action = String(input.action || 'autocomplete');
