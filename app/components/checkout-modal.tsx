@@ -1892,9 +1892,6 @@ export default function CheckoutModal({
                           <p className="text-[11px] text-gray-500 truncate font-mono">
                             {formatAddressDisplay(item.address_line2 || item.formatted)}
                           </p>
-                          <p className="text-[9px] uppercase tracking-wide text-gray-400 font-mono">
-                            Source: {item.provider || "Address provider"}
-                          </p>
                         </div>
                       </button>
                     ))}
@@ -1902,7 +1899,6 @@ export default function CheckoutModal({
                 )}
               </div>
 
-              <PlaceDataAttribution />
 
               {/* Keep unit and landmark details beside address search, before the map. */}
               <div className="space-y-1 pt-0.5">
@@ -1947,6 +1943,7 @@ export default function CheckoutModal({
                   pinDropArmed={pinDropArmed}
                   onPinDropArmedChange={setPinDropArmed}
                 />
+                <PlaceDataAttribution />
               </div>
 
               {/* Selected Formatted Address Confirmation Badge */}
