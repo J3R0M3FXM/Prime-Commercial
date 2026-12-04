@@ -12,6 +12,48 @@ async function getTomTomKey() {
   return key;
 }
 
+async function getGeoapifyKey() {
+  const row = await db.select({ value: systemSettings.value }).from(systemSettings).where(eq(systemSettings.key, 'geoapify_api_key')).get();
+  const value = row?.value;
+  return typeof value === 'string' ? value.trim() : value && typeof value === 'object' ? String(value.apiKey || '').trim() : '';
+}
+
+async function hasOpenWebNinjaKey() {
+  const row = await db.select({ value: systemSettings.value }).from(systemSettings).where(eq(systemSettings.key, 'openwebninja_api_key')).get();
+  const value = row?.value;
+  return Boolean(typeof value === 'string' ? value.trim() : value && typeof value === 'object' ? String(value.apiKey || '').trim() : '');
+}
+
+// Geoapify is an optional coverage layer. Keep the key server-side and only
+// call it after the private Luzon index has no match.
+async function geoapifySuggestions(input) {
+  const text = String(input?.text || '').trim();
+  const key = await getGeoapifyKey();
+  if (!key || text.length < 3 || text.length > 240) return null;
+  const lat = Number(input?.lat); const lon = Number(input?.lon);
+  const biased = Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+  const params = { text, filter: 'countrycode:ph', limit: 8, lang: 'en', format: 'json', apiKey: key,
+    ...(input?.action === 'businessAutocomplete' ? { type: 'amenity' } : {}),
+    ...(biased ? { bias: `proximity:${lon},${lat}` } : {}) };
+  try {
+    const response = await fetch('https://api.geoapify.com/v1/geocode/autocomplete?' + qs(params));
+    if (!response.ok) return null;
+    const body = await response.json();
+    const rows = Array.isArray(body?.results) ? body.results : [];
+    const results = rows.map((item) => {
+      const latValue = Number(item.lat); const lonValue = Number(item.lon);
+      if (!Number.isFinite(latValue) || !Number.isFinite(lonValue) || latValue < 7 || latValue > 22 || lonValue < 116 || lonValue > 127) return null;
+      return { name: String(item.name || item.address_line1 || item.formatted || '').trim(), formatted: String(item.formatted || '').trim(),
+        address_line1: String(item.address_line1 || item.name || '').trim(), address_line2: String(item.address_line2 || '').trim(),
+        lat: latValue, lon: lonValue, place_id: String(item.place_id || ''), result_type: input?.action === 'businessAutocomplete' ? 'Business' : String(item.result_type || 'Address'),
+        building: String(item.housenumber || item.name || '').trim() || undefined, street: String(item.street || '').trim() || undefined,
+        city: String(item.city || item.municipality || '').trim() || undefined, state: String(item.state || '').trim() || undefined,
+        postcode: String(item.postcode || '').trim() || undefined, provider: 'Geoapify' };
+    }).filter((item) => item && item.formatted && item.name).slice(0, 8);
+    return results.length ? { results, attribution: '© OpenStreetMap contributors · Geoapify', attributionUrl: 'https://www.geoapify.com/attribution/' } : null;
+  } catch { return null; }
+}
+
 // Search the private Luzon index before consuming any third-party lookup quota.
 async function primePlacesSuggestions(input) {
   const text = String(input?.text || '').trim();
@@ -98,6 +140,7 @@ export default async function (input, ctx) {
   const isCustomer = /^[0-9]+$/.test(telegramId) && await db.select({ id: customers.id }).from(customers).where(eq(customers.tgUserId, telegramId)).get();
   if (!isCustomer && !(await isAdminUser(ctx))) throw new EndpointError('Open the Mini App with your Telegram account before looking up an address.', { code: 'AUTH_REQUIRED' });
   let action = String(input?.action || '');
+  let skipGeoapify = false;
   if (action === 'autocomplete' || action === 'businessAutocomplete') {
     const local = await primePlacesSuggestions(input);
     if (local) return local;
@@ -105,7 +148,18 @@ export default async function (input, ctx) {
   if (action === 'businessAutocomplete') {
     const results = await businessSuggestions(input, telegramId);
     if (results) return { results };
+    // Keep the existing business provider authoritative while configured; use
+    // Geoapify as a no-key/legacy-install fallback rather than double-spending
+    // credits when OpenWebNinja is throttled.
+    if (!(await hasOpenWebNinjaKey())) {
+      const geoapify = await geoapifySuggestions(input);
+      if (geoapify) return geoapify;
+    } else skipGeoapify = true;
     action = 'autocomplete';
+  }
+  if (action === 'autocomplete' && !skipGeoapify) {
+    const geoapify = await geoapifySuggestions(input);
+    if (geoapify) return geoapify;
   }
   const key = await getTomTomKey(); let url;
   if (action === 'autocomplete' || action === 'validate') {
