@@ -20,12 +20,6 @@ async function getGeoapifyKey() {
   return typeof value === 'string' ? value.trim() : value && typeof value === 'object' ? String(value.apiKey || '').trim() : '';
 }
 
-async function hasOpenWebNinjaKey() {
-  const row = await db.select({ value: systemSettings.value }).from(systemSettings).where(eq(systemSettings.key, 'openwebninja_api_key')).get();
-  const value = row?.value;
-  return Boolean(typeof value === 'string' ? value.trim() : value && typeof value === 'object' ? String(value.apiKey || '').trim() : '');
-}
-
 // Geoapify is an optional coverage layer. Keep the key server-side and only
 // call it after the private Luzon index has no match.
 async function geoapifySuggestions(input) {
@@ -146,24 +140,20 @@ export default async function (input, ctx) {
   const isCustomer = /^[0-9]+$/.test(telegramId) && await db.select({ id: customers.id }).from(customers).where(eq(customers.tgUserId, telegramId)).get();
   if (!isCustomer && !(await isAdminUser(ctx))) throw new EndpointError('Open the Mini App with your Telegram account before looking up an address.', { code: 'AUTH_REQUIRED' });
   let action = String(input?.action || '');
-  let skipGeoapify = false;
   if (action === 'autocomplete' || action === 'businessAutocomplete') {
     const local = await primePlacesSuggestions(input);
     if (local) return local;
   }
   if (action === 'businessAutocomplete') {
+    // Prefer the new Geoapify business layer so business searches use the
+    // current address coverage. Keep OpenWebNinja as a compatibility fallback.
+    const geoapify = await geoapifySuggestions(input);
+    if (geoapify) return geoapify;
     const results = await businessSuggestions(input, telegramId);
     if (results) return { results };
-    // Keep the existing business provider authoritative while configured; use
-    // Geoapify as a no-key/legacy-install fallback rather than double-spending
-    // credits when OpenWebNinja is throttled.
-    if (!(await hasOpenWebNinjaKey())) {
-      const geoapify = await geoapifySuggestions(input);
-      if (geoapify) return geoapify;
-    } else skipGeoapify = true;
     action = 'autocomplete';
   }
-  if (action === 'autocomplete' && !skipGeoapify) {
+  if (action === 'autocomplete') {
     const geoapify = await geoapifySuggestions(input);
     if (geoapify) return geoapify;
   }
