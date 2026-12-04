@@ -118,6 +118,19 @@ export function formatCourierName(name: string): string {
   return name.toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
+// Business providers sometimes return an all-lowercase or all-uppercase
+// display string. Keep mixed-case provider text intact, but normalize those
+// two noisy cases for the checkout address and suggestion list.
+export function formatAddressDisplay(value: unknown): string {
+  const text = String(value ?? "").trim();
+  if (!text || (/[a-z]/.test(text) && /[A-Z]/.test(text))) return text;
+  const abbreviations: Record<string, string> = { sm: "SM", qc: "QC", ph: "PH", ncr: "NCR", lrt: "LRT", mrt: "MRT", bgc: "BGC", st: "St", ave: "Ave", rd: "Rd", brgy: "Brgy", blk: "Blk", lot: "Lot", km: "Km" };
+  return text.toLocaleLowerCase("en-PH").replace(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu, (word) => {
+    const lower = word.toLocaleLowerCase("en-PH");
+    return abbreviations[lower] || word.charAt(0).toLocaleUpperCase("en-PH") + word.slice(1);
+  });
+}
+
 export function selectorTileClass(selected: boolean, disabled = false) {
   return `group w-full aspect-[2/1] rounded-lg border-0 transition-all flex items-center justify-center p-0 relative overflow-hidden shadow-sm hover:shadow-md select-none ${disabled ? "bg-slate-100 cursor-not-allowed opacity-60" : selected ? "bg-slate-50 shadow-md ring-2 ring-slate-900" : "bg-white"}`;
 }
@@ -811,7 +824,7 @@ export default function CheckoutModal({
     addressSearchSequence.current++;
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     setIsSearchingAddress(false);
-    const formatted = item.formatted || `${item.name || ""}, ${item.city || item.county || ""}, ${item.country || "Philippines"}`.replace(/^, /, "");
+    const formatted = formatAddressDisplay(item.formatted || `${item.name || ""}, ${item.city || item.county || ""}, ${item.country || "Philippines"}`.replace(/^, /, ""));
     setSelectedAddress(formatted);
     setAddressSearch(formatted);
     setAddressSuggestions([]);
@@ -1864,10 +1877,10 @@ export default function CheckoutModal({
                         <MapPin className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-bold text-gray-900 truncate">
-                            {item.name || item.address_line1 || item.formatted}
+                            {formatAddressDisplay(item.name || item.address_line1 || item.formatted)}
                           </p>
                           <p className="text-[11px] text-gray-500 truncate font-mono">
-                            {item.address_line2 || item.formatted}
+                            {formatAddressDisplay(item.address_line2 || item.formatted)}
                           </p>
                         </div>
                       </button>
