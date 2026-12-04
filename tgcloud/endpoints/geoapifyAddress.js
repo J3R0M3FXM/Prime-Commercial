@@ -13,6 +13,8 @@ async function getTomTomKey() {
 }
 
 async function getGeoapifyKey() {
+  const environmentKey = typeof process !== 'undefined' && process.env ? String(process.env.GEOAPIFY_API_KEY || '').trim() : '';
+  if (environmentKey) return environmentKey;
   const row = await db.select({ value: systemSettings.value }).from(systemSettings).where(eq(systemSettings.key, 'geoapify_api_key')).get();
   const value = row?.value;
   return typeof value === 'string' ? value.trim() : value && typeof value === 'object' ? String(value.apiKey || '').trim() : '';
