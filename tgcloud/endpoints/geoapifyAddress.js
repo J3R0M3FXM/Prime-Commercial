@@ -41,7 +41,11 @@ async function geoapifySuggestions(input) {
     const response = await fetch('https://api.geoapify.com/v1/geocode/autocomplete?' + qs(params));
     if (!response.ok) return null;
     const body = await response.json();
-    const rows = Array.isArray(body?.results) ? body.results : [];
+    const rows = Array.isArray(body?.results) ? body.results : Array.isArray(body?.features) ? body.features.map((feature) => {
+      const properties = feature?.properties && typeof feature.properties === 'object' ? feature.properties : {};
+      const coordinates = Array.isArray(feature?.geometry?.coordinates) ? feature.geometry.coordinates : [];
+      return { ...properties, lon: properties.lon ?? coordinates[0], lat: properties.lat ?? coordinates[1] };
+    }) : [];
     const results = rows.map((item) => {
       const latValue = Number(item.lat); const lonValue = Number(item.lon);
       if (!Number.isFinite(latValue) || !Number.isFinite(lonValue) || latValue < 7 || latValue > 22 || lonValue < 116 || lonValue > 127) return null;
