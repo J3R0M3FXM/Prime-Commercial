@@ -54,6 +54,29 @@ async function geoapifySuggestions(input) {
   } catch { return null; }
 }
 
+// This publishable key can only access the public OSM address dataset under RLS.
+async function luzonDatabaseSuggestions(input) {
+  const text = String(input?.text || '').trim();
+  if (text.length < 3 || text.length > 240) return null;
+  try {
+    const response = await fetch('https://egfneccdwepontsnfmzb.supabase.co/rest/v1/rpc/search_luzon_places', {
+      method: 'POST', headers: { apikey: 'sb_publishable_z3cPVjFatmXLR-vm8D_4bg_o6Kbaw29', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query_text: text, result_limit: 20 }),
+    });
+    if (!response.ok) return null;
+    const rows = await response.json();
+    if (!Array.isArray(rows)) return null;
+    const results = rows.filter(row => row && typeof row.formatted === 'string' && row.formatted.trim())
+      .filter(row => input.action !== 'businessAutocomplete' || ['business', 'poi'].includes(row.kind))
+      .slice(0, 8).map(row => ({ name: row.name, formatted: row.formatted,
+        address_line1: row.name, address_line2: [row.city, row.province, row.region, 'Philippines'].filter(Boolean).join(', '),
+        lat: row.latitude == null ? null : Number(row.latitude), lon: row.longitude == null ? null : Number(row.longitude), city: row.city, state: row.province,
+        place_id: row.id, result_type: row.kind === 'business' ? 'Business' : 'Address', provider: 'PRIME Places',
+        source: 'Supabase Luzon Database', osm_url: row.osm_url }));
+    return results.length ? { results, attribution: '© OpenStreetMap contributors', attributionUrl: 'https://www.openstreetmap.org/copyright' } : null;
+  } catch { return null; }
+}
+
 // Search the private Luzon index before consuming any third-party lookup quota.
 async function primePlacesSuggestions(input) {
   const text = String(input?.text || '').trim();
@@ -141,6 +164,8 @@ export default async function (input, ctx) {
   if (!isCustomer && !(await isAdminUser(ctx))) throw new EndpointError('Open the Mini App with your Telegram account before looking up an address.', { code: 'AUTH_REQUIRED' });
   let action = String(input?.action || '');
   if (action === 'autocomplete' || action === 'businessAutocomplete') {
+    const database = await luzonDatabaseSuggestions(input);
+    if (database) return database;
     const local = await primePlacesSuggestions(input);
     if (local) return local;
   }

@@ -10,7 +10,8 @@ const db={
  async get(sql,p={}){return sqlite.prepare(sql).get(p);},
 };
 const business={type:'place',country:'PH',main_text:'Test Company',description:'Test Company, Manila',secondary_text:'Manila',latitude:14.59,longitude:120.98,place_id:'place'};
-const fetch=async(url,options)=>{
+let databaseRows=[];
+const fetch=async(url,options)=>{if(url.includes('supabase.co/rest/v1/rpc/search_luzon_places'))return {ok:true,json:async()=>databaseRows};
  if(url.startsWith('https://api.geoapify.com/')){geoapifyCalls++;const u=new URL(url);assert.equal(u.searchParams.get('apiKey'),'geoapify-test-key');return {ok:true,json:async()=>({results:[{name:'Geo Company',formatted:'Geo Company, Manila',lat:14.59,lon:120.98,place_id:'geo-place'}]})};}
  if(url.startsWith('https://api.openwebninja.com/')){
   providerCalls++;const u=new URL(url);assert.equal(u.pathname,'/local-business-data/autocomplete');assert.equal(u.searchParams.get('region'),'ph');assert.equal(u.searchParams.get('coordinates'),'14.59,120.98');assert.equal(u.searchParams.has('apiKey'),false);assert.equal(options.headers['X-API-Key'],'private-test-key');

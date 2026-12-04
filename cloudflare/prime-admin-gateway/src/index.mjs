@@ -157,6 +157,7 @@ async function nativeDeliveryQuote(env,identity,input) {
 
 async function nativeAddressSearch(env, identity, input) {
   const action = String(input.action || 'autocomplete');
+  if (['autocomplete', 'businessAutocomplete'].includes(action)) return liveCall(env, identity, 'geoapifyAddress', input);
   if (!['autocomplete', 'validate', 'reverse'].includes(action)) throw new Error('Unsupported address lookup action.');
   const text = String(input.text || input.address || '').trim();
   const lat = Number(input.lat), lon = Number(input.lon);
