@@ -21,7 +21,7 @@ const {pathToModule}=await import(pathToFileURL(path.join(cliRoot,'src/core/snap
 const token=process.env.TGCLOUD_TOKEN||JSON.parse(fs.readFileSync('.tgcloud/credentials','utf8')).token;
 const sources=Object.fromEntries(scanFiles().map(file=>[pathToModule(file),readWd(file)]));
 try {
- const result=await runFunction(token,'endpoints/paypalCheckout',sources,{action:'configure',clientId,secret,environment:mode},{initData:{user:{id:1085949511}}});
+ const result=await runFunction(token,'endpoints/createPaymentSession',sources,{provider:'paypal',action:'configure',clientId,secret,environment:mode},{initData:{user:{id:1085949511}}});
  console.log(JSON.stringify(result.result));
 } catch(error) {
  // Management errors can carry request data; output only a fixed safe code.

@@ -1,9 +1,8 @@
 import { db, EndpointError } from 'sdk';
 import { asc, eq, and } from 'sdk/db';
 import { paymentMethods } from '../schema.js';
-import { requireAdmin } from '../lib/auth.js';
-import { isCheckoutPaymentType } from '../lib/checkout-payment-types.js';
-import { paypalConfig } from '../lib/paypal.js';
+import { requireAdmin, isCheckoutPaymentType } from '../lib/auth.js';
+import { paypalConfig } from './createPaymentSession.js';
 
 const knownPaymentTypes = new Set(['manual_transfer', 'qr_code', 'secured_payment_link', 'api', 'crypto', 'paypal']);
 const stringFields = new Set(['name', 'logo', 'paymentType', 'qrCodeImage', 'webhookUrl', 'publicKey', 'secretKey', 'walletAddress', 'accountName', 'accountNumber']);
@@ -78,7 +77,7 @@ export default async function (input, ctx) {
   if (action === 'create') {
     if (input.paymentType === 'paypal') throw new EndpointError('Connect PayPal credentials before adding its checkout method.', { code: 'PAYPAL_CONFIGURATION_REQUIRED' });
     const values = normalize(input, true);
-    if (!isCheckoutPaymentType(values.paymentType)) throw new EndpointError('This payment type has no supported checkout flow.', { code: 'PAYMENT_TYPE_UNAVAILABLE' });
+    if (!isCheckoutPaymentType(values.paymentType) && values.paymentType !== 'paypal') throw new EndpointError('This payment type has no supported checkout flow.', { code: 'PAYMENT_TYPE_UNAVAILABLE' });
     values.createdAt = new Date();
     const [created] = await db.insert(paymentMethods).values(values).returning().run();
     return { success: true, paymentMethod: publicAdminView(created) };
@@ -94,7 +93,7 @@ export default async function (input, ctx) {
       if (input.id !== 'paypal-checkout' || (await paypalConfig()).environment !== 'live')
         throw new EndpointError('Connect live PayPal credentials before activating checkout.', { code: 'PAYPAL_CONFIGURATION_REQUIRED' });
     }
-    if (!isCheckoutPaymentType(effectiveType)) {
+    if (!isCheckoutPaymentType(effectiveType) && effectiveType !== 'paypal') {
       if (values.isActive === true) throw new EndpointError('This payment type cannot be activated.', { code: 'PAYMENT_TYPE_UNAVAILABLE' });
       // Preserve legacy credentials, but never leave an unsupported method active.
       values.isActive = false;

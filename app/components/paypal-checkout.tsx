@@ -9,7 +9,7 @@ export default function PayPalCheckout({orderId,onPaid}:{orderId:string;onPaid?:
   const verify=async()=>{
     if(running.current||!started.current)return;
     running.current=true;
-    try {const result=await callServerless<any>('paypalCheckout',{action:'verify',orderId},45_000);if(result.paid){started.current=false;setPaid(true);completed.current?.(result);}}
+    try {const result=await callServerless<any>('createPaymentSession',{provider:'paypal',action:'verify',orderId},45_000);if(result.paid){started.current=false;setPaid(true);completed.current?.(result);}}
     catch(err:any){setError(err?.message||'Payment verification is unavailable. Retry before paying again.');}
     finally{running.current=false;}
   };
@@ -25,7 +25,7 @@ export default function PayPalCheckout({orderId,onPaid}:{orderId:string;onPaid?:
     if(busy)return;
     setBusy(true);setError('');
     try {
-      const result=await callServerless<any>('paypalCheckout',{action:'create',orderId},45_000);
+      const result=await callServerless<any>('createPaymentSession',{provider:'paypal',action:'create',orderId},45_000);
       setApprovalUrl(result.approvalUrl);
       const tg=(window as any).Telegram?.WebApp;
       if(tg?.openLink)tg.openLink(result.approvalUrl);else window.open(result.approvalUrl,'_blank','noopener,noreferrer');

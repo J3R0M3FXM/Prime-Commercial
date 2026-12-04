@@ -1,6 +1,6 @@
 // Compatibility collector for background alerts when no Telegram runtime grant
 // is active. Interactive RPC never invokes this administrative transport.
-const SOURCE = `import paypal from './paypalCheckout.js';
+const SOURCE = `import paypal from './createPaymentSession.js';
 import orders from './manageOrders.js';
 import support from './manageSupportTickets.js';
 import warehouses from './manageWarehouses.js';
@@ -11,7 +11,7 @@ import {systemSettings} from '../schema.js';
 import {requireAdmin} from '../lib/auth.js';
 export default async function(input,ctx){
  await requireAdmin(ctx);
- try{await paypal({action:'reconcile'},ctx);}catch{}
+ try{await paypal({provider:'paypal',action:'reconcile'},ctx);}catch{}
  const results=await Promise.allSettled([orders({action:'list'},ctx),support({action:'list'},ctx)]);
  const row=await db.select({value:systemSettings.value}).from(systemSettings).where(eq(systemSettings.key,'tomtom_api_key')).get();
  const value=row?.value;

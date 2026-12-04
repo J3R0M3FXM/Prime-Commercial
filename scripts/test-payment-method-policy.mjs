@@ -3,9 +3,7 @@ import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 class EndpointError extends Error {constructor(message,options){super(message);this.code=options?.code;}}
 const compile=(file,deps,names)=>new Function(...Object.keys(deps),readFileSync(file,'utf8').replace(/^import[^\n]*\n/gm,'').replace('export default async function','async function handler').replaceAll('export ','')+';return {'+names.join(',')+'};')(...Object.values(deps));
-const {isCheckoutPaymentType:supportsReceiptCheckout}=compile('tgcloud/lib/auth.js',{db:{},EndpointError,eq(){},systemSettings:{}},['isCheckoutPaymentType']);
-const {isCheckoutPaymentType}=compile('tgcloud/lib/checkout-payment-types.js',{supportsReceiptCheckout},['isCheckoutPaymentType']);
-assert.equal(isCheckoutPaymentType('paypal'),true);
+const {isCheckoutPaymentType}=compile('tgcloud/lib/auth.js',{db:{},EndpointError,eq(){},systemSettings:{}},['isCheckoutPaymentType']);
 const database=new DatabaseSync(':memory:');database.exec('CREATE TABLE methods(id TEXT PRIMARY KEY,payload TEXT NOT NULL)');
 const put=row=>database.prepare('INSERT OR REPLACE INTO methods VALUES(?,?)').run(row.id,JSON.stringify(row));
 const get=id=>{const row=database.prepare('SELECT payload FROM methods WHERE id=?').get(id);return row?JSON.parse(row.payload):undefined;};
