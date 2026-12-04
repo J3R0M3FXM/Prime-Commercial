@@ -1,4 +1,5 @@
-import { requireStoreOpen, isCheckoutPaymentType } from '../lib/auth.js';
+import { requireStoreOpen } from '../lib/auth.js';
+import { isCheckoutPaymentType } from '../lib/checkout-payment-types.js';
 import { db, EndpointError } from 'sdk';
 import { customers, paymentMethods } from '../schema.js';
 import { eq } from 'sdk/db';
@@ -41,6 +42,7 @@ export default async function (input, ctx) {
   if (!request || !paymentMethodId || !/^[A-Za-z0-9_-]{16,128}$/.test(operationKey)) throw new EndpointError('Checkout details and a valid payment retry key are required.', { code: 'INVALID_INPUT' });
   const method = await db.select().from(paymentMethods).where(eq(paymentMethods.id, paymentMethodId)).get();
   if (!method || !method.isActive || !isCheckoutPaymentType(method.paymentType)) throw new EndpointError('Choose an active payment method.', { code: 'PAYMENT_METHOD_UNAVAILABLE' });
+  const initialStatus = method.id === 'paypal-checkout' && method.paymentType === 'paypal' ? 'paypal_pending' : 'awaiting_proof';
   const now = Math.floor(Date.now() / 1000);
   const previousOperation = await db.get(`SELECT status FROM checkout_operations
     WHERE customer_id=:customer_id AND request_key=:request_key`, {
@@ -63,15 +65,15 @@ export default async function (input, ctx) {
     : existing && (existing.status === 'consumed' || Number(existing.expiresAt) <= now) ? 'payment-session-' + globalThis.crypto.randomUUID() : baseSessionId;
   const expiresAt = now + 60 * 60;
   await db.run(`INSERT INTO payment_sessions (id,customer_id,request_snapshot,payment_method_id,status,expires_at,created_at,updated_at,operation_key)
-    VALUES (:id,:customer_id,json(:request),:method,'awaiting_proof',:expires_at,unixepoch(),unixepoch(),:operation_key)
+    VALUES (:id,:customer_id,json(:request),:method,:initial_status,:expires_at,unixepoch(),unixepoch(),:operation_key)
     ON CONFLICT(id) DO UPDATE SET
       proof_data=CASE WHEN payment_sessions.request_snapshot=excluded.request_snapshot AND payment_sessions.payment_method_id=excluded.payment_method_id THEN payment_sessions.proof_data ELSE NULL END,
       proof_content_type=CASE WHEN payment_sessions.request_snapshot=excluded.request_snapshot AND payment_sessions.payment_method_id=excluded.payment_method_id THEN payment_sessions.proof_content_type ELSE NULL END,
       proof_ocr_analysis=CASE WHEN payment_sessions.request_snapshot=excluded.request_snapshot AND payment_sessions.payment_method_id=excluded.payment_method_id THEN payment_sessions.proof_ocr_analysis ELSE NULL END,
-      status=CASE WHEN payment_sessions.request_snapshot=excluded.request_snapshot AND payment_sessions.payment_method_id=excluded.payment_method_id THEN payment_sessions.status ELSE 'awaiting_proof' END,
+      status=CASE WHEN payment_sessions.request_snapshot=excluded.request_snapshot AND payment_sessions.payment_method_id=excluded.payment_method_id THEN payment_sessions.status ELSE excluded.status END,
       request_snapshot=excluded.request_snapshot, payment_method_id=excluded.payment_method_id, expires_at=excluded.expires_at, operation_key=excluded.operation_key, updated_at=unixepoch()
     WHERE payment_sessions.customer_id=:customer_id AND payment_sessions.status <> 'consumed'`, {
-    ':id': sessionId, ':customer_id': String(customer.id), ':request': JSON.stringify(request), ':method': paymentMethodId, ':expires_at': expiresAt, ':operation_key': sessionOperationKey,
+    ':initial_status': initialStatus, ':id': sessionId, ':customer_id': String(customer.id), ':request': JSON.stringify(request), ':method': paymentMethodId, ':expires_at': expiresAt, ':operation_key': sessionOperationKey,
   });
   const saved = await db.get('SELECT customer_id AS customerId, status, expires_at AS expiresAt, operation_key AS operationKey FROM payment_sessions WHERE id=:id', { ':id': sessionId });
   if (!saved || String(saved.customerId) !== String(customer.id) || saved.status === 'consumed' || saved.operationKey !== sessionOperationKey) {

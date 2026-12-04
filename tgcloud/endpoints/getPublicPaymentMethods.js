@@ -1,6 +1,6 @@
 import { db } from 'sdk';
 import { asc, eq } from 'sdk/db';
-import { isCheckoutPaymentType } from '../lib/auth.js';
+import { isCheckoutPaymentType } from '../lib/checkout-payment-types.js';
 import { paymentMethods } from '../schema.js';
 
 /**
@@ -27,7 +27,7 @@ export default async function () {
     .orderBy(asc(paymentMethods.sortOrder))
     .all();
 
-  return rows.filter(row => isCheckoutPaymentType(row.paymentType)).map((row) => ({
+  return rows.filter(row => isCheckoutPaymentType(row.paymentType) && (row.paymentType !== 'paypal' || row.id === 'paypal-checkout')).map((row) => ({
     ...row,
     paymentLinkUrl: row.paymentType === 'secured_payment_link' ? String(row.publicKey || '') : '',
   }));

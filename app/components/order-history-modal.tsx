@@ -1,4 +1,5 @@
 "use client";
+import PayPalCheckout from "./paypal-checkout";
 
 import { callServerless, resolveTelegramMedia, uploadPaymentReceiptDataUrl } from "@/lib/telegram-serverless-client";
 
@@ -133,7 +134,7 @@ function getPaymentDeadlineMs(order: any): number | null {
 }
 
 function canUploadPaymentProof(order: any): boolean {
-  if (!order) return false;
+  if (!order || (order.paymentMethodId || order.payment_method_id) === "paypal-checkout") return false;
   if(order.workflow?.canResubmit)return Number(order.workflow.resubmitExpiresAt)>Date.now();
   if (String(order.status || '').toLowerCase() !== 'pending') return false;
   if (String(order.paymentStatus || order.payment_status || '').toLowerCase() !== 'unpaid') return false;
@@ -1158,10 +1159,11 @@ export default function OrderHistoryModal({
                     )}
                   </section>
                 )}
-                <div className="border border-gray-200 rounded-xl p-4 bg-white space-y-3">
+                {(selectedOrder.paymentMethodId || selectedOrder.payment_method_id) === "paypal-checkout" && String(selectedOrder.paymentStatus).toLowerCase() !== "paid" && Number(selectedOrder.payableNow)>0 && <PayPalCheckout key={selectedOrder.id} orderId={selectedOrder.id} onPaid={result=>setOrders(current=>current.map(order=>order.id===selectedOrder.id?{...order,paymentStatus:"Paid",status:result.orderStatus}:order))} />}
+                {(selectedOrder.paymentMethodId || selectedOrder.payment_method_id) !== "paypal-checkout" && (<div className="border border-gray-200 rounded-xl p-4 bg-white space-y-3">
                   {String(selectedOrder.status || "").toLowerCase() === "pending" && Number(selectedOrder.payableNow ?? 0) > 0 && getPaymentDeadlineMs(selectedOrder) !== null && (
                     <p className="text-[10px] font-mono text-amber-700">
-                      Payment proof deadline: {formatPaymentDeadline(selectedOrder)}
+                      {selectedOrder.paymentMethodId === "paypal-checkout" ? "Payment deadline: " : "Payment proof deadline: "}{formatPaymentDeadline(selectedOrder)}
                     </p>
                   )}
                   {(String(selectedOrder.status || "").toLowerCase() === "expired" || (String(selectedOrder.status || "").toLowerCase() === "pending" && !selectedOrder.paymentProofImage && getPaymentDeadlineMs(selectedOrder) !== null && getPaymentDeadlineMs(selectedOrder)! <= Date.now())) && (
@@ -1375,7 +1377,7 @@ export default function OrderHistoryModal({
                       </p>
                     </div>
                   ) : null}
-                </div>
+                </div>)}
               </div>
             )
           )}

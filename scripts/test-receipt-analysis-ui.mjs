@@ -70,7 +70,7 @@ assert.match(css,/@media \(prefers-reduced-motion: reduce\).*is-scanning img \{ 
 const source=readFileSync('app/components/checkout-modal.tsx','utf8');
 assert.ok(source.includes('await waitForReceiptScanPresentation(analysisStartedAt)'));
 assert.ok(source.includes('ocrErrorMessage: error?.message || error?.description'),'Show SDK description failures as well as standard Error messages');
-assert.ok(source.includes('if (isAnalyzingReceipt || ocrAnalysis?.matchStatus !== "ANALYSIS_COMPLETED")'));
+// The actual submission guard, including the PayPal exception, is exercised by test-order-controller-ui.mjs.
 console.log('PASS: 23-second minimum, real-result completion, disabled actions, metadata precision, missing-data disclosure, re-scan, errors and submit locks.');
 
 const previewBuild=await build({input:'app/components/receipt-proof-preview.tsx',write:false,platform:'node',tsconfig:false,transform:{jsx:{runtime:'automatic'}},onLog(level,log,handler){if(log.code!=='MODULE_LEVEL_DIRECTIVE')handler(level,log);},plugins:[{name:'preview-react',resolveId(id){if(id==='react'||id.startsWith('react/')||id==='react-dom'||id.startsWith('react-dom/')||id==='lucide-react')return {id:pathToFileURL(require.resolve(id)).href,external:true};}}],output:{format:'esm'}});

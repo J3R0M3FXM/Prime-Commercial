@@ -370,6 +370,7 @@ async function makeCanonicalSnapshot(request, customer, submittedAt) {
     fingerprintSnapshot: { ...request.fingerprint, ...fingerprint },
     referrer,
     paymentDeadlineAt: nowSeconds + 60 * 60,
+    paymentProvider: request.paymentProvider || '',
     paymentProofData: request.paymentProofData || '',
     paymentProofContentType: request.paymentProofContentType || '',
     paymentProofOcrAnalysis: request.paymentProofOcrAnalysis || null,
@@ -408,6 +409,8 @@ function orderResponse(snapshot, operationId) {
     receiverPhone: snapshot.customerPhone,
     deliveryAddress: snapshot.deliveryAddress,
     status: 'Pending',
+    paymentProvider: snapshot.paymentProvider || '',
+    paymentMethodId: snapshot.paymentMethodId || '',
     paymentStatus: snapshot.paymentProofData ? 'Pending Review' : 'Unpaid',
     paymentDeadlineAt: new Date(epochSeconds(snapshot.paymentDeadlineAt) * 1000).toISOString(),
     paymentProofSubmittedAt: null,
@@ -439,7 +442,7 @@ async function persistOrder(snapshot, operationId, customer) {
     status: 'Pending',
     payment_status: snapshot.paymentProofData ? 'Pending Review' : 'Unpaid',
     payment_method_id: snapshot.paymentMethodId || '',
-    payment_method_name: '',
+    payment_method_name: snapshot.paymentProvider === 'paypal' ? 'PayPal' : '',
     payment_proof_image: snapshot.paymentProofData ? 'inline-payment-proof:' + operationId : null,
     payment_proof_data: snapshot.paymentProofData || null,
     payment_proof_content_type: snapshot.paymentProofContentType || null,
@@ -598,7 +601,7 @@ async function processOperation(operation, request, customer) {
     };
     if (snapshot) snapshot.orderNumber = existingOrder.orderNumber || snapshot.orderNumber;
   } else if (!snapshot) {
-    if (!request.paymentSessionId || !request.paymentProofData || !request.paymentMethodId) {
+    if (!request.paymentSessionId || (!request.paymentProofData && request.paymentProvider !== 'paypal') || !request.paymentMethodId) {
       throw new EndpointError('Upload payment proof before submitting this order.', { code: 'PAYMENT_PROOF_REQUIRED' });
     }
     snapshot = await makeCanonicalSnapshot(request, customer, operation.createdAt);
@@ -608,7 +611,7 @@ async function processOperation(operation, request, customer) {
   }
 
   if (!existingOrder) {
-    if (!snapshot.paymentProofData || !snapshot.paymentMethodId) {
+    if ((!snapshot.paymentProofData && snapshot.paymentProvider !== 'paypal') || !snapshot.paymentMethodId) {
       throw new EndpointError('Upload payment proof before submitting this order.', { code: 'PAYMENT_PROOF_REQUIRED' });
     }
     if (Number(operation.expiresAt) <= Math.floor(Date.now() / 1000)) {
@@ -709,7 +712,9 @@ export default async function (input, ctx) {
       }
       if (request.paymentSessionId) {
         const session = paymentSession;
-        if (!session || session.status !== 'proof_uploaded' || !session.proofData || !session.paymentMethodId || Number(session.expiresAt) <= submittedAt)
+        const paypalMethod = session?.status === 'paypal_pending' && session.paymentMethodId === 'paypal-checkout'
+          ? await db.get("SELECT id FROM payment_methods WHERE id='paypal-checkout' AND payment_type='paypal' AND is_active=1") : null;
+        if (!session || (!paypalMethod && (session.status !== 'proof_uploaded' || !session.proofData)) || !session.paymentMethodId || Number(session.expiresAt) <= submittedAt)
           throw new EndpointError('Upload payment proof before submitting this order.', { code: 'PAYMENT_PROOF_REQUIRED' });
         // SQLite returns request_snapshot as JSON text through the raw db.get
         // path. Parse it before sanitizing; treating that string as an object
@@ -720,6 +725,7 @@ export default async function (input, ctx) {
         }
         request = { ...sanitizedRequest(sessionRequest), paymentSessionId: request.paymentSessionId,
           paymentMethodId: String(session.paymentMethodId || ''), paymentProofData: String(session.proofData || ''),
+          paymentProvider: paypalMethod ? 'paypal' : '',
           paymentProofContentType: String(session.proofContentType || ''), paymentProofOcrAnalysis: session.proofOcrAnalysis || null };
       }
       operation = await beginCheckoutOperation({ customerId: customer.id, requestKey,
@@ -773,7 +779,7 @@ export default async function (input, ctx) {
       })] : []),
       notifyAdminOrderCreated({ ...response, source: 'shopfront' }),
     ]);
-    if (request.paymentSessionId) await db.run(`UPDATE payment_sessions SET status='consumed', consumed_at=unixepoch(), updated_at=unixepoch() WHERE id=:id AND status='proof_uploaded'`, { ':id': request.paymentSessionId });
+    if (request.paymentSessionId) await db.run(`UPDATE payment_sessions SET status='consumed', consumed_at=unixepoch(), updated_at=unixepoch() WHERE id=:id AND status IN ('proof_uploaded','paypal_pending')`, { ':id': request.paymentSessionId });
     return response;
   } catch (error) {
     // If order persistence may have committed, leave all claims intact for retry recovery.

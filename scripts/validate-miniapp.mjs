@@ -120,6 +120,7 @@ run('node', ['scripts/test-shopfront-queue.mjs'], 'shopfront queue ownership and
 run('node', ['scripts/test-shopfront-payment-link.mjs'], 'shopfront secure payment link');
 run('node', ['scripts/test-payment-method-policy-ui.mjs'], 'supported payment editor and legacy presentation');
 run('node', ['scripts/test-payment-method-policy.mjs'], 'server-enforced supported payment methods');
+run('node', ['scripts/test-paypal-checkout.mjs'], 'PayPal server verification and payment idempotency');
 run('node', ['scripts/test-payment-method-links.mjs'], 'Admin payment link runtime and persistence');
 run('node', ['scripts/test-order-delivery-payment.mjs'], 'saved delivery-payment timing in history');
 run('node', ['scripts/test-order-history-dates.mjs'], 'customer order history dates and ordering');

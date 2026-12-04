@@ -1,4 +1,5 @@
 "use client";
+import PayPalCheckout from "./paypal-checkout";
 import PlaceDataAttribution from './place-data-attribution';
 import { calculateFeeReward } from "@/lib/promos";
 
@@ -554,7 +555,7 @@ export default function CheckoutModal({
         setPaymentMethodsLoadError(false);
         const data = await callServerless<any[]>("getPublicPaymentMethods", {}, 30_000);
         if (!Array.isArray(data)) throw new Error("Payment methods response was invalid.");
-        const receiptTypes = new Set(["qr_code", "manual_transfer", "crypto", "secured_payment_link", "api", "webhook"]);
+        const receiptTypes = new Set(["paypal", "qr_code", "manual_transfer", "crypto", "secured_payment_link", "api", "webhook"]);
         if (!active) return;
         const activeMethods = data.filter((method) =>
           receiptTypes.has(String(method?.paymentType || method?.type || "").toLowerCase()) && method?.isActive !== false
@@ -1457,11 +1458,11 @@ export default function CheckoutModal({
       return;
     }
     const normalizedDeliveryPaymentMethod = String(deliveryPaymentMethod || "").trim().toLowerCase();
-    if (hasTelegramServerlessBridge() && (!selectedPaymentMethod?.id || !uploadedProofImage)) {
+    if (hasTelegramServerlessBridge() && (!selectedPaymentMethod?.id || (selectedPaymentMethod.paymentType !== "paypal" && !uploadedProofImage))) {
       setSubmitError("Choose a payment method and upload your payment proof before submitting the order.");
       return;
     }
-    if (isAnalyzingReceipt || ocrAnalysis?.matchStatus !== "ANALYSIS_COMPLETED") {
+    if (selectedPaymentMethod?.paymentType !== "paypal" && (isAnalyzingReceipt || ocrAnalysis?.matchStatus !== "ANALYSIS_COMPLETED")) {
       setSubmitError("Complete the receipt image analysis before submitting your order.");
       return;
     }
@@ -1611,7 +1612,7 @@ export default function CheckoutModal({
         activeOperationKey = operationKey;
         const paymentSession = await createPaymentSession(orderData, String(selectedPaymentMethod.id), operationKey);
         if (!paymentSession?.success || !paymentSession.paymentSessionId) throw new Error("We couldn't start the payment session. Please try again.");
-        await uploadPaymentProofDataUrl(uploadedProofImage, paymentSession.paymentSessionId, "image/jpeg", ocrAnalysis);
+        if (selectedPaymentMethod.paymentType !== "paypal") await uploadPaymentProofDataUrl(uploadedProofImage, paymentSession.paymentSessionId, "image/jpeg", ocrAnalysis);
         const effectiveKey = paymentSession.operationKey || operationKey;
         replacePendingServerlessCheckoutKey(String(tgCustomer.id),operationKey,effectiveKey);
         activeOperationKey=effectiveKey;
@@ -2335,7 +2336,7 @@ export default function CheckoutModal({
           {/* ================= STEP 5: PAYMENT & PROOF BEFORE SUBMISSION ================= */}
           {currentStep === 5 && (
             <section className="prime-checkout__payment-section space-y-3 border-t border-slate-200 pt-3">
-              <CheckoutPaymentReminder amount={payableNow} deliveryAmount={payableOnDelivery} payUponDelivery={deliveryPaymentMethod === "upon_delivery"} />
+              {selectedPaymentMethod?.paymentType !== "paypal" && <CheckoutPaymentReminder amount={payableNow} deliveryAmount={payableOnDelivery} payUponDelivery={deliveryPaymentMethod === "upon_delivery"} />}
 
               {isLoadingPaymentMethods ? (
                 <div className="p-8 text-center bg-gray-50 border border-gray-200 text-xs font-mono text-gray-500">
@@ -2391,7 +2392,7 @@ export default function CheckoutModal({
                                     if (type.includes("qr") && qr) {
                                       setZoomedPaymentMethod(method);
                                       setIsPaymentQrModalOpen(true);
-                                    } else setIsPaymentDetailsModalOpen(true);
+                                    } else if (type !== "paypal") setIsPaymentDetailsModalOpen(true);
                                   })(); }} aria-pressed={selected} className={selectorTileClass(selected)} title={method.name}>
                                     <CheckoutTileLogo reference={String(method.logo || "")} name={method.name} selected={selected} payment />
                                     {type.includes("qr") && <QrCode className="absolute bottom-1 right-1 h-3 w-3 text-slate-500" aria-hidden="true" />}
@@ -2416,9 +2417,9 @@ export default function CheckoutModal({
                     selection={<>
                       {selectedPaymentMethod && !isChoosingPaymentMethod && <div className="space-y-2">
                         <p className="text-xs font-mono text-slate-600">Selected: {selectedPaymentMethod.name}</p>
-                        <div className="grid grid-cols-2 gap-2" aria-label="Selected payment method actions">
+                        <div className={`grid ${selectedPaymentMethod.paymentType === "paypal" ? "grid-cols-1" : "grid-cols-2"} gap-2`} aria-label="Selected payment method actions">
                           <button type="button" disabled={isAnalyzingReceipt || isSubmittingProof} onClick={() => { setIsChoosingPaymentMethod(true); setCurrentPaymentPage(0); }} className="min-h-12 rounded-lg border border-slate-300 bg-white px-2 py-3 text-xs font-heading text-slate-800 disabled:opacity-50">Change Payment Method</button>
-                          <button type="button" disabled={isAnalyzingReceipt || isSubmittingProof} onClick={() => setIsReceiptModalOpen(true)} className="min-h-12 rounded-lg bg-slate-900 px-2 py-3 text-xs font-heading text-white disabled:opacity-50">{uploadedProofImage ? "Review Payment Receipt" : "Upload Payment Receipt"}</button>
+                          {selectedPaymentMethod.paymentType !== "paypal" && <button type="button" disabled={isAnalyzingReceipt || isSubmittingProof} onClick={() => setIsReceiptModalOpen(true)} className="min-h-12 rounded-lg bg-slate-900 px-2 py-3 text-xs font-heading text-white disabled:opacity-50">{uploadedProofImage ? "Review Payment Receipt" : "Upload Payment Receipt"}</button>}
                         </div>
                       </div>}
                     </>}
@@ -2431,7 +2432,8 @@ export default function CheckoutModal({
           {/* ================= STEP 6: ORDER CONFIRMATION ================= */}
           {currentStep === 6 && completedOrder && (
             <div className="py-2.5 px-1 space-y-3">
-              {/* Proof is already stored before this confirmation is reachable. */}
+              {completedOrder.paymentProvider === "paypal" && completedOrder.paymentStatus !== "Paid" && Number(completedOrder.payableNow)>0 && <PayPalCheckout key={completedOrder.id} orderId={completedOrder.id} onPaid={result=>setCompletedOrder((current:any)=>({...current,paymentStatus:"Paid",status:result.orderStatus}))} />}
+              {/* Confirmation follows the persisted order. */}
               {true ? (
                 <OrderSubmissionConfirmation order={completedOrder} position={confirmationQueue.position} createdAt={confirmationQueue.createdAt} wait={liveQueue?.averageReadyMinutes} onViewOrder={onViewOrder ? () => { onClose(); onViewOrder(completedOrder); } : undefined} onContinueShopping={() => { onClose(); onContinueShopping?.(); }} />
               ) : (
@@ -2986,14 +2988,14 @@ export default function CheckoutModal({
                     isConfirmingCodes ||
                     isLoadingCharges ||
                     Boolean(chargesLoadError) ||
-                    (!submissionKey && (isAnalyzingReceipt || ocrAnalysis?.matchStatus !== "ANALYSIS_COMPLETED" || !selectedPaymentMethod?.id || !uploadedProofImage))
+                    (!submissionKey && (!selectedPaymentMethod?.id || (selectedPaymentMethod.paymentType !== "paypal" && (isAnalyzingReceipt || ocrAnalysis?.matchStatus !== "ANALYSIS_COMPLETED" || !uploadedProofImage))))
                   }
                   className="prime-checkout__submit px-3.5 py-1.5 bg-slate-900 hover:bg-black text-white rounded-lg text-xs font-heading font-bold uppercase tracking-wider flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmittingOrder ? (
                     <span>Submitting...</span>
                   ) : (
-                    <span>{submissionKey ? "Recover Submitted Order" : "Submit Order"}</span>
+                    <span>{submissionKey ? "Recover Submitted Order" : selectedPaymentMethod?.paymentType === "paypal" ? "Continue to PayPal" : "Submit Order"}</span>
                   )}
                 </button>
               </div>

@@ -77,10 +77,11 @@ const checkout=readFileSync('app/components/checkout-modal.tsx','utf8'),tree=ts.
 let scanGuard;
 function visit(node){if(ts.isIfStatement(node)&&node.thenStatement.getText(tree).includes('Complete the receipt image analysis before submitting your order.'))scanGuard=node.expression;ts.forEachChild(node,visit);}visit(tree);
 assert.ok(scanGuard);
-const blocked=new Function('isAnalyzingReceipt','ocrError','ocrAnalysis','return ('+scanGuard.getText(tree)+');');
+const blocked=new Function('isAnalyzingReceipt','ocrError','ocrAnalysis','selectedPaymentMethod=null','return ('+scanGuard.getText(tree)+');');
 assert.equal(blocked(true,'',{}),true);assert.equal(blocked(false,'',null),true);
 assert.equal(blocked(false,'',{matchStatus:'FAILED'}),true,'Incomplete image analysis cannot enable submission');
 assert.equal(blocked(false,'Scan Unavailable',null),true,'A scan error requires a re-scan or replacement');
 assert.equal(blocked(false,'',{matchStatus:'ANALYSIS_COMPLETED',ocrStatus:'unavailable'}),false,'A completed image scan can proceed to manual review even if OCR has no result');
+assert.equal(blocked(false,'',null,{paymentType:'paypal'}),false,'PayPal capture verification replaces receipt scanning');
 await act(async()=>root.unmount());dom.window.close();
 console.log('Order controller UI: all status-specific locks, fulfillment placement, one-hour request, provider checks, tracking and approval actions passed.');
