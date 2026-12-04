@@ -1882,6 +1882,9 @@ export default function CheckoutModal({
                           <p className="text-[11px] text-gray-500 truncate font-mono">
                             {formatAddressDisplay(item.address_line2 || item.formatted)}
                           </p>
+                          <p className="text-[9px] uppercase tracking-wide text-gray-400 font-mono">
+                            Source: {item.provider || "Address provider"}
+                          </p>
                         </div>
                       </button>
                     ))}
