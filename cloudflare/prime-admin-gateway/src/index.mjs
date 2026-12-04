@@ -43,7 +43,6 @@ const LIVE_ENDPOINTS = new Set([
   'convertPointsToCredits',
   'createOrder',
   'createPaymentSession',
-  'paypalCheckout',
   'createPosOrder',
   'geoapifyAddress',
   'getActivePromos',
@@ -259,7 +258,7 @@ async function collectLiveAlerts(env) {
   const calls = ['manageOrders','manageSupportTickets'].map(name=>({name,input:{action:'list'}}));
   const fallback = connected ? null : await scheduledSnapshot(env,id);
   if (!connected && !fallback) return;
-  if(connected){try{await liveCall(env,{id},'paypalCheckout',{action:'reconcile'},true);}catch{console.warn('PayPal background verification deferred.');}}
+  if(connected){try{await liveCall(env,{id},'createPaymentSession',{provider:'paypal',action:'reconcile'},true);}catch{console.warn('PayPal background verification deferred.');}}
   const results = connected ? await liveCall(env,{id},'__nativeReadBatch',{calls},true) : fallback.results;
   for (const [index, kind] of [[0, 'order'], [1, 'support']]) {
     if (results[index]?.error) throw new Error(results[index].error);

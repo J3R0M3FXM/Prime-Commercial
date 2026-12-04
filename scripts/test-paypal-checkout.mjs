@@ -19,9 +19,9 @@ const fetch=async(url,options={})=>{
  if(cancelDuringLookup){cancelDuringLookup=false;sql.exec("UPDATE orders SET status='Cancelled' WHERE id='order'");}
  const copy=structuredClone(remote);if(mismatch)copy.purchase_units[0].amount.value='1.00';return {ok:true,json:async()=>copy};
 };
-const compile=(file,deps,names)=>new Function(...Object.keys(deps),readFileSync(file,'utf8').replace(/^import[\s\S]*?;\n/gm,'').replace(/export default async function(?: handlePayPal)?/,'async function handler').replaceAll('export ','')+';'+(names.includes('handler')?'const handlePayPal=handler;':'')+'return {'+names.join(',')+'};')(...Object.values(deps));
-const helpers=compile('tgcloud/lib/paypal.js',{db,EndpointError,fetch},['paypalConfig','paypalToken','paypalRequest','verifiedPayPalCapture']);
-const handler=compile('tgcloud/endpoints/paypalCheckout.js',{db,EndpointError,...helpers,requireAdmin:async ctx=>{if(!ctx.admin)throw new EndpointError('Admin required',{code:'ADMIN_REQUIRED'});}},['handler']).handler;
+const compile=(file,deps,names)=>new Function(...Object.keys(deps),readFileSync(file,'utf8').replace(/^import[\s\S]*?;\n/gm,'').replace(/export default async function/,'async function handler').replaceAll('export ','')+';'+'return {'+names.join(',')+'};')(...Object.values(deps));
+const helpers=compile('tgcloud/endpoints/createPaymentSession.js',{db,EndpointError,fetch},['paypalConfig','paypalToken','paypalRequest','verifiedPayPalCapture']);
+const handler=compile('tgcloud/endpoints/createPaymentSession.js',{db,EndpointError,fetch,requireAdmin:async ctx=>{if(!ctx.admin)throw new EndpointError('Admin required',{code:'ADMIN_REQUIRED'});}},['handlePayPal']).handlePayPal;
 const ctx={initData:{user:{id:123}}};
 await assert.rejects(handler({action:'configure',clientId:'x'.repeat(30),secret:'y'.repeat(30),environment:'sandbox'},ctx),{code:'ADMIN_REQUIRED'});
 await db.run('INSERT INTO system_settings VALUES(:key,:value,0)',{':key':'paypal_checkout_config',':value':JSON.stringify({clientId:'private-client',secret:'private-secret',environment:'sandbox'})});
@@ -60,12 +60,12 @@ const bundle=await build({input:'app/components/paypal-checkout.tsx',write:false
 const UI=(await import('data:text/javascript;base64,'+Buffer.from(bundle.output[0].code).toString('base64'))).default;
 const {act,createElement}=await import('react'),{createRoot}=await import('react-dom/client');const root=createRoot(document.getElementById('paypal-root'));
 await act(async()=>root.render(createElement(UI,{orderId:'order',onPaid:()=>uiConfirmed++})));
-await act(async()=>[...document.querySelectorAll('button')].find(x=>x.textContent==='Pay with PayPal').click());assert.deepEqual(opened,['https://www.paypal.com/checkoutnow?token=fixture']);assert.deepEqual(uiCalls.find(x=>x.action==='create'),{action:'create',orderId:'order'});
+await act(async()=>[...document.querySelectorAll('button')].find(x=>x.textContent==='Pay with PayPal').click());assert.deepEqual(opened,['https://www.paypal.com/checkoutnow?token=fixture']);assert.deepEqual(uiCalls.find(x=>x.action==='create'),{provider:'paypal',action:'create',orderId:'order'});
 uiPaid=true;await act(async()=>[...document.querySelectorAll('button')].find(x=>x.textContent==='Check Payment').click());assert.equal(uiConfirmed,1);assert.match(document.body.textContent,/PayPal payment verified/);await act(async()=>root.unmount());dom.window.close();delete globalThis.__paypalRpc;
 console.log('PASS: real PayPal control opens secure Telegram approval, sends no client amount, verifies return and displays confirmed payment.');
 sql.exec('CREATE TABLE checkout_operations(customer_id TEXT,request_key TEXT,status TEXT)');
 const sessionDb={...db,select(){let table;return {from(value){table=value;return this;},where(){return this;},async get(){return table==='customers'?{id:'customer',tgUserId:'123'}:{id:'paypal-checkout',isActive:true,paymentType:'paypal'};}};}};
-const sessionPolicy=compile('tgcloud/lib/checkout-payment-types.js',{supportsReceiptCheckout:()=>false},['isCheckoutPaymentType']);
+const sessionPolicy={isCheckoutPaymentType:()=>false};
 const createSession=compile('tgcloud/endpoints/createPaymentSession.js',{db:sessionDb,EndpointError,eq:()=>null,customers:'customers',paymentMethods:'payment_methods',requireStoreOpen:async()=>{},...sessionPolicy},['handler']).handler;
 const sessionInput={request:{items:[{productId:'sku',quantity:1}]},paymentMethodId:'paypal-checkout',operationKey:'session'.repeat(5)};
 const startedSession=await createSession(sessionInput,ctx);assert.equal(startedSession.status,'paypal_pending');assert.equal((await createSession(sessionInput,ctx)).paymentSessionId,startedSession.paymentSessionId);
