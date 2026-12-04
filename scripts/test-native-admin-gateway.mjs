@@ -36,6 +36,7 @@ globalThis.fetch = async (url, options = {}) => {
     calls.push(body);
     const result = value=>Response.json({ok:true,result:value});
     if(body.module==='endpoints/nativeReadBatch') return result(body.args.calls.map(call=>({data:call.name==='manageOrders'?{orders:[{id:'order-1',status:orderStatus,updatedAt:orderUpdatedAt}]}:{tickets:[]}})));
+    if (body.module === 'endpoints/geoapifyAddress') { if(tomtomFailure)return Response.json({ok:false,description:'Address provider failed'},{status:502});return result({results:[{name:'Session Road',lat:16.413,lon:120.597,provider:'PRIME Places'}]}); }
     if (body.module === 'endpoints/nativeRoutingConfig') return result({apiKey:'test-private-routing-key',warehouses:[{id:'origin',name:'Warehouse',latitude:16.4,longitude:120.59,isActive:true,isDefault:true}],couriers:[{id:'banded',name:'Courier',isActive:true,baseFare:10,timeBasedFeePerMinute:2,pricingBands:[{fromKm:0,toKm:5,ratePerKm:20},{fromKm:5,toKm:null,ratePerKm:15}]}]});
     if (throttlePosQuote && body.module === 'endpoints/createPosOrder' && body.args.action === 'quote') { throttlePosQuote = false; return Response.json({ ok: false, description: 'Too many requests: retry after 0' }, { status: 429 }); }
     if ((body.module === 'endpoints/manageOrders' && body.args.action === 'get' && throttledReads-- > 0) || (throttleWrites && body.module === 'endpoints/sendPosInvoice')) return Response.json({ ok: false, description: 'Too many requests: retry after 0' }, { status: 429 });
@@ -123,17 +124,17 @@ try {
   assert.equal(addressBody.data.results[0].lat,16.413);
   assert.doesNotMatch(JSON.stringify(addressBody),/test-private-routing-key/);
   await rpc({name:'geoapifyAddress',input:{action:'autocomplete',text:'Session Road Baguio'}});
-  assert.equal(calls.length,beforeAddress+1,'Repeated autocomplete uses TomTom directly after loading the saved key once');
+  assert.equal(calls.length,beforeAddress+2,'Warehouse autocomplete uses the same database-first endpoint as checkout');
   tomtomFailure=true;
   const failedAddress = await rpc({name:'geoapifyAddress',input:{action:'autocomplete',text:'Session Road'}});
   assert.equal(failedAddress.status,502,'Provider failures must not become a silent empty suggestion list');
-  assert.match((await failedAddress.json()).error,/TomTom/);
+  assert.match((await failedAddress.json()).error,/provider/);
   tomtomFailure=false;
   const beforeDelivery = calls.length;
   const delivery = await rpc({name:'createPosOrder',input:{action:'deliveryQuote',mode:'delivery',destination:{lat:16.413,lon:120.597}}});
   const deliveryBody = await delivery.json();
   assert.equal(deliveryBody.data.fee,145);
-  assert.equal(calls.length,beforeDelivery,'Delivery preview must bypass TGCloud management execution');
+  assert.equal(calls.length,beforeDelivery+1,'First delivery preview loads the private routing configuration once');
   assert.equal(roadCalls,1);
   await rpc({name:'createPosOrder',input:{action:'quote',mode:'delivery',destination:{lat:16.413,lon:120.597},nativeRoute:{distanceKm:99999}}});
   assert.equal(calls.at(-1).ctx.nativeRoute.distanceKm,6,'Only the server-fetched road route may enter the trusted context');

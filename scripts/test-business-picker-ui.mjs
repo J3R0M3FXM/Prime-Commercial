@@ -12,7 +12,7 @@ const fixture=`import React,{useState,useRef} from 'react';import {Search,MapPin
 export default function Fixture(){const [addressSearch,setAddressSearch]=useState(''),[addressSearchMode,setAddressSearchMode]=useState('address'),[addressSuggestions,setAddressSuggestions]=useState([]),[isSearchingAddress,setIsSearchingAddress]=useState(false),[coords,setCoords]=useState({lat:14.59,lon:120.98}),[selectedAddress,setSelectedAddress]=useState('');
 const searchDebounceRef=useRef(null),addressSearchSequence=useRef(0);const setAddressError=()=>{},setLocationNotice=()=>{},setHasSelectedAddress=()=>{},setAvailableCouriers=()=>{},setSelectedCourierId=()=>{},setDeliveryPaymentMethod=()=>{},setCalculatedDistance=()=>{},setEstimatedTravelMinutes=()=>{};
 const fetchCouriersForLocation=(lat,lon)=>globalThis.__pins.push({lat,lon});const callServerless=(...args)=>new Promise(resolve=>globalThis.__requests.push({args,resolve}));
-const calculatedDistance=3,estimatedTravelMinutes=12,trafficEstimateType='typical-traffic';
+const formatAddressDisplay=value=>String(value||'');const calculatedDistance=3,estimatedTravelMinutes=12,trafficEstimateType='typical-traffic';
 ${Object.values(functions).join('\n')}
 globalThis.__search=handleAddressSearch;return <>${boxes.sort((a,b)=>a.length-b.length)[0]}${estimates.sort((a,b)=>a.length-b.length)[0]}<output>{selectedAddress}</output></>;}`;
 const dom=new JSDOM('<div id="root"></div>',{url:'https://example.test'});for(const key of ['window','document','navigator','HTMLElement','Event'])Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true});
@@ -21,7 +21,7 @@ const bundle=await build({input:'fixture.tsx',write:false,platform:'node',tsconf
 const {default:Fixture}=await import('data:text/javascript;base64,'+Buffer.from(bundle.output[0].code).toString('base64'));
 const {act,createElement}=await import('react'),{createRoot}=await import('react-dom/client');const root=createRoot(document.getElementById('root'));
 await act(async()=>root.render(createElement(Fixture)));
-const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent.replace(/\s/g,'')===text.replace(/\s/g,'')),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent.replace(/Source:.*$/,'').replace(/\s/g,'')===text.replace(/\s/g,'')),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 await act(async()=>button('Business name').click());assert.equal(button('Business name').getAttribute('aria-pressed'),'true');
 await act(async()=>{globalThis.__search('SM Manila');await sleep(730);});let first=globalThis.__requests[0];assert.equal(first.args[1].action,'businessAutocomplete');
 await act(async()=>{globalThis.__search('Another Company');await sleep(730);});let second=globalThis.__requests[1];

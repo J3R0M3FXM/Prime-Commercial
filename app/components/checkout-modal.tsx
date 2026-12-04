@@ -831,7 +831,17 @@ export default function CheckoutModal({
     setAddressError("");
     setLocationNotice("");
     
-    if (item.lat && item.lon) {
+    if (item.lat == null || item.lon == null || !Number.isFinite(Number(item.lat)) || !Number.isFinite(Number(item.lon))) {
+      setHasSelectedAddress(false);
+      setAvailableCouriers([]);
+      setSelectedCourierId("");
+      setDeliveryPaymentMethod("");
+      setCalculatedDistance(0);
+      setEstimatedTravelMinutes(null);
+      setLocationNotice("Address found in PRIME Places. Confirm its exact location on the map to continue.");
+      return;
+    }
+    if (item.lat != null && item.lon != null) {
       const newCoords = { lat: item.lat, lon: item.lon };
       setCoords(newCoords);
       setHasSelectedAddress(true);
