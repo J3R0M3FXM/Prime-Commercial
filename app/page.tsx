@@ -219,15 +219,17 @@ export default function Shopfront() {
         const authData = await getTelegramServerlessSession();
 
         if (authData?.authenticated) {
+          const launchParam = String(telegramWebApp?.initDataUnsafe?.start_param || '').trim().toLowerCase();
+          const forceShopfront = launchParam === 'shop' || launchParam === 'shopfront';
+          setIsAdmin(Boolean(authData.isAdmin));
 
           // If connection is from authorized Telegram Admin
-          if (authData.isAdmin) {
+          if (authData.isAdmin && !forceShopfront) {
             setBootProgress(100);
             setRoutingToAdmin(true);
             if (typeof window !== 'undefined') {
               const hash = window.location.hash;
-              const startParam = String(telegramWebApp?.initDataUnsafe?.start_param || '');
-              const adminTarget = adminDestination(startParam,prefersPosLaunch(String(authData.tgUserId||authData.user?.id||'')));
+              const adminTarget = adminDestination(launchParam,prefersPosLaunch(String(authData.tgUserId||authData.user?.id||'')));
               router.replace(`${adminTarget}${hash ? hash : ''}`);
             }
             return;
@@ -242,7 +244,7 @@ export default function Shopfront() {
             const params = new URLSearchParams(window.location.search);
             const queryOrderId = params.get("openOrder");
             const telegramStartParam =
-              telegramWebApp?.initDataUnsafe?.start_param ||
+              launchParam ||
               params.get("tgWebAppStartParam") ||
               "";
 
