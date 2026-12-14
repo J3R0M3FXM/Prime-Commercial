@@ -1,4 +1,6 @@
 "use client";
+import PricingMatrixPanel from "./pricing-matrix-panel";
+import {announceCatalogUpdate} from "@/lib/catalog-revision";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ChevronDown, Edit2, Loader2, PackagePlus, Plus, RefreshCw, ShieldCheck, Trash2, X } from "lucide-react";
@@ -93,6 +95,20 @@ export default function TelegramServerlessCatalogPanel({ onBack, inventoryMode =
     setFormOpen(true);
   };
 
+  const applyMatrixPrices=async(next:Array<Record<string,any>>,ids:string[])=>{
+    if(!editingId){setVariants(next);return;}
+    const current=products.find(product=>product.id===editingId);if(!current)throw Error('Refresh the product before applying prices.');
+    const original=productVariants(current),variantPrices:Array<Record<string,any>>=[],newVariants:Array<Record<string,any>>=[];
+    for(const id of ids){const value=next.find(v=>String(v.id)===id),old=original.find(v=>String(v.id)===id);if(!value)throw Error('A selected variant is missing.');if(old)variantPrices.push({id,price:Number(value.price),expectedPrice:Number(old.price)});else{if(Number(value.stock)!==0)throw Error('Save new stock separately before applying matrix prices.');newVariants.push({id,name:value.name,price:Number(value.price)});}}
+    setSaving(true);setError('');setNotice('');
+    try{const result=await callServerless<{success:boolean;variantPrices:Array<{id:string;price:number}>}>('manageProducts',{action:'updateVariantPrices',id:editingId,variantPrices,newVariants},30000);
+      if(!result?.success)throw Error('The product-price save was not confirmed.');
+      const rows=await callServerless<CatalogProduct[]>('manageProducts',{action:'list'},30000);const saved=rows.find(row=>row.id===editingId);if(!saved)throw Error('The saved product could not be read back.');const actual=productVariants(saved);
+      if(ids.some(id=>{const expected=next.find(v=>String(v.id)===id),found=actual.find(v=>String(v.id)===id);return !found||Math.round(Number(found.price)*100)!==Math.round(Number(expected?.price)*100);}))throw Error('Saved prices do not match the matrix. Refresh and review the product.');
+      setProducts(rows);setVariants(actual.map(v=>({...v})));setForm(form=>({...form,price:String(saved.price),stock:String(saved.stock)}));setNotice('Prices saved and verified in the product catalogue.');announceCatalogUpdate();
+    }finally{setSaving(false);}
+  };
+
   const saveProduct = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
@@ -105,6 +121,7 @@ export default function TelegramServerlessCatalogPanel({ onBack, inventoryMode =
       const result = await callServerless<{ success?: boolean; product?: CatalogProduct }>("manageProducts", payload, 30_000);
       if (!result?.success || (!editingId && !result.product?.id)) throw new Error("The Serverless product save was not confirmed.");
       setNotice(editingId ? "Product updated." : "Product created.");
+      announceCatalogUpdate();
       resetForm();
       await loadProducts();
     } catch (err: any) {
@@ -252,6 +269,7 @@ export default function TelegramServerlessCatalogPanel({ onBack, inventoryMode =
           <header className="serverless-dialog__header"><div className="flex min-w-0 items-center gap-2"><PackagePlus className="h-4 w-4"/><h2 id="product-dialog-title">{editingId?"Edit Product":"Add Product"}</h2></div><button type="button" onClick={resetForm} disabled={saving||Boolean(uploadingTarget)} className="serverless-action" aria-label="Close"><X className="h-4 w-4"/></button></header>
           <form onSubmit={saveProduct} className="serverless-dialog__form">
             <div className="serverless-dialog__body space-y-2">
+              <PricingMatrixPanel variants={variants} disabled={saving||Boolean(uploadingTarget)} persisted={Boolean(editingId)} onApply={applyMatrixPrices}/>
               <div className="serverless-fields">
                 <label className="serverless-field">Product Name<input required maxLength={240} value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})}/></label>
                 <label className="serverless-field">Category<input value={form.category} onChange={(e)=>setForm({...form,category:e.target.value})}/></label>

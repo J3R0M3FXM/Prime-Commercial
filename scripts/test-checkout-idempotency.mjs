@@ -155,6 +155,23 @@ assert.equal(sqlite.prepare("SELECT received_transfer_balance r FROM customers W
 sqlite.prepare("UPDATE orders SET status='Cancelled' WHERE id=?").run(invoiceSale.id);
 assert.equal(sqlite.prepare("SELECT store_credits n FROM customers WHERE id='customer'").get().n,beforeInvoice.n,'Cancellation retries never refund twice');
 console.log('PASS: unpaid POS invoice status, canonical retry, configured tender, exact Store Credit return and cancellation idempotency.');
+const recipientLookup=load('tgcloud/endpoints/createPosOrder.js',['resolvePosTelegramRecipient'],{api:{getChat:async()=>{throw Error('Unknown private handle');}}}).resolvePosTelegramRecipient;
+assert.deepEqual(await recipientLookup('005555555555'),{userId:'5555555555',handle:''});
+assert.deepEqual(await recipientLookup('@BrandNewGuest'),{userId:'',handle:'@BrandNewGuest'});
+await assert.rejects(recipientLookup('0'),{code:'INVALID_TELEGRAM_ID'});
+sqlite.exec("INSERT INTO products(id,name,price,stock,is_active,bundle_config) VALUES('guest-invoice-product','Guest Invoice',10,20,1,'{}')");
+for(const recipient of ['5555555555','@BrandNewGuest','']){
+ const guest=await pos({mode:'store',customerName:'New Customer',telegramId:recipient,paymentMethodId:'gcash',paymentMethodName:'GCash',paymentState:'unpaid',items:[{productId:'guest-invoice-product',quantity:1}],operationKey:'guest-invoice-'+(recipient||'none').replace('@','')},{staff:999});
+ const record=sqlite.prepare('SELECT * FROM orders WHERE id=?').get(guest.id);assert.equal(record.payment_status,'Unpaid');assert.equal(record.customer_id,null);assert.equal(record.tg_user_id,recipient.startsWith('@')?'':recipient);
+}
+sqlite.prepare("INSERT INTO products(id,name,price,stock,is_active,bundle_config) VALUES('matrix-test','Matrix Product',500,7,1,?)").run(JSON.stringify({variants:[{id:'small',name:'0.10 g',price:500,stock:7,imageUrl:'tgmedia:keep'}]}));
+const priceWriter=load('tgcloud/lib/product-price-update.js',['updateVariantPrices']);
+await priceWriter.updateVariantPrices({id:'matrix-test',variantPrices:[{id:'small',price:949,expectedPrice:500}]});
+const quotedAfter=await pricing.pricePosSale({mode:'store',items:[{productId:'matrix-test',variantId:'small',quantity:1}]});
+assert.equal(quotedAfter.cart.items[0].price,949);assert.equal(quotedAfter.payableNow,949);
+const catalogue=load('tgcloud/endpoints/getCatalog.js',['handler'],{eq,asc:x=>x,products:table('products'),activeReservationTotals:inventory.activeReservationTotals,withAvailableInventory:inventory.withAvailableInventory,publicMediaReference:async value=>value});
+const publicProduct=(await catalogue.handler()).find(row=>row.id==='matrix-test');assert.equal(publicProduct.price,949);assert.equal(publicProduct.bundleConfig.variants[0].price,949);
+console.log('PASS: one persisted matrix change is reflected in both the public catalogue and the authoritative POS quote.');
 sqlite.close();
 
 const bundled=await build({input:'lib/pos-checkout-attempt.ts',write:false,platform:'node',output:{format:'esm'}});

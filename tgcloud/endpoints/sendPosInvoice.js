@@ -140,6 +140,7 @@ export default async function (input = {}, ctx) {
       charges: (json(order.charges_breakdown) || []).map(charge => ({name:String(charge.name || 'Charge'),amount:amount(charge.computedAmount)})),
       discounts: [['Voucher',order.discount_amount],['Staff discount',order.staff_discount_amount],['Delivery voucher',order.promo_shipping_subsidy],['Store Credits',order.store_credits_used]]
         .filter(([,value]) => Number(value) > 0).map(([name,value]) => ({name,amount:amount(value)})),
+      deliveryPaymentMethod: address.courierPaymentMode==='upon_delivery'||Number(order.payable_on_delivery)>0?'upon_delivery':address.courierPaymentMode==='upon_checkout'?'upon_checkout':undefined,
       deliveryFee: amount(order.delivery_fee), total: amount(order.total_amount), payableNow: amount(order.payable_now ?? order.total_amount),
       payableOnDelivery: amount(order.payable_on_delivery),
       payment: payment ? {id:payment.id,name:payment.name,qrCodeImage:qrReference,accountName:payment.account_name || '',accountNumber:payment.account_number || ''} : {id:'',name:'Cash'},

@@ -14,7 +14,7 @@ if(id==='\0client')return `export async function getTelegramServerlessSession(){
 const Component=(await import('data:text/javascript;base64,'+Buffer.from(bundled.output[0].code).toString('base64'))).default;
 const {createElement,act}=await import('react'),{createRoot}=await import('react-dom/client');
 const root=createRoot(document.getElementById('root'));
-const button=text=>[...document.querySelectorAll('button')].find(element=>element.textContent.includes(text));
+const button=text=>[...document.querySelectorAll('button')].find(element=>element.textContent.toLowerCase().includes(text.toLowerCase()));
 async function wait(ms){await act(async()=>new Promise(resolve=>setTimeout(resolve,ms)));}
 async function select(input,value){await act(async()=>{input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));});}
 await act(async()=>root.render(createElement(Component,{onBack(){}})));

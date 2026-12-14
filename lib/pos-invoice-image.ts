@@ -2,6 +2,7 @@ export type PosInvoice = {
   reference: string;
   customerName: string;
   customerPhone?: string;
+  customerTelegramId?: string;
   address?: string;
   createdAt: string;
   paymentStatus: string;
@@ -14,6 +15,7 @@ export type PosInvoice = {
   total: number;
   payableNow: number;
   payableOnDelivery: number;
+  deliveryPaymentMethod?: 'upon_checkout' | 'upon_delivery';
   payment: { id: string; name: string; qrCodeImage?: string; accountName?: string; accountNumber?: string };
 };
 
@@ -138,38 +140,46 @@ export function drawPosInvoice(canvas: HTMLCanvasElement, invoice: PosInvoice, q
     const instruction=paid||!qr?'Payment Details':'SCAN THE QR CODE TO PAY USING YOUR BANKING OR E-WALLET APP';
     font(24,false,true);
     const instructionSize=Math.min(24,24*748/Math.max(1,ctx.measureText(instruction).width));
-    textAt(instruction,76,y+(44-instructionSize)/2,instructionSize,false,'#fff','left',true);
+    textAt(instruction,450,y+(44-instructionSize)/2,instructionSize,false,'#fff','center',true);
     y+=44;
     // Keep the original QR artwork intact, including its quiet zone.
     const cardTop=y,left=56,cardWidth=788;
     const amountLeft=qr?426:80,amountWidth=qr?394:740;
-    const lineHeight=(value:string,size:number)=>{font(size);return wrapped(ctx,value,amountWidth).length*(size+7);};
-    const detailHeight=lineHeight(invoice.payment.name,24)+(invoice.payment.accountName?lineHeight(invoice.payment.accountName,22):0)+(invoice.payment.accountNumber?lineHeight(invoice.payment.accountNumber,22):0);
-    const cardHeight=Math.max(qr?344:180,160+detailHeight);
+    const deliveryLater=invoice.deliveryPaymentMethod==='upon_delivery'||invoice.payableOnDelivery>0;
+    const deliveryNote=deliveryLater
+      ? 'This amount does not include the delivery charge. Pay the delivery fee to the courier.'
+      : invoice.deliveryPaymentMethod==='upon_checkout'||invoice.deliveryFee>0
+        ? 'This amount includes the delivery charge.'
+        : 'No delivery charge is due for this invoice.';
+    const amount=money(invoice.payableNow);font(48,true);
+    const amountSize=Math.min(48,48*amountWidth/Math.max(1,ctx.measureText(amount).width));
+    const details:Array<{value:string;size:number;bold?:boolean;color?:string;gap?:number}>=[
+      {value:paid?'AMOUNT PAID':'TOTAL AMOUNT DUE',size:25,bold:true},
+      {value:amount,size:amountSize,bold:true,color:blue,gap:8},
+      {value:'Invoice Number',size:19,bold:true,color:muted,gap:10},
+      {value:invoice.reference,size:25,bold:true},
+      {value:deliveryNote,size:21,color:muted,gap:8},
+      {value:invoice.payment.name,size:24,bold:true,gap:10},
+      ...(invoice.payment.accountName?[{value:invoice.payment.accountName,size:22}]:[]),
+      ...(invoice.payment.accountNumber?[{value:invoice.payment.accountNumber,size:22}]:[]),
+    ];
+    const detailHeight=details.reduce((sum,line)=>{font(line.size,!!line.bold);return sum+(line.gap||0)+wrapped(ctx,line.value,amountWidth).length*(line.size+7);},0);
+    const cardHeight=Math.max(qr?344:180,48+detailHeight);
     box(left,cardTop,cardWidth,cardHeight,'#eaf2fc');
     if(qr){
       const maxSize=296;
       const ratio=Math.min(maxSize/(Number(qr.width)||1),maxSize/(Number(qr.height)||1));
       const qrWidth=(Number(qr.width)||1)*ratio,qrHeight=(Number(qr.height)||1)*ratio;
-      box(68,cardTop+12,320,320,'#fff');
-      if(draw){ctx.imageSmoothingEnabled=false;ctx.drawImage(qr,80+(296-qrWidth)/2,cardTop+24+(296-qrHeight)/2,qrWidth,qrHeight);}
+      const qrTop=cardTop+(cardHeight-320)/2;
+      box(68,qrTop,320,320,'#fff');
+      if(draw){ctx.imageSmoothingEnabled=false;ctx.drawImage(qr,80+(296-qrWidth)/2,qrTop+12+(296-qrHeight)/2,qrWidth,qrHeight);}
       box(402,cardTop+24,1,cardHeight-48,'#cdd8e3');
     }
-    const cardText=(value:string,top:number,size=24,bold=false,color=navy)=>{
-      font(size,bold);
-      for(const line of wrapped(ctx,value,amountWidth)){
-        textAt(line,amountLeft,top,size,bold,color);top+=size+7;
-      }
-      return top;
-    };
-    let detailsY=cardText(paid?'AMOUNT PAID':'TOTAL AMOUNT DUE',cardTop+24,25,true);
-    const amount=money(invoice.payableNow);
-    font(48,true);
-    const amountSize=Math.min(48,48*amountWidth/Math.max(1,ctx.measureText(amount).width));
-    detailsY=cardText(amount,detailsY+8,amountSize,true,blue)+12;
-    detailsY=cardText(invoice.payment.name,detailsY,24,true);
-    if(invoice.payment.accountName)detailsY=cardText(invoice.payment.accountName,detailsY,22);
-    if(invoice.payment.accountNumber)detailsY=cardText(invoice.payment.accountNumber,detailsY,22);
+    let detailsY=cardTop+24;
+    for(const line of details){
+      detailsY+=line.gap||0;font(line.size,!!line.bold);
+      for(const text of wrapped(ctx,line.value,amountWidth)){textAt(text,amountLeft,detailsY,line.size,!!line.bold,line.color||navy);detailsY+=line.size+7;}
+    }
     y=Math.max(cardTop+cardHeight,detailsY+24);
     box(56,y,788,8,navy);y+=26;
     if(!paid)text('PLEASE SEND A COPY OF PAYMENT RECEIPT IN THIS CHAT',23,navy,true);
