@@ -1,4 +1,5 @@
 "use client";
+import {watchCatalogUpdates} from "@/lib/catalog-revision";
 
 import { storeStatusLabel, useStoreStatus } from '@/lib/store-status';
 import { adminDestination } from '@/lib/admin-destination';
@@ -46,7 +47,6 @@ const VISUAL_PREVIEW_PRODUCT = {
 export default function Shopfront() {
   const router = useRouter();
   const [authorized, setAuthorized] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
   const [checking, setChecking] = useState(true);
   const [authAttempt, setAuthAttempt] = useState(0);
   const [connectionFailed, setConnectionFailed] = useState(false);
@@ -143,6 +143,8 @@ export default function Shopfront() {
     return () => window.clearInterval(interval);
   }, [authorized, loadPublicOrderQueue]);
 
+  useEffect(()=>authorized?watchCatalogUpdates(()=>void loadCatalog()):undefined,[authorized,loadCatalog]);
+
   // Refresh the Serverless catalog periodically.
   useEffect(() => {
     if (!authorized) return;
@@ -221,7 +223,6 @@ export default function Shopfront() {
         if (authData?.authenticated) {
           const launchParam = String(telegramWebApp?.initDataUnsafe?.start_param || '').trim().toLowerCase();
           const forceShopfront = launchParam === 'shop' || launchParam === 'shopfront';
-          setIsAdmin(Boolean(authData.isAdmin));
 
           // If connection is from authorized Telegram Admin
           if (authData.isAdmin && !forceShopfront) {
@@ -336,32 +337,9 @@ export default function Shopfront() {
   return (
     <div className="prime-shopfront-shell min-h-screen bg-gray-50 flex flex-col relative pb-20">
       <div className="prime-shopfront-fixed-top">
-      {isAdmin && (
-        <div className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between text-[11px] font-mono shrink-0">
-          <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            Admin mode active
-          </span>
-          <button
-            onClick={() => {
-              router.push("/admin");
-            }}
-            className="bg-white hover:bg-slate-100 text-black px-2 py-1 rounded font-bold uppercase text-[9px] tracking-wider transition-all cursor-pointer font-sans"
-          >
-            Back to Admin Panel
-          </button>
-        </div>
-      )}
-
       {/* Fixed global header and queue monitor */}
       <header className="prime-shopfront-global-header bg-white border-b border-gray-100 shadow-[0_3px_5px_rgba(15,23,42,0.2)]">
         <PrimeIdentityHeader storeStatus={<p className="prime-store-status font-mono" role="status" style={{ color: store.status ? store.status.acceptingOrders ? "var(--prime-success, #15803d)" : "var(--prime-danger, #dc2626)" : "var(--prime-muted, #64748b)" }}>{store.status ? storeStatusLabel(store.status.acceptingOrders) : store.error ? "STORE STATUS UNAVAILABLE" : "CHECKING STORE STATUS…"}</p>}>
-          {isAdmin && (
-            <button
-              onClick={() => router.push("/admin")}
-              className="bg-slate-900 hover:bg-black text-white px-2.5 py-1 rounded text-[10px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer"
-            >Admin Panel</button>
-          )}
         </PrimeIdentityHeader>
         <div className="w-full h-[1px] bg-gradient-to-r from-transparent via-slate-300 to-transparent" />
         <PrimeOrderQueue queue={publicOrderQueue} />

@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {normalizePosRecipient,resolvePosRecipient} from '../lib/pos-recipient.ts';
+for(const value of ['1234567890',' 001234567890 '])assert.equal(normalizePosRecipient(value),'1234567890');
+assert.equal(normalizePosRecipient('@Valid_Name'),'@Valid_Name');assert.equal(normalizePosRecipient('Valid_Name'),'@Valid_Name');
+for(const value of ['0','-123','123 456','@invalid-name','9'.repeat(20)])assert.throws(()=>normalizePosRecipient(value));
+globalThis.window={};assert.equal(await resolvePosRecipient('@GuestUser',[]),'@GuestUser');
+assert.equal(await resolvePosRecipient('@KnownUser',[{tgUsername:'knownuser',tgUserId:'987654321'}]),'987654321');
+let listener,removed=false;
+window.__ONEGRAM_EMBEDDED_UI__=true;window.Telegram={WebView:{onEvent(name,fn){listener=fn;},offEvent(name,fn){assert.equal(fn,listener);removed=true;},postEvent(name,silent,data){assert.equal(name,'onegram_resolve_user');queueMicrotask(()=>{listener('onegram_user_resolved',{nonce:'unrelated',userId:'111'});listener('onegram_user_resolved',{nonce:data.nonce,userId:'5555555555'});});}}};
+assert.equal(await resolvePosRecipient('@NewCustomer',[]),'5555555555');assert.equal(removed,true);
+window.Telegram.WebView.postEvent=(name,silent,data)=>queueMicrotask(()=>listener('onegram_user_resolved',{nonce:data.nonce,error:'Telegram could not resolve this user handle.'}));
+await assert.rejects(resolvePosRecipient('@MissingUser',[]),/could not resolve/);
+console.log('PASS: guest IDs, handle preservation, native public-username lookup, correlated replies and listener cleanup.');

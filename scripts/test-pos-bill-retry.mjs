@@ -33,7 +33,7 @@ await act(async()=>button('Coffee').click());
 await act(async()=>button('Ticket').click());
 const name=document.querySelector('input[placeholder="Name for the order"]');
 await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value').set.call(name,'Fixture Customer');name.dispatchEvent(new Event('input',{bubbles:true}));});
-await act(async()=>button('Continue to payment').click());
+await act(async()=>button('Continue to Payment').click());
 await act(async()=>{await new Promise(resolve=>setTimeout(resolve,650));});
 assert.match(document.querySelector('[role="alert"]').textContent,/bill request timed out.*transaction is saved/i);
 assert.ok(button('Retry Bill'));

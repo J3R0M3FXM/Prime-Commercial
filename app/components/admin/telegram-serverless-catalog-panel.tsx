@@ -1,4 +1,5 @@
 "use client";
+import {announceCatalogUpdate} from "@/lib/catalog-revision";
 
 import PricingMatrixPanel from "./pricing-matrix-panel";
 import ProductSpreadsheetPanel from "./product-spreadsheet-panel";
@@ -97,6 +98,20 @@ export default function TelegramServerlessCatalogPanel({ onBack, inventoryMode =
     setFormOpen(true);
   };
 
+  const applyMatrixPrices=async(next:Array<Record<string,any>>,ids:string[])=>{
+    if(!editingId){setVariants(next);return;}
+    const current=products.find(product=>product.id===editingId);if(!current)throw Error('Refresh the product before applying prices.');
+    const original=productVariants(current),variantPrices:Array<Record<string,any>>=[],newVariants:Array<Record<string,any>>=[];
+    for(const id of ids){const value=next.find(v=>String(v.id)===id),old=original.find(v=>String(v.id)===id);if(!value)throw Error('A selected variant is missing.');if(old)variantPrices.push({id,price:Number(value.price),expectedPrice:Number(old.price)});else{if(Number(value.stock)!==0)throw Error('Save new stock separately before applying matrix prices.');newVariants.push({id,name:value.name,price:Number(value.price)});}}
+    setSaving(true);setError('');setNotice('');
+    try{const result=await callServerless<{success:boolean;variantPrices:Array<{id:string;price:number}>}>('manageProducts',{action:'updateVariantPrices',id:editingId,variantPrices,newVariants},30000);
+      if(!result?.success)throw Error('The product-price save was not confirmed.');
+      const rows=await callServerless<CatalogProduct[]>('manageProducts',{action:'list'},30000);const saved=rows.find(row=>row.id===editingId);if(!saved)throw Error('The saved product could not be read back.');const actual=productVariants(saved);
+      if(ids.some(id=>{const expected=next.find(v=>String(v.id)===id),found=actual.find(v=>String(v.id)===id);return !found||Math.round(Number(found.price)*100)!==Math.round(Number(expected?.price)*100);}))throw Error('Saved prices do not match the matrix. Refresh and review the product.');
+      setProducts(rows);setVariants(actual.map(v=>({...v})));setDraftBundleConfig(saved.bundleConfig||{});setForm(form=>({...form,price:String(saved.price),stock:String(saved.stock)}));setNotice('Prices saved and verified in the product catalogue.');announceCatalogUpdate();
+    }finally{setSaving(false);}
+  };
+
   const saveProduct = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
@@ -109,6 +124,7 @@ export default function TelegramServerlessCatalogPanel({ onBack, inventoryMode =
       const result = await callServerless<{ success?: boolean; product?: CatalogProduct }>("manageProducts", payload, 30_000);
       if (!result?.success || (!editingId && !result.product?.id)) throw new Error("The Serverless product save was not confirmed.");
       setNotice(editingId ? "Product updated." : "Product created.");
+      announceCatalogUpdate();
       resetForm();
       await loadProducts();
     } catch (err: any) {
@@ -266,7 +282,7 @@ export default function TelegramServerlessCatalogPanel({ onBack, inventoryMode =
                 <label className="serverless-field">Low Stock Alert<input required type="number" min="0" step="1" value={form.lowStockThreshold} onChange={(e)=>setForm({...form,lowStockThreshold:e.target.value})}/></label>
               </div>
               <details className="serverless-disclosure" open><summary>Product Photo</summary><div className="serverless-disclosure__body flex items-center gap-2"><ProductImagePreview reference={form.imageUrl} alt="Product image preview" large/><label className="serverless-action flex-1 cursor-pointer justify-center">{uploadingTarget==="draft:product"?"Uploading…":form.imageUrl?"Replace Image":"Upload Image"}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={Boolean(uploadingTarget)||saving} onChange={(e)=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";void uploadDraftImage(file,null);}}/></label><AssetPickerButton disabled={saving||Boolean(uploadingTarget)} onSelect={imageUrl=>setForm(current=>({...current,imageUrl}))}/></div></details>
-              <PricingMatrixPanel variants={variants} disabled={saving||Boolean(uploadingTarget)} onApply={setVariants}/>
+              <PricingMatrixPanel variants={variants} disabled={saving||Boolean(uploadingTarget)} persisted={Boolean(editingId)} onApply={applyMatrixPrices}/>
               <div className="serverless-disclosure">
                 <div className="flex items-center gap-2 p-2"><strong className="min-w-0 flex-1 text-[11px] uppercase">Variants · {variants.length}</strong><button type="button" onClick={()=>setVariants((current)=>[...current,{id:`variant_${Date.now()}_${current.length}`,name:"",price:Number(form.price)||0,stock:0,tag:"NONE",imageUrl:""}])} className="serverless-action serverless-action--primary"><Plus className="h-3.5 w-3.5"/>Add</button></div>
                 <div className="serverless-disclosure__body space-y-2">{variants.length===0&&<p className="text-[10px] text-slate-500">No variants. Product price and stock apply to one item.</p>}{variants.map((variant,index)=><details key={variant.id||index} className="serverless-disclosure" open><summary className="flex items-center justify-between">{variant.name||`Variant ${index+1}`}<ChevronDown className="h-4 w-4"/></summary><div className="serverless-disclosure__body space-y-2"><div className="serverless-fields"><label className="serverless-field">Variant Name<input required value={variant.name||""} onChange={(e)=>setVariants((current)=>current.map((item,i)=>i===index?{...item,name:e.target.value}:item))}/></label><label className="serverless-field">Tag<select value={variant.tag||"NONE"} onChange={(e)=>setVariants((current)=>current.map((item,i)=>i===index?{...item,tag:e.target.value}:item))}><option value="NONE">None</option><option value="NEW">New</option><option value="LOW STOCKS">Low Stocks</option><option value="UNAVAILABLE">Unavailable</option><option value="BEST SELLER">Best Seller</option><option value="SALE">Sale</option></select></label><label className="serverless-field">Price (PHP)<input type="number" min="0" step="0.01" value={variant.price??0} onChange={(e)=>setVariants((current)=>current.map((item,i)=>i===index?{...item,price:Number(e.target.value)}:item))}/></label><label className="serverless-field">Stock<input type="number" min="0" step="1" value={variant.stock??0} onChange={(e)=>setVariants((current)=>current.map((item,i)=>i===index?{...item,stock:Number(e.target.value)}:item))}/></label></div><div className="flex items-center gap-2"><ProductImagePreview reference={variant.imageUrl||variant.image_url||""} alt={`${variant.name||"Variant"} image preview`} large/><label className="serverless-action flex-1 cursor-pointer justify-center">{uploadingTarget===`draft:variant:${index}`?"Uploading…":variant.imageUrl||variant.image_url?"Replace Image":"Upload Image"}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={Boolean(uploadingTarget)||saving} onChange={(e)=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";void uploadDraftImage(file,index);}}/></label><AssetPickerButton disabled={saving||Boolean(uploadingTarget)} onSelect={imageUrl=>setVariants(current=>current.map((item,i)=>i===index?{...item,imageUrl}:item))}/><button type="button" onClick={()=>setVariants((current)=>current.filter((_,i)=>i!==index))} className="serverless-action serverless-action--danger">Remove</button></div></div></details>)}</div>

@@ -1,4 +1,4 @@
-import { db, EndpointError } from 'sdk';
+import { api, db, EndpointError } from 'sdk';
 import { eq } from 'sdk/db';
 import { orders, couriers, customers } from '../schema.js';
 import { ensurePosInvoiceRefunds } from '../lib/pos-invoice-refunds.js';
@@ -31,6 +31,21 @@ function orderNumber(seconds) {
   return `${pad(pht.getUTCDate())}${pad(pht.getUTCMonth() + 1)}${String(pht.getUTCFullYear()).slice(-2)}${pad(pht.getUTCHours())}${pad(pht.getUTCMinutes())}${pad(pht.getUTCSeconds())}`;
 }
 
+async function resolvePosTelegramRecipient(value) {
+  const supplied=String(value??'').trim();if(!supplied)return {userId:'',handle:''};
+  if(/^\d{1,20}$/.test(supplied)){
+    const id=BigInt(supplied);if(id<=BigInt(0)||id>BigInt(Number.MAX_SAFE_INTEGER))throw new EndpointError('Enter a valid positive Telegram user ID.',{code:'INVALID_TELEGRAM_ID'});
+    return {userId:id.toString(),handle:''};
+  }
+  const username=supplied.replace(/^@/,'');if(!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(username))throw new EndpointError('Enter a numeric Telegram user ID or a valid @handle.',{code:'INVALID_TELEGRAM_ID'});
+  const known=await db.get("SELECT tg_user_id FROM customers WHERE lower(ltrim(tg_username,'@'))=:username LIMIT 1",{':username':username.toLowerCase()});
+  if(known?.tg_user_id&&/^[1-9]\d{0,15}$/.test(String(known.tg_user_id)))return {userId:String(known.tg_user_id),handle:'@'+username};
+  try{const chat=await api.getChat({chat_id:'@'+username});if(chat?.type==='private'&&Number.isSafeInteger(Number(chat.id))&&Number(chat.id)>0)return {userId:String(chat.id),handle:'@'+username};}catch{}
+  // A printable invoice does not require a Telegram delivery destination. Unknown handles
+  // remain explicit metadata; they are never guessed or converted into somebody else's ID.
+  return {userId:'',handle:'@'+username};
+}
+
 export default async function handler(input = {}, ctx) {
   const admin = await requireAdmin(ctx);
   const mode = String(input.mode || '').toLowerCase();
@@ -47,7 +62,7 @@ export default async function handler(input = {}, ctx) {
   const request = {
     mode, paymentState, paymentMethodId:text(input.paymentMethodId,120), customerName:text(input.customerName,120), customerPhone:text(input.customerPhone,40),
     paymentMethodName:text(input.paymentMethodName,100), customerId:text(input.customerId,120),
-    telegramId:text(input.telegramId,20), deliveryAddress:mode==='delivery'?text(input.deliveryAddress,500):'',
+    telegramId:text(input.telegramId,64), deliveryAddress:mode==='delivery'?text(input.deliveryAddress,500):'',
     deliveryFee:mode==='delivery'?Number(input.deliveryFee):0, courierId:mode==='delivery'?text(input.courierId,120):'',
     destination: input.destination || null, deliveryPaymentMethod: input.deliveryPaymentMethod || 'upon_checkout',
     chargeIds: input.chargeIds || [], manualCharges: input.manualCharges || [], promoCode: text(input.promoCode,100),
@@ -100,11 +115,11 @@ export default async function handler(input = {}, ctx) {
     : null;
   if (selectedCustomerId && !linkedCustomer) throw new EndpointError('The selected customer could not be found. Refresh the customer list.', { code: 'CUSTOMER_NOT_FOUND' });
   if (linkedCustomer?.isBanned === true) throw new EndpointError('This customer account is restricted from placing orders.', { code: 'CUSTOMER_RESTRICTED' });
-  const manualTelegramId = text(input.telegramId, 20);
-  if (manualTelegramId && !/^[0-9]{1,20}$/.test(manualTelegramId)) throw new EndpointError('Enter a numeric Telegram user ID.', { code: 'INVALID_TELEGRAM_ID' });
-  if (linkedCustomer && manualTelegramId) throw new EndpointError('Choose an existing customer or enter a guest Telegram ID, not both.', { code: 'AMBIGUOUS_CUSTOMER' });
-  const recipientTelegramId = linkedCustomer ? text(linkedCustomer.tgUserId, 20) : manualTelegramId;
-  if (recipientTelegramId && !/^[0-9]{1,20}$/.test(recipientTelegramId)) throw new EndpointError('The customer Telegram ID on file is invalid.', { code: 'INVALID_TELEGRAM_ID' });
+  const manualRecipient=await resolvePosTelegramRecipient(text(input.telegramId,64));
+  const storedTelegramId=linkedCustomer?text(linkedCustomer.tgUserId,20):'';
+  if(storedTelegramId&&manualRecipient.userId&&storedTelegramId!==manualRecipient.userId)throw new EndpointError('The entered Telegram ID does not match the selected customer.',{code:'AMBIGUOUS_CUSTOMER'});
+  const recipientTelegramId=storedTelegramId||manualRecipient.userId;
+  if(recipientTelegramId&&!/^[1-9][0-9]{0,15}$/.test(recipientTelegramId))throw new EndpointError('The customer Telegram ID on file is invalid.',{code:'INVALID_TELEGRAM_ID'});
 
   const requestedFee = mode === 'delivery' ? Number(input.deliveryFee) : 0;
   if (!Number.isFinite(requestedFee) || requestedFee < 0 || requestedFee > 1_000_000) throw new EndpointError('Enter a valid delivery fee.', { code: 'INVALID_DELIVERY_FEE' });
@@ -127,7 +142,6 @@ export default async function handler(input = {}, ctx) {
   if (operation.status === 'complete' && operation.responseSnapshot) return operation.responseSnapshot;
 
   if (paymentState === 'unpaid') {
-    if (!recipientTelegramId) throw new EndpointError('Enter the customer Telegram ID to send an invoice.',{code:'TELEGRAM_ID_REQUIRED'});
     if (pricing.payableNow <= 0) throw new EndpointError('Nothing is due now. Use Confirm received to save this sale.',{code:'NOTHING_DUE'});
     await ensurePosInvoiceRefunds();
   }
@@ -187,7 +201,7 @@ export default async function handler(input = {}, ctx) {
       payment_method_id: request.paymentMethodId, payment_method_name: paymentMethodName,
       review_status: paymentState==='unpaid'?'POS invoice — Awaiting payment':'Approved - POS payment received', requires_manual_review: paymentState==='unpaid'?1:0,
       delivery_address: JSON.stringify(mode === 'delivery' ? { formatted: addressText, ...request.destination, courierPaymentMode: pricing.deliveryPaymentMethod, distanceKm: pricing.delivery?.distanceKm, estimatedTravelMinutes: pricing.delivery?.routeTimeMinutes } : { formatted: 'Store pickup' }),
-      courier_id: courier?.id || '', courier_name: courier?.name || '', notes: `POS · ${mode === 'store' ? 'Store pickup' : 'Delivery'}`,
+      courier_id: courier?.id || '', courier_name: courier?.name || '', notes: `POS · ${mode === 'store' ? 'Store pickup' : 'Delivery'}${manualRecipient.handle?' · Telegram: '+manualRecipient.handle:''}`,
       fingerprint_snapshot: JSON.stringify(pricing.fingerprint || {}), payment_deadline_at: paymentState==='unpaid'?now+3600:null, created_at: now, updated_at: now,
     };
     for (let attempt = 0; attempt < 120; attempt++) {

@@ -1,4 +1,5 @@
 "use client";
+import {watchCatalogUpdates} from "@/lib/catalog-revision";
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { getServerlessCatalog } from '@/lib/telegram-serverless-client';
 
@@ -147,10 +148,12 @@ export default function CartProvider({ children }: { children: React.ReactNode }
       }
     };
     void refreshCartInventory();
+    const stopWatching=watchCatalogUpdates(()=>void refreshCartInventory());
     const timer = window.setInterval(refreshCartInventory, 30_000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      stopWatching();
     };
   }, []);
 

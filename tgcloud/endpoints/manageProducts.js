@@ -2,6 +2,7 @@ import { db, EndpointError } from 'sdk';
 import { asc, eq } from 'sdk/db';
 import { products } from '../schema.js';
 import { requireAdmin } from '../lib/auth.js';
+import { updateVariantPrices } from '../lib/product-price-update.js';
 
 const writable = new Set([
   'name', 'price', 'stock', 'category', 'imageUrl', 'description',
@@ -238,6 +239,7 @@ async function sheetApply(input){
 export default async function (input, ctx) {
   await requireAdmin(ctx);
   const action = input?.action;
+  if(action==='updateVariantPrices')return await updateVariantPrices(input);
 
   if (action === 'bulkPreview') return sheetPreview(input);
   if (action === 'bulkApply') return sheetApply(input);

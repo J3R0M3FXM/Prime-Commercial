@@ -1,6 +1,7 @@
 export type PricingUnit = 'g' | 'ml';
-export type PricingRow = {quantity:number;category:'RETAIL'|'BULK';price:number;regularPrice:number;discount:number;savings:number;pricePerUnit:number};
+export type PricingRow = {quantity:number;pricingQuantity:number;category:'RETAIL'|'BULK';price:number;regularPrice:number;discount:number;savings:number;pricePerUnit:number};
 export const PRICING_QUANTITIES=[0.10,0.20,0.30,0.40,0.50,1,1.50,2,2.50,5] as const;
+export const PRICING_BASE_QUANTITIES=[0.10,0.20,0.30,0.40,0.50,1,1.30,1.70,2.20,4.70] as const;
 const discounts=[0,0,0,0,0,0,0.02,0.04,0.06,0.08];
 const cents=(value:number)=>Math.round(value*100);
 function money(value:unknown):number {
@@ -33,8 +34,8 @@ export function generatePricingMatrix(price010:unknown,price100:unknown):Pricing
    const previous=prices[i-1],previousQuantity=PRICING_QUANTITIES[i-1];
    const minimum=Math.max(previous+1,i<5?Math.ceil(base*quantity-1e-7):0);
    // Reserve one cent for every remaining retail step, while never increasing the unit rate.
-   const maximum=Math.floor(Math.min(previous*quantity/previousQuantity+1e-7,i<5?base-(5-i):base*quantity*(1-discounts[i])+1e-7));
-   const target=i<5?start+(base-start)*Math.pow((quantity-0.1)/0.9,0.8):base*quantity*(1-discounts[i]);
+   const maximum=Math.floor(Math.min(previous*quantity/previousQuantity+1e-7,i<5?base-(5-i):base*PRICING_BASE_QUANTITIES[i]*(1-discounts[i])+1e-7));
+   const target=i<5?start+(base-start)*Math.pow((quantity-0.1)/0.9,0.8):base*PRICING_BASE_QUANTITIES[i]*(1-discounts[i]);
    price=preferNine(target,minimum,maximum);
   }
   prices.push(price);
@@ -51,10 +52,10 @@ export function describePricingMatrix(prices:unknown[],price010:unknown,price100
   if(i&&price<=amounts[i-1])throw Error(`The ${quantity.toFixed(2)} price must exceed the preceding quantity price.`);
   // Integer quantities in hundredths avoid floating-point unit-rate comparisons.
   if(i&&price*Math.round(PRICING_QUANTITIES[i-1]*100)>amounts[i-1]*Math.round(quantity*100))throw Error(`The ${quantity.toFixed(2)} price per unit must not exceed the preceding quantity's rate.`);
-  const regular=i>=6?Math.round(base*quantity):price;
+  const regular=i>=6?Math.round(base*PRICING_BASE_QUANTITIES[i]):price;
   if(i>=6&&price>regular)throw Error('Bulk prices must not exceed their regular totals.');
   const savings=regular-price;
-  return {quantity,category:i<6?'RETAIL':'BULK',price:price/100,regularPrice:regular/100,savings:savings/100,discount:i>=6?Math.round(savings/regular*10000)/100:0,pricePerUnit:Math.round(price/quantity)/100};
+  return {quantity,pricingQuantity:PRICING_BASE_QUANTITIES[i],category:i<6?'RETAIL':'BULK',price:price/100,regularPrice:regular/100,savings:savings/100,discount:i>=6?Math.round(savings/regular*10000)/100:0,pricePerUnit:Math.round(price/quantity)/100};
  });
 }
 export function applyPricingMatrix(variants:Array<Record<string,any>>,rows:PricingRow[],targets:string[],unit:PricingUnit,confirmedNew:boolean,idFactory:()=>string):Array<Record<string,any>>{
@@ -78,4 +79,9 @@ export function applyPricingMatrix(variants:Array<Record<string,any>>,rows:Prici
  }
  if(!applied)throw Error('Choose at least one variant to update or create.');
  return next;
+}
+
+/** Suggest only a unique, explicit quantity/unit match. Ambiguous formulas stay unselected. */
+export function suggestPricingTargets(variants:Array<Record<string,any>>,rows:PricingRow[],unit:PricingUnit):string[]{
+ return rows.map(row=>{const matches=variants.map((variant,index)=>{const name=String(variant.name||'').trim();const explicit=name.match(/(?:^|[^\d.])(\d*\.\d+|\d+(?:\.\d+)?)\s*(g|ml)\b/i),bare=name.match(/^(\d*\.\d+|\d+(?:\.\d+)?)$/);const quantity=explicit?explicit[2].toLowerCase()===unit?Number(explicit[1]):NaN:bare?Number(bare[1]):NaN;return Math.abs(quantity-row.quantity)<1e-8?index:-1;}).filter(index=>index>=0);return matches.length===1?'variant:'+matches[0]:'';});
 }

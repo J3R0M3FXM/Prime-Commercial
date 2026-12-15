@@ -8,6 +8,7 @@ type Prepared = {sessionId:string;invoice:PosInvoice;route:'business'|'bot';sent
 export default function PosInvoiceDialog({orderNumber,paymentMethodId,onClose}:{orderNumber:string;paymentMethodId:string;onClose:()=>void}) {
   const [recipient,setRecipient]=useState<'customer'|'admin'|null>(null);
   const [preview,setPreview]=useState('');
+  const [customerReachable,setCustomerReachable]=useState(true);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [progress,setProgress]=useState('');
@@ -25,6 +26,7 @@ export default function PosInvoiceDialog({orderNumber,paymentMethodId,onClose}:{
       const qr=result.invoice.payment.qrCodeImage ? await resolveTelegramMedia(result.invoice.payment.qrCodeImage) : '';
       const blob=await createPosInvoiceImage(result.invoice,qr);
       if(!current)return;
+      setCustomerReachable(result.invoice.customerTelegramId===undefined||/^[1-9]\d+$/.test(result.invoice.customerTelegramId));
       url=URL.createObjectURL(blob);setPreview(url);setSent({[previewRecipient]:result.sent});
     })().catch(err=>{if(current)setError(err?.message||'Could not prepare the invoice.');});
     return()=>{current=false;if(url)URL.revokeObjectURL(url);};
@@ -65,12 +67,13 @@ export default function PosInvoiceDialog({orderNumber,paymentMethodId,onClose}:{
     {!preview&&!error&&<p role="status"><Loader2 className="animate-spin"/>Preparing invoice…</p>}
     {preview&&<><img className="pos-invoice-preview" src={preview} alt={`Invoice for order ${orderNumber}`}/>
       <a className="pos-text-action" href={preview} download={`PRIME-Invoice-${orderNumber}.png`}><Download/>Save image</a>
+      {!customerReachable&&<p className="pos-hint">The invoice is ready to save or send to admin. Customer delivery needs a numeric Telegram ID or a handle resolved by OneGram.</p>}
       {busy&&<p role="status" className="pos-hint">{progress}</p>}
       {error&&<p role="alert" className="pos-message pos-message--error">{error}</p>}
       {sent.admin&&<p role="status" className="pos-hint">Invoice delivered to your PRIME™ Core bot chat. <a href="https://t.me/primenetworkphbot" target="_blank" rel="noopener noreferrer" className="pos-text-action">Open PRIME bot chat</a></p>}
       {sent.customer&&<p role="status" className="pos-hint">Invoice delivered to the customer.</p>}
       <div aria-label="Invoice delivery actions" style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:6}}>
-        {(['customer','admin'] as const).map(target=><button key={target} type="button" className="pos-primary pos-wide" onClick={()=>void send(target)} disabled={busy||sent[target]||uncertain[target]}>{busy&&recipient===target?<Loader2 className="animate-spin"/>:<Send/>}{sent[target]?`Invoice sent to ${target}`:busy&&recipient===target?'Sending invoice…':`Send invoice to ${target}`}</button>)}
+        {(['customer','admin'] as const).map(target=><button key={target} type="button" className="pos-primary pos-wide" onClick={()=>void send(target)} disabled={busy||sent[target]||uncertain[target]||(target==='customer'&&!customerReachable)}>{busy&&recipient===target?<Loader2 className="animate-spin"/>:<Send/>}{sent[target]?`Invoice sent to ${target}`:busy&&recipient===target?'Sending invoice…':`Send invoice to ${target}`}</button>)}
       </div>
     </>}
   </section></div>;

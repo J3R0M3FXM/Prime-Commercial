@@ -14,7 +14,7 @@ if(id==='\0client')return `export async function getTelegramServerlessSession(){
 const Component=(await import('data:text/javascript;base64,'+Buffer.from(bundled.output[0].code).toString('base64'))).default;
 const {createElement,act}=await import('react'),{createRoot}=await import('react-dom/client');
 const root=createRoot(document.getElementById('root'));
-const button=text=>[...document.querySelectorAll('button')].find(element=>element.textContent.includes(text));
+const button=text=>[...document.querySelectorAll('button')].find(element=>element.textContent.toLowerCase().includes(text.toLowerCase()));
 async function wait(ms){await act(async()=>new Promise(resolve=>setTimeout(resolve,ms)));}
 async function select(input,value){await act(async()=>{input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));});}
 await act(async()=>root.render(createElement(Component,{onBack(){}})));
@@ -53,5 +53,16 @@ await act(async()=>document.querySelector('[aria-label="Close invoice"]').click(
 assert.equal(document.querySelector('[aria-label="Unpaid POS invoices"]'),null,'Pending payments are managed in Orders');
 assert.equal(globalThis.__invoiceCalls.some(call=>call.name==='sendPosInvoice'&&['list','confirmPayment'].includes(call.input.action)),false,'POS no longer loads or confirms the pending payments queue');
 assert.equal(document.querySelector('[aria-label="POS shortcut"]'),null);
+for(const recipient of ['5555555555','@BrandNewGuest','']){
+  await act(async()=>button('Catalog').click());await act(async()=>button('Coffee').click());await act(async()=>button('Ticket').click());await act(async()=>button('New / Guest').click());
+  const customer=document.querySelector('[aria-label="POS customer"]');
+  async function type(input,value){await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));});}
+  await type(customer.querySelector('input[placeholder="Name for the order"]'),'New Customer');
+  await type(customer.querySelector('input[placeholder="Telegram ID or @handle"]'),recipient);
+  await act(async()=>button('Continue to payment').click());await select(document.querySelector('[aria-label="Payment collection"] select'),'gcash');await wait(600);
+  await act(async()=>button('Save unpaid invoice').click());await wait(30);
+  const guest=globalThis.__invoiceCalls.filter(call=>call.name==='createPosOrder'&&!call.input.action).at(-1);assert.equal(guest.input.customerId,'');assert.equal(guest.input.telegramId,recipient);assert.ok(document.querySelector('[aria-label="Customer invoice"]'),'A guest invoice preview does not require a registered customer');
+  await act(async()=>document.querySelector('[aria-label="Close invoice"]').click());
+}
 await act(async()=>root.unmount());dom.window.close();
 console.log('PASS: POS unpaid invoice save, exact configured QR preview, explicit image send and no separate pending-payment list or shortcut controls.');

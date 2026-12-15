@@ -164,4 +164,6 @@ except RuntimeError: pass
 else: raise AssertionError('Unexpected bucket accepted')
 `], 'Worker release binding preservation');
 if (process.env.VITE_UI_PREVIEW === '1') throw new Error('Production validation must not enable VITE_UI_PREVIEW');
+run('node', ['scripts/test-pos-recipient.mjs'], 'POS guest recipient validation and native handle resolution');
+run('node', ['scripts/test-product-price-update.mjs'], 'Atomic persisted variant prices and stock/media preservation');
 run('npm', ['run', 'build:miniapp'], 'production build', true);

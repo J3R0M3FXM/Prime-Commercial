@@ -1,4 +1,6 @@
 "use client";
+import {watchCatalogUpdates} from "@/lib/catalog-revision";
+import {normalizePosRecipient,resolvePosRecipient} from "@/lib/pos-recipient";
 
 import PlaceDataAttribution from '../place-data-attribution';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -244,6 +246,10 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
     return () => { active = false; window.clearTimeout(timer); };
   }, [authorized, workspaceTab, cart.length, quoteKey, quoteRequest,billRetry]);
 
+  useEffect(()=>authorized?watchCatalogUpdates(()=>{void load();setBillRetry(value=>value+1);}):undefined,[authorized,load]);
+
+  useEffect(()=>{if(!products.length)return;setCart(current=>{let changed=false;const next=current.map(line=>{const product=products.find(p=>p.id===line.productId);if(!product)return line;const variants=productVariants(product);const variant=variants.find(v=>String(v.id)===line.variantId);const price=Number(variant?.price??product.price)||0,stock=Math.max(0,Number(variant?.stock??product.stock)||0);if(line.price===price&&line.stock===stock)return line;changed=true;return {...line,price,stock};});return changed?next:current;});},[products,cart]);
+
   const normalizedSearch = search.trim().toLowerCase();
   const categories = useMemo(() => Array.from(new Set(products.map((product) => String(product.category || "General").trim() || "General")))
     .sort((a, b) => a.localeCompare(b)), [products]);
@@ -281,12 +287,11 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
     if (!customerName.trim()) { setError("Enter the customer name."); return; }
     if (customerType === "existing" && !selectedCustomerId) { setError("Select an existing customer or choose New / guest."); return; }
     const notifyTelegramId = customerType === "guest" ? telegramId.trim() : "";
-    if (notifyTelegramId && !/^[0-9]{1,20}$/.test(notifyTelegramId)) { setError("Enter a numeric Telegram user ID."); return; }
+    try{normalizePosRecipient(notifyTelegramId);}catch(error:any){setError(error.message);return;}
     if (mode === "delivery" && (!deliveryAddress.trim() || !courierId || !Number.isFinite(Number(deliveryFee)) || Number(deliveryFee) < 0)) {
       setError("Enter the delivery address, choose a courier, and check the delivery fee."); return;
     }
     if(quoteResult.key!==quoteKey){setError('Wait for the current bill.');return;}
-    if(paymentState==='unpaid' && !(customerType==='existing'?customers.find(customer=>customer.id===selectedCustomerId)?.tgUserId:telegramId.trim())){setError('Enter the customer Telegram ID on Ticket before creating an invoice.');goTo('sale');return;}
     if(paymentState==='paid' && paymentMethodName==='Cash' && bill?.payableNow > 0 && (!Number.isFinite(Number(cashReceived)) || Number(cashReceived)<bill.payableNow)){setError('Enter enough cash received to cover the amount due now.');return;}
     if (!window.confirm(paymentState==='unpaid'?`Save an unpaid invoice for ${formatPHP(bill?.payableNow ?? total)} by ${paymentMethodName}? Payment will remain unconfirmed.`:`Confirm ${formatPHP(bill?.payableNow ?? total)} received by ${paymentMethodName} and save this ${mode === "store" ? "store sale" : "delivery order"}?`)) return;
     if(quoteResult.key!==quoteKey||!Number.isFinite(total)){setError('Wait for the current sale total before confirming.');return;}
@@ -295,10 +300,11 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
     setSaving(true); setError(""); setNotice(""); setLastSale(null);
     try {
       if (!window.crypto?.getRandomValues) throw new Error("Secure checkout keys are unavailable on this device.");
+      const recipient=attempt?'':await resolvePosRecipient(customerType==='guest'?telegramId.trim():customers.find(customer=>customer.id===selectedCustomerId)?.tgUserId?'':customers.find(customer=>customer.id===selectedCustomerId)?.tgUsername||'',customers);
       attempt=attempt||beginPosCheckoutAttempt(staffId,{
         ...quoteRequest, action: undefined, mode, customerName: customerName.trim(), customerPhone: customerPhone.trim(), expectedTotal:total, expectedPayableNow:bill?.payableNow,
         customerId: customerType === "existing" ? selectedCustomerId : "",
-        telegramId: customerType==='guest'?telegramId.trim():'',
+        telegramId: recipient,
         paymentMethodName, paymentMethodId, paymentState, deliveryAddress: deliveryAddress.trim(), courierId,
         deliveryFee: 0,
         items: cart.map((line) => ({ productId: line.productId, variantId: line.variantId, quantity: line.quantity })),
@@ -353,7 +359,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
   return <main ref={panelRef} className="serverless-admin-panel serverless-pos-panel mx-auto w-full max-w-[430px]" aria-label="Point of sale">
     <header className="serverless-panel-header pos-header">
       <button type="button" onClick={onBack} className="pos-icon" aria-label="Back to Admin modules"><ArrowLeft/></button>
-      <div className="serverless-panel-header__copy"><h1>Point of Sale</h1><p>{mode === 'delivery' ? 'Delivery' : 'Store sale'} · {itemCount} {itemCount === 1 ? 'item' : 'items'}</p></div>
+      <div className="serverless-panel-header__copy"><h1>Point of Sale</h1><p>{mode === 'delivery' ? 'Delivery' : 'Store Sale'} · {itemCount} {itemCount === 1 ? 'item' : 'items'}</p></div>
       <button type="button" onClick={() => void load()} disabled={!authorized || loading || saving} className="pos-icon" aria-label="Refresh POS data"><RefreshCw className={loading ? 'animate-spin' : ''}/></button>
     </header>
     {(error || notice) && <div role={error ? 'alert' : 'status'} className={`pos-message ${error ? 'pos-message--error' : ''}`}>{error || notice}</div>}
@@ -388,13 +394,13 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
             })}</div>
             {!matchingProducts.length && <p className="pos-hint pos-empty">No matching products.</p>}
           </section>}
-          <div className="pos-footer"><div><small>Current sale</small><strong className="font-mono">{formatPHP(subtotal)}</strong></div><button type="button" className="pos-primary" disabled={!cart.length} onClick={() => goTo('sale')}>Review ticket <ChevronRight/></button></div>
+          <div className="pos-footer"><div><small>Current Sale</small><strong className="font-mono">{formatPHP(subtotal)}</strong></div><button type="button" className="pos-primary" disabled={!cart.length} onClick={() => goTo('sale')}>Review ticket <ChevronRight/></button></div>
         </div>
 
         <div hidden={workspaceTab !== 'sale'} className="pos-page" aria-label="Ticket workspace">
           {!cart.length ? <div className="pos-empty"><ShoppingCart/><h2>Your ticket is empty</h2><p>Add products to start a sale.</p><button type="button" className="pos-primary" onClick={() => goTo('catalog')}>Browse catalog</button></div> : <>
             <section className="pos-card" aria-label="Sale cart">
-              <div className="pos-card-heading"><h2>Current sale</h2><button type="button" className="pos-text-action" onClick={() => goTo('catalog')}>Add items <Plus/></button></div>
+              <div className="pos-card-heading"><h2>Current Sale</h2><button type="button" className="pos-text-action" onClick={() => goTo('catalog')}>Add items <Plus/></button></div>
               {cart.map(line => <div key={line.key} className="pos-cart-line"><div className="pos-line-copy"><strong>{line.name}</strong><small>{formatPHP(line.price)} each</small></div><div className="pos-quantity"><button type="button" aria-label={`Remove one ${line.name}`} onClick={() => changeQuantity(line.key, -1)}><Minus/></button><span>{line.quantity}</span><button type="button" aria-label={`Add one ${line.name}`} disabled={line.quantity >= line.stock} onClick={() => changeQuantity(line.key, 1)}><Plus/></button></div><strong className="pos-line-total font-mono">{formatPHP(line.price * line.quantity)}</strong></div>)}
               <div className="pos-totals-row pos-subtotal"><span>Items subtotal</span><strong>{formatPHP(subtotal)}</strong></div>
             </section>
@@ -408,14 +414,14 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
                 </div>
                 {customerType === 'existing' && <label className="pos-field">Customer Account<select value={selectedCustomerId} onChange={event => {const customer=customers.find(row=>row.id===event.target.value);setSelectedCustomerId(event.target.value);setCustomerName(customer?.tgName || customer?.tgUsername || '');setCustomerPhone(customer?.phoneNumber || '');}}><option value="">Choose a customer</option>{customers.map(customer => <option key={customer.id} value={customer.id} disabled={customer.isBanned}>{customer.tgName || customer.tgUsername || 'Telegram customer'} · {customer.primeMemberId || customer.tgUserId || customer.id}{customer.isBanned ? ' · Restricted' : ''}</option>)}</select></label>}
                 <div className="pos-contact-fields"><label className="pos-field">Customer Name<input value={customerName} onChange={event=>setCustomerName(event.target.value)} maxLength={120} placeholder="Name for the order" autoComplete="name"/></label><label className="pos-field">Phone <small>Optional</small><input value={customerPhone} onChange={event=>setCustomerPhone(event.target.value)} maxLength={40} inputMode="tel" autoComplete="tel" placeholder="Contact number"/></label></div>
-                {customerType === 'guest' ? <details className="pos-inline-details"><summary>Telegram order updates <span>Optional</span></summary><label className="pos-field">Telegram user ID<input value={telegramId} onChange={event=>setTelegramId(event.target.value.replace(/[^0-9]/g,'').slice(0,20))} inputMode="numeric" maxLength={20} placeholder="Numeric Telegram ID"/><small>Use the customer’s Telegram ID from their existing account or chat. Direct bot delivery requires a started bot chat.</small></label></details> : account && !account.tgUserId && <p className="pos-hint">This account has no Telegram ID for order updates.</p>}
+                {customerType === 'guest' ? <details className="pos-inline-details"><summary>Telegram Recipient <span>Optional for invoice images</span></summary><label className="pos-field">Telegram ID or Handle<input value={telegramId} onChange={event=>setTelegramId(event.target.value.slice(0,64))} inputMode="text" maxLength={64} placeholder="Telegram ID or @handle"/><small>Invoice images can be created for new customers. Telegram delivery requires a reachable user; enter their numeric ID or @handle.</small></label></details> : account && !account.tgUserId && <p className="pos-hint">This account has no Telegram ID for order updates.</p>}
               </div>
             </section>
 
             <section className="pos-card" aria-label="POS fulfilment">
               <div className="pos-card-heading"><h2>Fulfilment</h2></div>
               <div className="pos-card-body">
-                <div className="pos-choice" aria-label="Sale type"><button type="button" aria-pressed={mode==='store'} onClick={()=>setMode('store')}><Store/>Store sale</button><button type="button" aria-pressed={mode==='delivery'} onClick={()=>setMode('delivery')}><Truck/>Delivery</button></div>
+                <div className="pos-choice" aria-label="Sale type"><button type="button" aria-pressed={mode==='store'} onClick={()=>setMode('store')}><Store/>Store Sale</button><button type="button" aria-pressed={mode==='delivery'} onClick={()=>setMode('delivery')}><Truck/>Delivery</button></div>
                 {mode === 'delivery' && <div className="pos-delivery-fields">
                   <div className="pos-address-search">
                     <label className="pos-field" htmlFor="pos-delivery-address">Delivery Address</label>
@@ -435,14 +441,14 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
                 </div>}
               </div>
             </section>
-            <button type="button" className="pos-primary pos-wide" onClick={goToPayment}>Continue to payment <ChevronRight/></button>
+            <button type="button" className="pos-primary pos-wide" onClick={goToPayment}>Continue to Payment <ChevronRight/></button>
           </>}
         </div>
 
         <div hidden={workspaceTab !== 'payment'} className="pos-page" aria-label="Payment workspace">
           {cart.length>0 && <>
             <section className="pos-card pos-receipt" aria-label="Sale summary">
-              <div className="pos-card-heading"><div><h2>{customerName || 'Current sale'}</h2><small>{mode==='delivery'?'Delivery':'Store sale'} · {itemCount} {itemCount===1?'item':'items'}</small></div><button type="button" className="pos-text-action" onClick={()=>goTo('sale')}>Edit ticket</button></div>
+              <div className="pos-card-heading"><div><h2>{customerName || 'Current Sale'}</h2><small>{mode==='delivery'?'Delivery':'Store Sale'} · {itemCount} {itemCount===1?'item':'items'}</small></div><button type="button" className="pos-text-action" onClick={()=>goTo('sale')}>Edit Ticket</button></div>
               {currentBill ? <div className="pos-card-body">
                 <div className="pos-totals-row"><span>Items subtotal</span><span>{formatPHP(currentBill.cart.subtotal)}</span></div>
                 <details className="pos-receipt-charges"><summary><span>Charges <small>{currentBill.chargeResult.computedCharges.length}</small></span><span>{formatPHP(currentBill.chargeResult.totalChargesAmount || 0)}</span></summary><div>{currentBill.chargeResult.computedCharges.map((charge:any)=><div key={charge.id} className="pos-totals-row"><span>{charge.name}</span><span>{formatPHP(charge.originalAmount ?? charge.computedAmount)}</span></div>)}</div></details>
@@ -478,7 +484,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
               </div>
               <button type="button" className="pos-primary pos-wide" onClick={()=>void checkout()} disabled={saving || !cart.length || !customerName.trim() || !currentBill}>{saving?<Loader2 className="animate-spin"/>:<Check/>}{saving?'Saving sale…':currentBill?`Confirm ${formatPHP(currentBill.payableNow)} received`:'Waiting for bill…'}</button>
               <p className="pos-hint pos-payment-note">Confirm after verifying payment was received.</p>
-              <button type="button" className="pos-primary pos-wide" disabled={saving || !currentBill || !customerName.trim()} onClick={()=>void checkout('unpaid')}>Save unpaid invoice</button>
+              <button type="button" className="pos-primary pos-wide" disabled={saving || !currentBill || !customerName.trim()} onClick={()=>void checkout('unpaid')}>Save Unpaid Invoice</button>
               <p className="pos-hint">Send the invoice image and configured payment QR, then manage pending payments in Orders. Invoice payment is due within one hour.</p>
             </div></section>
           </>}
@@ -495,7 +501,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
         </div>}
       </fieldset>
     </>}
-    {lastSale && <div className="pos-dialog-backdrop"><section className="pos-dialog" role="dialog" aria-modal="true" aria-label="Sale saved"><button type="button" onClick={()=>setLastSale(null)} className="pos-icon pos-dialog-close" aria-label="Close"><X/></button><Check className="pos-saving"/><h2>Sale saved</h2><p>Order {lastSale.orderNumber}</p><strong className="pos-saved-total">{formatPHP(lastSale.totalAmount)}</strong><p className="pos-hint">View this {lastSale.mode==='store'?'store sale':'delivery order'} in Orders.</p><button type="button" onClick={()=>{setInvoiceOrder({orderNumber:lastSale.orderNumber,paymentMethodId:lastSale.paymentMethodId});setLastSale(null);}} className="pos-primary pos-wide">Customer invoice</button><button type="button" onClick={()=>setLastSale(null)} className="pos-text-action">New sale</button></section></div>}
+    {lastSale && <div className="pos-dialog-backdrop"><section className="pos-dialog" role="dialog" aria-modal="true" aria-label="Sale saved"><button type="button" onClick={()=>setLastSale(null)} className="pos-icon pos-dialog-close" aria-label="Close"><X/></button><Check className="pos-saving"/><h2>Sale Saved</h2><p>Order {lastSale.orderNumber}</p><strong className="pos-saved-total">{formatPHP(lastSale.totalAmount)}</strong><p className="pos-hint">View this {lastSale.mode==='store'?'store sale':'delivery order'} in Orders.</p><button type="button" onClick={()=>{setInvoiceOrder({orderNumber:lastSale.orderNumber,paymentMethodId:lastSale.paymentMethodId});setLastSale(null);}} className="pos-primary pos-wide">Customer Invoice</button><button type="button" onClick={()=>setLastSale(null)} className="pos-text-action">New Sale</button></section></div>}
     {invoiceOrder && <PosInvoiceDialog {...invoiceOrder} onClose={()=>setInvoiceOrder(null)}/> }
   </main>;
 }
