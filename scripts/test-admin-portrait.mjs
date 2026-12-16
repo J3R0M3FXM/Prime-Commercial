@@ -36,7 +36,8 @@ assert.match(sharedStyles,/prime-live-clock__time-text\s*\{\s*font-family:\s*'Sa
 assert.match(sharedStyles,/prime-live-clock__time:not\(\.prime-live-clock__placeholder\)\s*\{[^}]*border-bottom:\s*0\s*!important/s);
 assert.match(sharedStyles,/prime-queue-monitor span,[\s\S]*?transform:\s*translateY\(1px\)/);
 assert.match(sharedStyles,/prime-queue-monitor,[\s\S]*?translateY\(-0\.6px\)/);
-assert.match(sharedStyles,/\.prime-splash-network \{ width: 100%;/,'Cloud artwork spans the full portrait width');
+assert.match(sharedStyles,/\.prime-splash-network \{ width: min\(80%, 320px\);/,'Cloud artwork stays within a compact portrait width');
+assert.match(sharedStyles,/\.prime-splash-footer-brand \{ width: min\(100%, 200px\);/,'PRIME splash branding stays compact');
 assert.match(sharedStyles,/#system-wide-proprietary-footer \.prime-system-footer__text\s*\{[^}]*font-family:\s*'Roboto Condensed'[^}]*font-weight:\s*600/s);
 await act(async()=>root.render(createElement(splash,{title:'ADMIN ACCESS',subtitle:'VERIFYING TELEGRAM ADMIN SESSION...'})));
 assert.ok(document.body.classList.contains('splash-active'));

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { CheckCircle2, CircleAlert, Activity, Bot, CalendarClock, Cloud, Code2, Database, Fingerprint, Globe, HardDrive, KeyRound, Layers, LocateFixed, MapPin, MessageSquare, Network, Package, ScanText, Truck, UserCheck, ArrowLeft, Loader2, RefreshCw, Save, ShieldCheck, Unplug } from "lucide-react";
+import { CheckCircle2, CircleAlert, Activity, Bot, Cloud, Code2, Database, Globe, HardDrive, KeyRound, Layers, LocateFixed, MapPin, MessageSquare, Network, Package, ScanText, Truck, UserCheck, ArrowLeft, Loader2, RefreshCw, Save, ShieldCheck, Unplug } from "lucide-react";
 import { checkR2Connection } from "@/lib/r2-media-client";
 import { callServerless } from "@/lib/telegram-serverless-client";
 
@@ -11,8 +11,8 @@ const monitorIcons: Record<string, typeof Activity> = {
   "Cloudflare R2": Cloud, "Cloudflare D1": Database, "Cloudflare KV": Layers,
   "Cloudflare Auth": KeyRound, "Telegram Bot": Bot, Catalogue: Package,
   Geocoding: MapPin, "Delivery Engine": Truck, "IP Locator": LocateFixed,
-  "Device Fingerprinting": Fingerprint, "Image Analysis": ScanText, "SMS Bridge": MessageSquare,
-  Scheduler: CalendarClock, "TGCloud Storage": HardDrive, "Customer Auth": UserCheck,
+  "Image Analysis": ScanText, "SMS Bridge": MessageSquare,
+  "TGCloud Storage": HardDrive, "Customer Auth": UserCheck,
   "Admin Auth": ShieldCheck, Domain: Globe, Subdomains: Network,
 };
 function MonitorIcon({ name }: { name: string }) {
@@ -104,10 +104,8 @@ export default function TelegramServerlessSystemPanel({ onBack }: { onBack: () =
       { name: "Geocoding", label: "Configured", run: async () => requireCheck((await rpc("manageTomtomSettings", { action: "status" }))?.configured === true, "TomTom key configured; no geocoding request submitted") },
       { name: "Delivery Engine", run: async () => { const value = await rpc("getPublicCouriers"); return requireCheck(Array.isArray(value), `${value?.length ?? 0} active delivery options; no delivery created`); } },
       { name: "IP Locator", label: "Configured", run: async () => requireCheck((await rpc("manageIplocateSettings", { action: "status" }))?.configured === true, "IPLocate key configured; no customer IP submitted") },
-      { name: "Device Fingerprinting", label: "Available", run: async () => { const value = await rpc("manageDeviceSecurity", { action: "status" }); return requireCheck(value?.available === true, "Device-security module responded; no fingerprint collected by this check"); } },
       { name: "Image Analysis", label: "Configured", run: async () => { const value = await rpc("manageOcrSettings", { action: "status" }); return requireCheck(value?.provider === "ocr_space" && value?.ocrSpaceConfigured === true, "OCR.space selected and configured; no image scanned"); } },
       { name: "SMS Bridge", label: "Configured", run: async () => requireCheck((await rpc("manageSmsEvidence", { action: "status" }))?.configured === true, "SMS evidence integration configured; device forwarding and delivery are not tested") },
-      { name: "Scheduler", run: async () => { const value = await gateway(); return requireCheck(Number(value.schedulerLastRunAt) > 0 && Date.now() - Number(value.schedulerLastRunAt) < 180_000, value.schedulerLastRunAt ? `Last scheduler completion: ${new Date(Number(value.schedulerLastRunAt)).toLocaleString()}` : "No completed scheduler run reported"); } },
       { name: "TGCloud Storage", label: "Configured", run: async () => requireCheck((await rpc("manageVideos", { action: "status" }))?.configured === true, "Telegram storage target configured; no upload submitted") },
       { name: "Customer Auth", run: async () => requireCheck((await session())?.authenticated === true, "Telegram user authentication valid for this session; other customer sessions not inspected") },
       { name: "Admin Auth", run: async () => { const value = await session(); return requireCheck(value?.authenticated === true && value?.isAdmin === true, "Verified Admin session responded"); } },
@@ -123,7 +121,7 @@ export default function TelegramServerlessSystemPanel({ onBack }: { onBack: () =
           const detail = await probe.run();
           return { name: probe.name, status: "ok" as const, ms: Math.round(performance.now() - started), detail, label: probe.label };
         } catch (error: any) {
-          const degraded = error?.diagnosticCondition === true && (error?.degraded === true || probe.label === "Configured" || probe.name === "Scheduler");
+          const degraded = error?.diagnosticCondition === true && (error?.degraded === true || probe.label === "Configured");
           return { name: probe.name, status: degraded ? "degraded" as const : "error" as const, ms: Math.round(performance.now() - started), detail: error?.message || "Request failed" };
         }
       }));

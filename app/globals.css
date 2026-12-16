@@ -1005,7 +1005,7 @@ body.splash-active #system-wide-proprietary-footer {
 }
 
 /* Secure-session artwork with a separate live loading indicator. */
-.prime-splash-network { width: 100%; margin: 0 auto 14px; position: relative; isolation: isolate; }
+.prime-splash-network { width: min(80%, 320px); margin: 0 auto 14px; position: relative; isolation: isolate; }
 .prime-splash-secure-art { display: block; width: 100%; height: auto; position: relative; }
 .prime-splash-progress { width: min(100% - 40px, 330px); height: 18px; margin: 2px auto 12px; overflow: hidden; border: 1px solid #a8d8bc; border-radius: 999px; background: #e8f4ec; box-shadow: inset 0 1px 2px rgb(15 23 42 / 12%); }
 .prime-splash-progress__fill { display: grid; height: 100%; min-width: 15%; place-items: center; overflow: hidden; border-radius: inherit; background: #17bd63; transition: width .25s ease-out; }
@@ -2775,7 +2775,7 @@ h1, h2, h3, h4, h5, h6, button, label, .font-heading, .prime-page-heading__title
 
 /* Uploaded brand image: displayed unchanged, only sized and framed for each surface. */
 .prime-splash-brand, .prime-splash-footer-brand { display: block; width: 100%; height: auto; object-fit: contain; filter: drop-shadow(0 3px 8px rgb(15 23 42 / 22%)); }
-.prime-splash-footer-brand { width: min(100%, 300px); }
+.prime-splash-footer-brand { width: min(100%, 200px); }
 
 /* Compact product hierarchy for the three-column portrait catalog. */
 #mobile-portrait-viewport .prime-shopfront-product-card {
