@@ -176,6 +176,16 @@ function matches(value, trigger, mode) {
   return source.includes(target);
 }
 
+function isAllowedButtonUrl(value) {
+  const url = String(value || '').trim();
+  if (/^https:\/\//i.test(url)) return true;
+  // Telegram clients treat this restricted internal form as a native
+  // Telegram deep link, avoiding the browser confirmation shown for external
+  // URL buttons. Keep the accepted shape narrow so arbitrary tg:// handlers
+  // cannot be stored through the Secretary configurator.
+  return /^tg:\/\/resolve\?domain=[A-Za-z0-9_]{3,64}$/i.test(url);
+}
+
 function validateAutomationFlow(flow) {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(flow.id || ''))) throw new Error('Step ID must be 1–64 letters, numbers, dashes, or underscores.');
   if (Array.from(String(flow.name || '')).length > 80) throw new Error('Step name must be 80 characters or fewer.');
@@ -192,8 +202,8 @@ function validateAutomationFlow(flow) {
     ids.add(buttonId);
     if (!label || Array.from(label).length > 64) throw new Error(`Button ${index + 1} needs a label of 1–64 characters.`);
     if (!['flow', 'text', 'reply', 'caption', 'media', 'markup', 'url'].includes(action)) throw new Error(`Button ${index + 1} has an unsupported action.`);
-    if (button?.url && !/^https:\/\//i.test(String(button.url))) throw new Error(`Button ${index + 1} URL must use HTTPS.`);
-    if (action === 'url' && !/^https:\/\//i.test(String(button?.url || ''))) throw new Error(`Button ${index + 1} needs an HTTPS URL.`);
+    if (button?.url && !isAllowedButtonUrl(button.url)) throw new Error(`Button ${index + 1} URL must use HTTPS or an approved Telegram deep link.`);
+    if (action === 'url' && !isAllowedButtonUrl(button?.url || '')) throw new Error(`Button ${index + 1} needs an HTTPS URL or an approved Telegram deep link.`);
     if (action === 'media' && !String(button?.mediaFileId || button?.media_file_id || button?.mediaUrl || button?.media_url || '').trim()) throw new Error(`Button ${index + 1} needs an uploaded Telegram file.`);
     if (action === 'caption' && Array.from(String(button?.caption ?? button?.response ?? '')).length > 1024) throw new Error(`Button ${index + 1} caption exceeds Telegram’s 1024-character limit.`);
     if (action === 'media' && Array.from(String(button?.caption || '')).length > 1024) throw new Error(`Button ${index + 1} media caption exceeds Telegram’s 1024-character limit.`);
