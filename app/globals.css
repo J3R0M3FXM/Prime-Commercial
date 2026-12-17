@@ -1006,7 +1006,8 @@ body.splash-active #system-wide-proprietary-footer {
 
 /* Secure-session artwork with a separate live loading indicator. */
 .prime-splash-network { width: min(80%, 320px); margin: 0 auto 14px; position: relative; isolation: isolate; }
-.prime-splash-secure-art { display: block; width: 100%; height: auto; position: relative; }
+.prime-splash-cloud-art { position: absolute; z-index: 0; top: 50%; left: 50%; width: max(100vw, 430px); height: 100%; transform: translate(-50%, -50%); pointer-events: none; }
+.prime-splash-secure-art { display: block; width: 100%; height: auto; position: relative; z-index: 1; }
 .prime-splash-progress { width: min(100% - 40px, 330px); height: 18px; margin: 2px auto 12px; overflow: hidden; border: 1px solid #a8d8bc; border-radius: 999px; background: #e8f4ec; box-shadow: inset 0 1px 2px rgb(15 23 42 / 12%); }
 .prime-splash-progress__fill { display: grid; height: 100%; min-width: 15%; place-items: center; overflow: hidden; border-radius: inherit; background: #17bd63; transition: width .25s ease-out; }
 .prime-startup-window .prime-splash-progress__fill { transition: none; }

@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect } from 'react';
 import connectionArtwork from '@/public/prime-splash-secure-connection.svg?inline';
+import cloudArtwork from '@/public/prime-splash-clouds.svg?inline';
 import brandArtwork from '@/public/prime-header-brand-refined.png?inline';
 
 export const StartupProgressContext = React.createContext<number | null>(null);
@@ -21,6 +22,7 @@ export default function SplashScreen({ title = 'INITIALIZING SECURE SESSION', su
     <div className="w-full max-w-[430px] mx-auto flex flex-col items-center justify-between flex-1 py-8 relative">
       <div className="flex w-full flex-col items-center justify-center pt-4">
         <div className="prime-splash-network" aria-label="Secure connection loading illustration">
+          <img className="prime-splash-cloud-art" src={cloudArtwork} alt="" aria-hidden="true" />
           <img data-splash-artwork className="prime-splash-secure-art" src={connectionArtwork} alt="Animated secure connection between a Telegram phone and PRIME servers" />
         </div>
         <div className="prime-splash-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={displayedProgress} aria-label="Startup progress">
