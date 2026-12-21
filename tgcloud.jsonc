@@ -3,6 +3,22 @@
   "static": {
     "source": "dist",
     "spa": true,
-    "immutable": ["/assets/*"]
+    "immutable": [
+      "/assets/*"
+    ]
+  },
+  "schedules": {
+    "primeStoryTick": {
+      "task": "primeStoryTick",
+      "cron": "* * * * *",
+      "enabled": true,
+      "input": {}
+    },
+    "primeCustomerRetry": {
+      "task": "primeCustomerRetry",
+      "cron": "* * * * *",
+      "enabled": true,
+      "input": {}
+    }
   }
 }

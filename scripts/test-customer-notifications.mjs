@@ -76,6 +76,42 @@ assert.equal((await manage({action:'list'},{staff:true})).notifications.length,1
 sqlite.exec('DROP TABLE telegram_notification_outbox');
 await Promise.all([sender.ensureNotificationOutbox(),sender.ensureNotificationOutbox()]);
 assert.ok(sqlite.prepare("SELECT name FROM sqlite_master WHERE name='telegram_notification_outbox'").get(),'Missing legacy notification storage is created without a schema migration');
+const retrySchedule = JSON.parse(readFileSync('tgcloud.jsonc','utf8')).schedules.primeCustomerRetry;
+assert.equal(retrySchedule.cron,'* * * * *');
+assert.equal(retrySchedule.enabled,true);
+const {orderKeyboard} = load('tgcloud/lib/order-notifications.js',['orderKeyboard'],{api,db,...content});
+const task=load('tgcloud/tasks/'+retrySchedule.task+'.js',['handler'],{api,db,orderKeyboard,...content}).handler;
+async function queueRetry() {
+  sqlite.exec("DELETE FROM telegram_notification_outbox; UPDATE orders SET status='Completed',payment_status='Paid',control_state=''");
+  fail=true;
+  await sender.notifyOrderStatusChanged(order);
+  fail=false;
+  sqlite.exec("UPDATE telegram_notification_outbox SET next_attempt_at=unixepoch()-1");
+}
+await queueRetry();
+const concurrent = await Promise.all([task(),task(),sender.dispatchOrderNotificationRetries()]);
+assert.equal(concurrent.reduce((n,x)=>n+x.sent,0),1);
+assert.equal(sqlite.prepare('SELECT chat_id FROM telegram_notification_outbox').get().chat_id,'');
+await queueRetry();
+sqlite.exec("UPDATE telegram_notification_outbox SET chat_id='999'");
+assert.equal((await task()).stale,1);
+await queueRetry();
+sqlite.exec("UPDATE orders SET status='Pending'");
+assert.equal((await task()).stale,1);
+await queueRetry();
+sqlite.exec("UPDATE telegram_notification_outbox SET button_label='Open Admin Order'");
+assert.deepEqual(await task(),{sent:0,stale:0,errors:0});
+await queueRetry();
+const realSend=api.sendMessage;
+api.sendMessage=async()=>{throw Object.assign(Error('Too Many Requests'),{parameters:{retry_after:180}});};
+assert.equal((await task()).errors,1);
+assert.ok(sqlite.prepare('SELECT next_attempt_at-unixepoch() AS delay FROM telegram_notification_outbox').get().delay>=179);
+assert.equal((await task()).errors,0);
+await queueRetry();
+api.sendMessage=async()=>{throw Error('Forbidden: bot was blocked by the user');};
+assert.equal((await task()).errors,1);
+assert.equal(sqlite.prepare('SELECT last_error FROM telegram_notification_outbox').get().last_error,'recipient_unavailable');
+api.sendMessage=realSend;
 sqlite.close();
 console.log('PASS: status-specific PRIME Core messages, real saved-order recipients, exact inline destinations, deadline timing, cancellation reasons, leased retries, stale-message suppression and staff-only outbox management.');
 

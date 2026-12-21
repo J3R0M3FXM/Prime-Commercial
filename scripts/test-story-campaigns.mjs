@@ -89,3 +89,20 @@ const attempts = calls.groups.length;
 assert.deepEqual(await campaign.dispatchStoryCampaigns(),{stories:0,messages:0,uncertain:0});
 assert.equal(calls.groups.length,attempts,'An unconfirmed photo must not be resent automatically');
 console.log('PASS: group photo payload and missing-photo confirmation recovery.');
+
+const schedule = JSON.parse(readFileSync('tgcloud.jsonc','utf8')).schedules.primeStoryTick;
+assert.equal(schedule.cron, '* * * * *');
+assert.equal(schedule.enabled, true);
+const taskSource = readFileSync('tgcloud/tasks/' + schedule.task + '.js','utf8')
+  .replace(/^import .*;\n/gm,'').replace('export default async function','return async function');
+const tick = new Function('dispatchStoryCampaigns',taskSource)(campaign.dispatchStoryCampaigns);
+confirmPhoto = true;
+const scheduled = {...base,id:'campaign-0000000007',publishAt:Math.floor(Date.now()/1000)+120};
+await campaign.createStoryCampaign(scheduled,'staff-1');
+assert.deepEqual(await tick(),{stories:0,messages:0,uncertain:0});
+sqlite.prepare('UPDATE secretary_story_campaigns SET publish_at=unixepoch() WHERE id=?').run(scheduled.id);
+const [native,backup] = await Promise.all([tick(),campaign.dispatchStoryCampaigns()]);
+assert.equal(native.stories + backup.stories,1);
+assert.equal(native.messages + backup.messages,1);
+assert.deepEqual(await tick(),{stories:0,messages:0,uncertain:0});
+console.log('PASS: minute task never sends early and concurrent fallback cannot double-send.');
