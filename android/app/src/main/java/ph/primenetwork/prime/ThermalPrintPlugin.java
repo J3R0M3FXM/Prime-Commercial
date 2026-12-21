@@ -92,20 +92,20 @@ public class ThermalPrintPlugin extends Plugin {
                 if (device.getBondState() != BluetoothDevice.BOND_BONDED) throw new IllegalStateException("Pair this printer in Android Settings first.");
                 byte[] bytes = Base64.decode(image.substring(image.indexOf(',') + 1), Base64.DEFAULT);
                 bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                if (bitmap == null || bitmap.getWidth() != 304 || bitmap.getHeight() > 15000) throw new IllegalArgumentException("Invalid delivery slip image.");
+                if (bitmap == null || bitmap.getWidth() != 392 || bitmap.getHeight() > 15000) throw new IllegalArgumentException("Invalid delivery slip image.");
                 try (BluetoothSocket socket = device.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"))) {
                     socket.connect();
                     OutputStream stream = socket.getOutputStream();
                     stream.write(new byte[]{0x1b, 0x40});
-                    // GS v 0: native 1-bit raster, 38 bytes = 304 printer dots.
+                    // GS v 0: native 1-bit raster, 49 bytes = 392 printer dots.
                     for (int top = 0; top < bitmap.getHeight(); top += 64) {
                         int rows = Math.min(64, bitmap.getHeight() - top);
-                        stream.write(new byte[]{0x1d, 0x76, 0x30, 0, 38, 0, (byte)rows, 0});
-                        byte[] raster = new byte[38 * rows];
-                        for (int y = 0; y < rows; y++) for (int x = 0; x < 304; x++) {
+                        stream.write(new byte[]{0x1d, 0x76, 0x30, 0, 49, 0, (byte)rows, 0});
+                        byte[] raster = new byte[49 * rows];
+                        for (int y = 0; y < rows; y++) for (int x = 0; x < 392; x++) {
                             int pixel = bitmap.getPixel(x, top + y);
                             int luminance = (((pixel >> 16) & 255) * 299 + ((pixel >> 8) & 255) * 587 + (pixel & 255) * 114) / 1000;
-                            if (luminance < 160 && ((pixel >>> 24) & 255) > 127) raster[y * 38 + x / 8] |= (byte)(0x80 >> (x % 8));
+                            if (luminance < 160 && ((pixel >>> 24) & 255) > 127) raster[y * 49 + x / 8] |= (byte)(0x80 >> (x % 8));
                         }
                         stream.write(raster); stream.flush(); Thread.sleep(20);
                     }
@@ -127,16 +127,16 @@ public class ThermalPrintPlugin extends Plugin {
                 throw new IllegalArgumentException("Invalid delivery slip.");
             byte[] bytes = Base64.decode(image.substring(image.indexOf(',') + 1), Base64.DEFAULT);
             Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-            if (bitmap == null || bitmap.getWidth() != 304) throw new IllegalArgumentException("Invalid slip image.");
+            if (bitmap == null || bitmap.getWidth() != 392) throw new IllegalArgumentException("Invalid slip image.");
             String title = call.getString("title", "Delivery Slip");
             getActivity().runOnUiThread(() -> {
                 try {
                     PrintManager manager = (PrintManager)getActivity().getSystemService(Context.PRINT_SERVICE);
                     PrintAttributes attributes = new PrintAttributes.Builder()
-                        .setMediaSize(new PrintAttributes.MediaSize("PRIME_38MM", "38 mm continuous", 1496, (int)Math.ceil(height / 25.4 * 1000)))
+                        .setMediaSize(new PrintAttributes.MediaSize("PRIME_58MM", "58 mm continuous", 2283, (int)Math.ceil(height / 25.4 * 1000)))
                         .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                         .setColorMode(PrintAttributes.COLOR_MODE_MONOCHROME)
-                        .setResolution(new PrintAttributes.Resolution("THERMAL", "203 dpi", 203, 203)).build();
+                        .setResolution(new PrintAttributes.Resolution("THERMAL", "208 dpi", 208, 208)).build();
                     manager.print(title, new PrintDocumentAdapter() {
                         public void onLayout(PrintAttributes oldAttributes, PrintAttributes newAttributes, CancellationSignal cancel, LayoutResultCallback callback, Bundle extras) {
                             if (cancel.isCanceled()) { callback.onLayoutCancelled(); return; }
@@ -146,10 +146,11 @@ public class ThermalPrintPlugin extends Plugin {
                             if (cancel.isCanceled()) { callback.onWriteCancelled(); return; }
                             PdfDocument pdf = new PdfDocument();
                             try (FileOutputStream stream = new FileOutputStream(destination.getFileDescriptor())) {
-                                int widthPt = (int)Math.ceil(38 / 25.4 * 72);
+                                int widthPt = (int)Math.ceil(58 / 25.4 * 72);
                                 int heightPt = (int)Math.ceil(height / 25.4 * 72);
                                 PdfDocument.Page page = pdf.startPage(new PdfDocument.PageInfo.Builder(widthPt, heightPt, 1).create());
-                                page.getCanvas().drawBitmap(bitmap, null, new RectF(0, 0, widthPt, heightPt), null);
+                                float inset = (widthPt - bitmap.getWidth() * 72f / 208f) / 2f;
+                                page.getCanvas().drawBitmap(bitmap, null, new RectF(inset, 0, widthPt-inset, bitmap.getHeight()*72f/208f), null);
                                 pdf.finishPage(page); pdf.writeTo(stream);
                                 if (cancel.isCanceled()) callback.onWriteCancelled(); else callback.onWriteFinished(new PageRange[]{new PageRange(0,0)});
                             } catch (Exception e) { callback.onWriteFailed("Could not create delivery slip PDF."); }

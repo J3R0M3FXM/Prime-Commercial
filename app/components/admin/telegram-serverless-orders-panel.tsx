@@ -647,6 +647,10 @@ export default function TelegramServerlessOrdersPanel({
               {selectedOrder.payableOnDelivery>0 && <div className="om-courier-due"><span>Pay Courier on Delivery</span><strong>{formatPHP(selectedOrder.payableOnDelivery)}</strong></div>}
               <small className="om-action-feedback" role="status" aria-live="polite">{busyAction ? "Saving action…" : detailLoading ? "Refreshing transaction…" : ""}</small>
             </section>
+            <div className="px-3 py-2">
+              <button type="button" disabled={detailLoading || Boolean(detailError)} onClick={() => setSlipOpen(true)} className="serverless-action w-full disabled:opacity-50">Print Delivery Slip · 58 mm</button>
+              {slipOpen && slip && <DeliverySlipDialog slip={slip} onClose={() => setSlipOpen(false)}/>}
+            </div>
             {selectedOrder.notes.startsWith('POS ·') && <section aria-label="Order invoice" className="om-invoice-actions-section border-b border-slate-200 py-2 space-y-2">
               <div className="grid grid-cols-2 gap-2"><button type="button" className="serverless-action" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||['cancelled','expired','rejected'].includes(selectedOrder.status.toLowerCase())} onClick={()=>setInvoiceOrder({orderNumber:selectedOrder.orderNumber,paymentMethodId:selectedOrder.paymentMethodId})}>Invoice image</button>
               {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<button type="button" className="serverless-action serverless-action--primary" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||invoiceExpired||selectedOrder.workflow?.editState==='pending'||selectedOrder.workflow?.cancellationRequested===true} onClick={()=>void runAction(selectedOrder,'confirmPosPayment')}>Confirm payment received</button>}</div>
@@ -754,8 +758,6 @@ export default function TelegramServerlessOrdersPanel({
             <section hidden={orderDetailTab !== "fulfillment"}>
             <details className="serverless-disclosure" open>
               <summary>Delivery Details</summary>
-              <button type="button" disabled={detailLoading || Boolean(detailError)} onClick={() => setSlipOpen(true)} className="m-3 rounded-lg bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-50">Generate Delivery Slip · 38 mm</button>
-              {slipOpen && slip && <DeliverySlipDialog slip={slip} onClose={() => setSlipOpen(false)}/>}
               <div className="serverless-disclosure__body"><div className="serverless-fields text-xs">
                 {copyField("Telegram Name", selectedOrder.telegramName, "telegram-name")}
                 {copyField("Telegram Handle", selectedOrder.telegramUsername ? `@${selectedOrder.telegramUsername}` : "", "telegram-handle")}
