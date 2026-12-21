@@ -26,6 +26,11 @@ globalThis.__workspaceRpc=async(name,input={})=>{
  if(name==='manageSmsEvidence'||name==='manageVideos')return {configured:true};
  if(name==='getTelegramSession')return {authenticated:!rejectSession,isAdmin:!rejectSession};
  if(name==='getPublicOrderQueue')return {pending:0,processing:0,completed:0};
+ if(name==='manageNotifications')return {notifications:[
+  {id:'a',status:'failed',lastError:'superseded_status_or_template',messageText:'private body',createdAt:1000},
+  {id:'b',status:'failed',lastError:'recipient_unavailable',createdAt:2000},
+  {id:'c',status:'sent',sentAt:7000,createdAt:3000}
+ ]};
  if(name==='manageOrders')return {orders:[]};
  if(name==='health'&&input.action==='getStoreStatus')return {acceptingOrders:storeOpen};
  if(name==='health'&&input.action==='setStoreStatus'){if(storeSaveFails)throw Error('Status save failed');storeOpen=input.acceptingOrders;return {acceptingOrders:storeOpen};}
@@ -119,6 +124,16 @@ const monitorStyles=document.createElement('style');monitorStyles.textContent=re
 const systemRoot=createRoot(document.getElementById('root'));const System=await bundle('app/components/admin/telegram-serverless-system-panel.tsx');
 await act(async()=>systemRoot.render(createElement(System,{onBack(){}})));
 assert.ok(document.querySelector('main.serverless-admin-panel.serverless-system-panel'),'System must participate in the bounded scrolling shell');
+await act(async()=>[...document.querySelectorAll('[role=tab]')].find(button=>button.textContent==='Alerts').click());
+assert.match(document.body.textContent,/Sent in 4s/);
+assert.match(document.body.textContent,/Telegram could not reach/);
+assert.match(document.body.textContent,/Skipped because/);
+assert.doesNotMatch(document.body.textContent,/private body/);
+assert.ok(calls.some(c=>c.name==='manageNotifications'&&c.input.action==='list'));
+const filter=document.querySelector('[aria-label="Filter notifications"]');
+await act(async()=>{filter.value='Failed';filter.dispatchEvent(new Event('change',{bubbles:true}));});
+assert.doesNotMatch(document.body.textContent,/Skipped because/);
+assert.match(document.body.textContent,/Telegram could not reach/);
 await act(async()=>[...document.querySelectorAll('[role=tab]')].find(button=>button.textContent==='API').click());
 assert.match(document.body.textContent,/TomTom/);assert.match(document.body.textContent,/IPLocate/);
 await act(async()=>[...document.querySelectorAll('[role=tab]')].find(button=>button.textContent==='Diagnostics').click());

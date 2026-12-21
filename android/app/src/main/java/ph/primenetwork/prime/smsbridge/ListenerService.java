@@ -39,6 +39,12 @@ public final class ListenerService extends Service {
       if(!store.prefs().getBoolean("adminAlertsEnabled",false))return;
       String session=SecureAdminAuthPlugin.readStoredSession(this);if(session.isEmpty())return;
       NotificationManager manager=getSystemService(NotificationManager.class);
+      // Preserve the cursor while Android prevents this channel from posting.
+      if(!manager.areNotificationsEnabled())return;
+      if(Build.VERSION.SDK_INT>=26){
+        NotificationChannel channel=manager.getNotificationChannel(ALERT_CHANNEL);
+        if(channel==null||channel.getImportance()==NotificationManager.IMPORTANCE_NONE)return;
+      }
       if(!store.prefs().getBoolean("adminAlertPolicyV2",false)){
         // Remove the old repeated order alerts, keeping the monitor notification.
         for(android.service.notification.StatusBarNotification active:manager.getActiveNotifications())if(ALERT_CHANNEL.equals(active.getNotification().getChannelId()))manager.cancel(active.getId());
@@ -65,12 +71,12 @@ public final class ListenerService extends Service {
         String signature=title+"\n"+body,seenKey="admin-alert-seen:"+key;
         if(!AdminAlertPolicy.changed(store.prefs().getString(seenKey,""),signature))continue;
         long now=System.currentTimeMillis(),last=store.prefs().getLong(seenKey+":at",0L);
-        if(!store.prefs().edit().putString(seenKey,signature).putLong(seenKey+":at",now).commit())continue;
         int id=AdminAlertPolicy.notificationId(key);
         PendingIntent open=PendingIntent.getActivity(this,id,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder builder=new Notification.Builder(this,ALERT_CHANNEL).setSmallIcon(R.drawable.ic_stat_prime).setContentTitle(title).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).setGroup("prime-admin-updates").setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_EVENT);
         if(AdminAlertPolicy.quiet(last,now))builder.setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
         manager.notify(id,builder.build());
+        if(!store.prefs().edit().putString(seenKey,signature).putLong(seenKey+":at",now).commit())return;
       }
       if(events.length()>0)store.prefs().edit().putLong("lastAdminAlertAt",newest).putString("lastAdminAlertId",newestId).commit();
     }catch(Exception ignored){}finally{polling.set(false);}},"prime-admin-alert-poll").start();

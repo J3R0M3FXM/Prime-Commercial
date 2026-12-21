@@ -47,6 +47,17 @@ jobs:
       - name: Build installable debug APK
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Verify PRIME Admin package, version and signature
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/prime-package.txt"
+          code=$(awk '$1=="versionCode" {print $2; exit}' android/app/build.gradle)
+          version=$(awk '$1=="versionName" {print $2; exit}' android/app/build.gradle | tr -d '"')
+          test -n "$code" && test -n "$version"
+          grep -F "package: name='ph.primenetwork.prime' versionCode='$code' versionName='$version'" "$RUNNER_TEMP/prime-package.txt"
+          sha256sum "$apk"
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:

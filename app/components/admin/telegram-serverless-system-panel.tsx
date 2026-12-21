@@ -1,5 +1,6 @@
 "use client";
 
+import TelegramServerlessNotificationsPanel from "./telegram-serverless-notifications-panel";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { CheckCircle2, CircleAlert, Activity, Bot, Cloud, Code2, Database, Globe, HardDrive, KeyRound, Layers, LocateFixed, MapPin, MessageSquare, Network, Package, ScanText, Truck, UserCheck, ArrowLeft, Loader2, RefreshCw, Save, ShieldCheck, Unplug } from "lucide-react";
@@ -25,7 +26,7 @@ const diagnosticColor = (status: DiagnosticResult["status"]) => status === "ok" 
 const diagnosticLabel = (item: DiagnosticResult) => item.status === "ok" ? (item.label || "Online") : item.status === "degraded" ? "Degraded" : "Failed";
 
 export default function TelegramServerlessSystemPanel({ onBack }: { onBack: () => void }) {
-  const [activeSection, setActiveSection] = useState<"diagnostics" | "api">("diagnostics");
+  const [activeSection, setActiveSection] = useState<"diagnostics" | "api" | "alerts">("diagnostics");
   const [diagnostics, setDiagnostics] = useState<DiagnosticResult[] | null>(null);
   const [checkingSystem, setCheckingSystem] = useState(false);
   const checkingRef = useRef(false);
@@ -238,12 +239,14 @@ export default function TelegramServerlessSystemPanel({ onBack }: { onBack: () =
     <div className="prime-system-content mx-auto max-w-[430px]">
       <header className="serverless-panel-header flex items-center gap-3 border bg-white p-4">
         <button type="button" onClick={onBack} className="border p-2" aria-label="Back to Admin"><ArrowLeft className="h-5 w-5" /></button>
-        <div><h1 id="serverless-system-title" className="text-xl font-bold">{activeSection === "diagnostics" ? "Diagnostics" : "API"}</h1></div>
+        <div><h1 id="serverless-system-title" className="text-xl font-bold">{activeSection === "diagnostics" ? "Diagnostics" : activeSection === "alerts" ? "Notifications" : "API"}</h1></div>
       </header>
       <div className="prime-system-tabs" role="tablist" aria-label="System submodules">
         <button type="button" role="tab" aria-selected={activeSection === "diagnostics"} onClick={() => { setActiveSection("diagnostics"); setMessage(""); }} className={`border px-3 py-3 text-sm font-bold ${activeSection === "diagnostics" ? "border-slate-900 bg-slate-900 text-white" : "bg-white text-slate-700"}`}><Activity aria-hidden="true" />Diagnostics</button>
         <button type="button" role="tab" aria-selected={activeSection === "api"} onClick={() => { setActiveSection("api"); setMessage(""); }} className={`border px-3 py-3 text-sm font-bold ${activeSection === "api" ? "border-slate-900 bg-slate-900 text-white" : "bg-white text-slate-700"}`}><Code2 aria-hidden="true" />API</button>
+        <button type="button" role="tab" aria-selected={activeSection === "alerts"} onClick={() => { setActiveSection("alerts"); setMessage(""); }} className={`border px-3 py-3 text-sm font-bold ${activeSection === "alerts" ? "border-slate-900 bg-slate-900 text-white" : "bg-white text-slate-700"}`}><MessageSquare aria-hidden="true" />Alerts</button>
       </div>
+      {activeSection === "alerts" && <TelegramServerlessNotificationsPanel />}
       {activeSection === "diagnostics" && <section className="prime-monitor" aria-labelledby="serverless-system-title">
         <div className="prime-monitor-heading">
           <p role="status" className={`prime-monitor-summary ${hasFailure ? "text-red-700" : hasDegraded ? "text-orange-700" : "text-emerald-700"}`}>{!lastChecked ? <Loader2 aria-hidden="true" className="animate-spin" /> : (hasFailure || hasDegraded) ? <CircleAlert aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}{!lastChecked ? "Checking services…" : hasFailure ? "Some services need attention" : hasDegraded ? "Some services are degraded" : "All checked services responding"}</p>

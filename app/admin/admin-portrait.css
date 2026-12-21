@@ -657,11 +657,11 @@ html[data-prime-theme="dark"] .promo-module .serverless-record { background:var(
   border-radius: 6px; background: linear-gradient(#fff,#edf4ff); box-shadow: 0 2px 3px #24457224;
 }
 #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-system-tabs {
-  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0; margin-bottom: 10px;
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0; margin-bottom: 10px;
   border: 1px solid white; border-radius: 9px; background: linear-gradient(110deg,#fff9,#dce9fb80); box-shadow: 0 3px 7px #37628b24;
 }
 #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-system-tabs > button {
-  display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 33px;
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 33px;
   padding: 6px 3px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #061630; font-size: 13px; font-weight: 700;
 }
 #mobile-portrait-viewport.admin-viewport .serverless-system-panel .prime-system-tabs > button:is([aria-selected=true],[aria-current=page]) {
