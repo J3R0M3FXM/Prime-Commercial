@@ -8,6 +8,7 @@ import TelegramMediaImage from "@/app/components/telegram-media-image";
 import "./secretary-configurator.css";
 import SecretaryMenuTree from "./secretary-menu-tree";
 import { createSecretaryStarter, SECRETARY_STARTER_ID, secretaryLevelLabel, secretaryMenuPath, secretaryMenuProblems } from "@/lib/secretary-menu-template";
+import SecretaryBroadcastPanel from "./secretary-broadcast-panel";
 import SecretarySchedulerPanel from "./secretary-scheduler-panel";
 
 type Action = "flow" | "reply" | "url";
@@ -147,7 +148,7 @@ export default function TelegramSecretaryConfigurator({ serverless = false, onBa
   const [notice, setNotice] = useState("");
   const [outlineRootId, setOutlineRootId] = useState("");
   const [monoMode, setMonoMode] = useState(false);
-  const [section, setSection] = useState<"steps" | "settings" | "preview">("steps");
+  const [section, setSection] = useState<"steps" | "settings" | "preview" | "broadcast">("steps");
   const [workspace, setWorkspace] = useState<"tree" | "editor" | "buttons">("tree");
 
   async function requestAutomation(action: string, payload: Record<string, unknown> = {}, _legacyRequest?: RequestInit, _legacyUrl?: string) {
@@ -413,8 +414,9 @@ export default function TelegramSecretaryConfigurator({ serverless = false, onBa
       </header>
 
       <nav className="secretary-section-tabs" aria-label="Secretary workspace">
-        {([ ["steps", "Menu"], ["preview", "Preview"], ["settings", "Settings"] ] as const).map(([id,label]) => <button type="button" key={id} disabled={busy || uploadingPhoto} aria-current={section===id?"page":undefined} onClick={()=>leaveEditor(()=>{setSection(id);if(id==="steps"){setWorkspace("tree");setSelected(null);setPendingParentId("");}})}>{label}</button>)}
+        {([ ["steps", "Menu"], ["preview", "Preview"], ["settings", "Settings"], ["broadcast", "Broadcast"] ] as const).filter(([id]) => serverless || id !== "broadcast").map(([id,label]) => <button type="button" key={id} disabled={busy || uploadingPhoto} aria-current={section===id?"page":undefined} onClick={()=>leaveEditor(()=>{setSection(id);if(id==="steps"){setWorkspace("tree");setSelected(null);setPendingParentId("");}})}>{label}</button>)}
       </nav>
+      {section === "broadcast" && serverless && <SecretaryBroadcastPanel/>}
 
       <div hidden={section !== "preview"}>
       <details><summary>Preview appearance</summary><section className="secretary-display-option" aria-label="Text Display Options">

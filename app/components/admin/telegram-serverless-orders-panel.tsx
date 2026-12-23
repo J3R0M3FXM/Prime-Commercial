@@ -199,6 +199,17 @@ function timestampMs(value: any, depth = 0): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function deliveryJobDate(value: unknown) {
+  const ms = timestampMs(value);
+  if (ms === null || !Number.isFinite(new Date(ms).getTime())) return "—";
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Manila", month: "long", day: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hour12: true,
+  }).formatToParts(ms);
+  const field = (type: string) => parts.find(part => part.type === type)?.value;
+  return `${field("month")?.toUpperCase()} ${field("day")}, ${field("year")} | ${field("hour")}:${field("minute")} ${field("dayPeriod")}`;
+}
+
 function displayDate(value: any) {
   const ms = timestampMs(value);
   return ms === null ? "—" : new Date(ms).toLocaleString("en-PH", { timeZone: "Asia/Manila" });
@@ -400,7 +411,7 @@ export default function TelegramServerlessOrdersPanel({
   useEffect(() => { setSlipOpen(false);setInvoiceOrder(null); }, [selectedId]);
   const slip = useMemo(() => selectedOrder ? ({
     orderNumber: selectedOrder.orderNumber,
-    dateTime: displayDate(selectedOrder.createdAt),
+    dateTime: deliveryJobDate(selectedOrder.createdAt),
     receiver: String(selectedOrder.deliveryAddress?.receiverName || selectedOrder.customerName || ""),
     phone: String(selectedOrder.deliveryAddress?.receiverPhone || selectedOrder.customerPhone || ""),
     address: addressText(selectedOrder.deliveryAddress&&typeof selectedOrder.deliveryAddress==='object'?{...selectedOrder.deliveryAddress,unitDetails:undefined}:selectedOrder.deliveryAddress),
@@ -648,7 +659,7 @@ export default function TelegramServerlessOrdersPanel({
               <small className="om-action-feedback" role="status" aria-live="polite">{busyAction ? "Saving action…" : detailLoading ? "Refreshing transaction…" : ""}</small>
             </section>
             <div className="px-3 py-2">
-              <button type="button" disabled={detailLoading || Boolean(detailError)} onClick={() => setSlipOpen(true)} className="serverless-action w-full disabled:opacity-50">Print Delivery Slip · 58 mm</button>
+              <button type="button" disabled={detailLoading || Boolean(detailError)} onClick={() => setSlipOpen(true)} className="serverless-action w-full disabled:opacity-50">Print Delivery Slip · 50 × 70 mm</button>
               {slipOpen && slip && <DeliverySlipDialog slip={slip} onClose={() => setSlipOpen(false)}/>}
             </div>
             {selectedOrder.notes.startsWith('POS ·') && <section aria-label="Order invoice" className="om-invoice-actions-section border-b border-slate-200 py-2 space-y-2">

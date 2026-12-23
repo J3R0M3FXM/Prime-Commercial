@@ -92,7 +92,7 @@ public class ThermalPrintPlugin extends Plugin {
                 if (device.getBondState() != BluetoothDevice.BOND_BONDED) throw new IllegalStateException("Pair this printer in Android Settings first.");
                 byte[] bytes = Base64.decode(image.substring(image.indexOf(',') + 1), Base64.DEFAULT);
                 bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                if (bitmap == null || bitmap.getWidth() != 392 || bitmap.getHeight() > 15000) throw new IllegalArgumentException("Invalid delivery slip image.");
+                if (bitmap == null || bitmap.getWidth() != 409 || bitmap.getHeight() != 573) throw new IllegalArgumentException("Invalid delivery slip image.");
                 try (BluetoothSocket socket = device.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"))) {
                     socket.connect();
                     OutputStream stream = socket.getOutputStream();
@@ -103,13 +103,13 @@ public class ThermalPrintPlugin extends Plugin {
                         stream.write(new byte[]{0x1d, 0x76, 0x30, 0, 49, 0, (byte)rows, 0});
                         byte[] raster = new byte[49 * rows];
                         for (int y = 0; y < rows; y++) for (int x = 0; x < 392; x++) {
-                            int pixel = bitmap.getPixel(x, top + y);
+                            int pixel = bitmap.getPixel(x + 8, top + y);
                             int luminance = (((pixel >> 16) & 255) * 299 + ((pixel >> 8) & 255) * 587 + (pixel & 255) * 114) / 1000;
                             if (luminance < 160 && ((pixel >>> 24) & 255) > 127) raster[y * 49 + x / 8] |= (byte)(0x80 >> (x % 8));
                         }
                         stream.write(raster); stream.flush(); Thread.sleep(20);
                     }
-                    stream.write(new byte[]{0x1b, 0x4a, 24}); stream.flush();
+                    // The 573 raster rows already advance one full sticker.
                 }
                 call.resolve();
             } catch (Exception e) {
@@ -123,17 +123,17 @@ public class ThermalPrintPlugin extends Plugin {
         try {
             String image = call.getString("image", "");
             double height = call.getDouble("heightMm", 0.0);
-            if (!image.startsWith("data:image/png;base64,") || image.length() > 4000000 || height < 10 || height > 2000)
+            if (!image.startsWith("data:image/png;base64,") || image.length() > 4000000 || height != 70)
                 throw new IllegalArgumentException("Invalid delivery slip.");
             byte[] bytes = Base64.decode(image.substring(image.indexOf(',') + 1), Base64.DEFAULT);
             Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-            if (bitmap == null || bitmap.getWidth() != 392) throw new IllegalArgumentException("Invalid slip image.");
+            if (bitmap == null || bitmap.getWidth() != 409 || bitmap.getHeight() != 573) throw new IllegalArgumentException("Invalid slip image.");
             String title = call.getString("title", "Delivery Slip");
             getActivity().runOnUiThread(() -> {
                 try {
                     PrintManager manager = (PrintManager)getActivity().getSystemService(Context.PRINT_SERVICE);
                     PrintAttributes attributes = new PrintAttributes.Builder()
-                        .setMediaSize(new PrintAttributes.MediaSize("PRIME_58MM", "58 mm continuous", 2283, (int)Math.ceil(height / 25.4 * 1000)))
+                        .setMediaSize(new PrintAttributes.MediaSize("PRIME_50X70", "50 × 70 mm sticker", 1969, 2756))
                         .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                         .setColorMode(PrintAttributes.COLOR_MODE_MONOCHROME)
                         .setResolution(new PrintAttributes.Resolution("THERMAL", "208 dpi", 208, 208)).build();
@@ -146,11 +146,10 @@ public class ThermalPrintPlugin extends Plugin {
                             if (cancel.isCanceled()) { callback.onWriteCancelled(); return; }
                             PdfDocument pdf = new PdfDocument();
                             try (FileOutputStream stream = new FileOutputStream(destination.getFileDescriptor())) {
-                                int widthPt = (int)Math.ceil(58 / 25.4 * 72);
-                                int heightPt = (int)Math.ceil(height / 25.4 * 72);
+                                int widthPt = (int)Math.round(50 / 25.4 * 72);
+                                int heightPt = (int)Math.round(height / 25.4 * 72);
                                 PdfDocument.Page page = pdf.startPage(new PdfDocument.PageInfo.Builder(widthPt, heightPt, 1).create());
-                                float inset = (widthPt - bitmap.getWidth() * 72f / 208f) / 2f;
-                                page.getCanvas().drawBitmap(bitmap, null, new RectF(inset, 0, widthPt-inset, bitmap.getHeight()*72f/208f), null);
+                                page.getCanvas().drawBitmap(bitmap, null, new RectF(0, 0, widthPt, heightPt), null);
                                 pdf.finishPage(page); pdf.writeTo(stream);
                                 if (cancel.isCanceled()) callback.onWriteCancelled(); else callback.onWriteFinished(new PageRange[]{new PageRange(0,0)});
                             } catch (Exception e) { callback.onWriteFailed("Could not create delivery slip PDF."); }

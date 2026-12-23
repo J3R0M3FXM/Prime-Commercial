@@ -14,14 +14,14 @@ const ThermalPrint = registerPlugin<{
 }>('ThermalPrint');
 
 export default function DeliverySlipDialog({slip,onClose}:{slip:DeliverySlip;onClose:()=>void}) {
-  const [image,setImage]=useState(''),[height,setHeight]=useState(0),[retry,setRetry]=useState(0);
+  const [image,setImage]=useState(''),[retry,setRetry]=useState(0);
   const [imageBlob,setImageBlob]=useState<Blob|null>(null);
   const [error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
   const [printers,setPrinters]=useState<PairedPrinter[]>([]),[printer,setPrinter]=useState('');
   const oneGram=Boolean((window as any).__ONEGRAM_EMBEDDED_UI__);
   const native=!oneGram && Capacitor.isNativePlatform();
   useEffect(()=>{
-    let active=true,url='';setImage('');setImageBlob(null);setHeight(0);setError('');setStatus('');
+    let active=true,url='';setImage('');setImageBlob(null);setError('');setStatus('');
     async function generate() {
       try {
       let reference = String(slip.courierLogo || '').trim();
@@ -44,7 +44,7 @@ export default function DeliverySlipDialog({slip,onClose}:{slip:DeliverySlip;onC
       }
     }
     generate().then(result=>{
-      if(active && result){url=URL.createObjectURL(result.blob);setImage(url);setImageBlob(result.blob);setHeight(result.height*25.4/208);}
+      if(active && result){url=URL.createObjectURL(result.blob);setImage(url);setImageBlob(result.blob);}
     }).catch(e=>{if(active)setError(e?.message || e?.description || 'Unable to generate this delivery slip.');});
     return()=>{active=false;if(url)URL.revokeObjectURL(url);};
   },[slip,retry]);
@@ -77,11 +77,11 @@ export default function DeliverySlipDialog({slip,onClose}:{slip:DeliverySlip;onC
       } else if(bluetooth) {
         await ThermalPrint.printBluetooth({image:await documentImageDataUrl(imageBlob),address:printer});
         setStatus('Slip sent to the selected printer.');
-      } else if(native) await ThermalPrint.print({image:await documentImageDataUrl(imageBlob),heightMm:height,title:'Delivery '+slip.orderNumber});
+      } else if(native) await ThermalPrint.print({image:await documentImageDataUrl(imageBlob),heightMm:70,title:'Delivery '+slip.orderNumber});
       else {
         const popup=window.open('','_blank','width=430,height=700');
         if(!popup)throw Error('Allow pop-ups to open the print dialog.');
-        popup.document.write(`<!doctype html><html><head><title>Delivery Slip</title><style>@page{size:58mm ${height}mm;margin:0}html,body{margin:0;width:58mm}img{display:block;width:47.87mm;margin:auto;height:auto}</style></head><body><img alt="Delivery slip"></body></html>`);
+        popup.document.write(`<!doctype html><html><head><title>Delivery Slip</title><style>@page{size:50mm 70mm;margin:0}html,body{margin:0;width:50mm}img{display:block;width:50mm;margin:0;height:70mm}</style></head><body><img alt="Delivery slip"></body></html>`);
         popup.document.close();
         const img=popup.document.querySelector('img')!;
         img.onload=()=>{popup.focus();popup.print();};img.src=image;
@@ -89,14 +89,14 @@ export default function DeliverySlipDialog({slip,onClose}:{slip:DeliverySlip;onC
     }catch(e){setError(e instanceof Error?e.message:'Printing unavailable.');}
     finally{setBusy(false);}
   }
-  return createPortal(<div className="delivery-slip-overlay" role="dialog" aria-modal="true" aria-label="58 mm Delivery Slip">
-    <header><strong>Delivery Slip · 58 mm</strong><button type="button" onClick={onClose} aria-label="Close delivery slip">Close</button></header>
+  return createPortal(<div className="delivery-slip-overlay" role="dialog" aria-modal="true" aria-label="50 × 70 mm Delivery Slip">
+    <header><strong>Delivery Slip · 50 × 70 mm</strong><button type="button" onClick={onClose} aria-label="Close delivery slip">Close</button></header>
     <div className="delivery-slip-content">
       {error&&<p role="alert">{error}</p>}
       {error&&!image&&<button type="button" onClick={()=>setRetry(value=>value+1)}>Retry slip</button>}
       {status&&<p role="status">{status}</p>}
       <section className="delivery-slip-bluetooth">
-        <strong>58 mm roll · 48 mm print area · 208 dpi</strong>
+        <strong>50 × 70 mm sticker · 48 mm print area · 208 dpi</strong>
         {oneGram && <button type="button" disabled={!image||busy} onClick={()=>void print(true)}>Print via Bluetooth</button>}
         {!native&&!oneGram&&<button type="button" disabled={!image||busy} onClick={()=>void print()}>Print / Save PDF</button>}
       </section>
@@ -110,7 +110,7 @@ export default function DeliverySlipDialog({slip,onClose}:{slip:DeliverySlip;onC
         </select></label>}
         <button type="button" disabled={!image||!printer||busy} onClick={()=>void print(true)}>{busy?'Working…':'Print via Bluetooth'}</button>
       </section>}
-      {image?<img src={image} alt="48 mm delivery slip preview"/>:!error&&<p role="status">Generating slip…</p>}
+      {image?<img src={image} alt="50 × 70 mm delivery slip preview"/>:!error&&<p role="status">Generating slip…</p>}
     </div>
     <footer>{native&&<button type="button" disabled={!image||busy} onClick={()=>void print()}>Print / Save PDF</button>}{!oneGram&&image&&<a href={image} download={`delivery-${slip.orderNumber.replace(/[^a-z0-9-]/gi,'_')}.png`}>Save PNG</a>}</footer>
   </div>,document.body);

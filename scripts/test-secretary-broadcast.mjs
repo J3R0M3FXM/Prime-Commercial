@@ -13,10 +13,10 @@ const db = {
   },
 };
 class EndpointError extends Error { constructor(message, options) { super(message); this.code = options?.code; } }
-let chatType = 'channel'; let failSend = false;
+let chatId = -100123; let chatType = 'channel'; let failSend = false;
 const sent = [];
 const send = type => async input => { sent.push({ type, ...input }); if (failSend) throw Error('Lost response'); return { message_id: sent.length }; };
-const api = { getChat: async () => ({ id: -100123, type: chatType }), sendPhoto: send('photo'), sendVideo: send('video'), sendMessage: send('text') };
+const api = { getChat: async () => ({ id: chatId, type: chatType }), sendPhoto: send('photo'), sendVideo: send('video'), sendMessage: send('text') };
 const edits = [], deletions = [];
 let editError = '', deleteError = '';
 api.editMessageText = async input => { edits.push({ type: 'text', ...input }); if (editError) throw Error(editError); return { message_id: input.message_id }; };
@@ -104,5 +104,23 @@ sqlite.prepare('UPDATE secretary_broadcasts SET created_at=unixepoch()-172801 WH
 assert.equal((await handler({ action: 'detail', operationKey: photo.operationKey }, { id: 111 })).canDelete, false);
 await assert.rejects(handler({ action: 'delete', operationKey: photo.operationKey, revision: 1 }, { id: 111 }), /48 hours/);
 assert.equal(sent.length, 7);
+const composer = { ...request, action: 'composer', target: '456', operationKey: 'composer_1234567890',
+  buttons: [{ text: 'Shop', url: 'https://t.me/primenetworkphbot?startapp=shop', row: 1 }] };
+const admin = { id: 111 };
+chatType = 'private'; chatId = 456;
+for (const bad of ['https://t.me.evil.test/a', 'tg://settings', 'https://example.org', 'https://t.me/']) {
+  await assert.rejects(handler({ ...composer, buttons: [{ ...composer.buttons[0], url: bad }] }, admin), /deep link/);
+}
+await assert.rejects(handler(composer, {}), { code: 'ADMIN_REQUIRED' });
+await assert.rejects(handler({ ...composer, target:'457' }, admin), /different recipient/);
+await assert.rejects(handler({ ...composer, action: 'send' }, admin), { code: 'INVALID_BROADCAST' });
+for (const [id,type] of [[456,'private'],[-42,'group'],[-100123,'channel']]) {
+  chatId=id; chatType=type;
+  const args={...composer,target:String(id), operationKey:'composer_1234567890_'+id};
+  await handler(args,admin); await handler(args,admin);
+  assert.equal(sent.at(-1).chat_id,id);
+  assert.equal(sent.at(-1).reply_markup.inline_keyboard[0][0].url,composer.buttons[0].url);
+}
+assert.equal(sent.length,10);
 sqlite.close();
 console.log('PASS: staff-scoped send/edit/delete, text and media captions/buttons, concurrent claims, stale revision rejection, original-send idempotency, saved-change recovery, deletion cutoff and no duplicate messages.');

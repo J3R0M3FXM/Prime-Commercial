@@ -8,9 +8,12 @@ function https(value) {
   return value;
 }
 
-export function validateBroadcast(input) {
+export function validateBroadcast(input, composer = false) {
   const target = String(input.target || '').trim();
-  if (!/^@[A-Za-z][A-Za-z0-9_]{4,31}$/.test(target) && !/^-[1-9][0-9]{0,15}$/.test(target)) invalid('Enter a group/channel @username or negative chat ID.');
+  if (composer) {
+    if (!/^-?[1-9][0-9]{0,15}$/.test(target) || !Number.isSafeInteger(Number(target)))
+      invalid('Choose a valid Telegram chat, group or channel.');
+  } else if (!/^@[A-Za-z][A-Za-z0-9_]{4,31}$/.test(target) && !/^-[1-9][0-9]{0,15}$/.test(target)) invalid('Enter a group/channel @username or negative chat ID.');
   if (target.startsWith('-') && !Number.isSafeInteger(Number(target))) invalid('Invalid chat ID.');
   const mediaType = String(input.mediaType || 'none');
   if (!['none', 'photo', 'video'].includes(mediaType)) invalid('Choose Text Only, Photo, or Video.');
@@ -20,14 +23,18 @@ export function validateBroadcast(input) {
   const media = mediaType === 'none' ? '' : String(input.media || '').trim();
   if (mediaType !== 'none' && !(mediaType === 'photo' && /^tgmedia:[A-Za-z0-9_-]{8,64}$/.test(media))) https(media);
   if (!Array.isArray(input.buttons) || input.buttons.length > 12) invalid('Use up to 12 inline buttons.');
+  if (composer && !input.buttons.length) invalid('Add a deep-link button.');
   const buttons = input.buttons.map(button => {
     const text = String(button?.text || '').trim();
     const row = Number(button?.row);
     if (!text || text.length > 64 || !Number.isInteger(row) || row < 1 || row > 6) invalid('Each button needs a label (up to 64 characters) and row 1–6.');
-    return { text, url: https(String(button?.url || '').trim()), row };
+    const url = String(button?.url || '').trim();
+    if (composer && !/^https:\/\/t\.me\/[a-z0-9_+][^\s<>"'\\]*$/i.test(url))
+      invalid('Use a Telegram deep link beginning with https://t.me/.');
+    return { text, url: https(url), row };
   });
   for (let row = 1; row <= 6; row++) if (buttons.filter(button => button.row === row).length > 2) invalid('Use at most two buttons per row.');
-  return { target, message, mediaType, media, buttons };
+  return { target, message, mediaType, media, buttons, ...(composer ? { composer: true } : {}) };
 }
 
 async function ensureHistory() {
@@ -80,7 +87,7 @@ async function managePost(input, original, params) {
   if (post.state !== 'active' && !recovering) invalid('A previous post change is still running or needs recovery. Refresh its details.');
   if (retrying && !recovering) invalid('There is no saved edit to retry.');
   if (!deleting && !retrying && recovering) invalid('Retry the saved edit before making another change.');
-  const desired = deleting ? current : retrying ? JSON.parse(post.pendingPayload) : validateBroadcast({ ...current, message: input.message, buttons: input.buttons });
+  const desired = deleting ? current : retrying ? JSON.parse(post.pendingPayload) : validateBroadcast({ ...current, message: input.message, buttons: input.buttons }, current.composer === true);
   const claimed = await db.run(`UPDATE secretary_broadcast_posts SET state=:state,pending_payload=:pending,updated_at=unixepoch()
     WHERE staff_id=:staff AND request_key=:key AND revision=:revision AND state=:previous AND updated_at=:updated
     RETURNING request_key`, { ...params, ':state': waitingState, ':pending': JSON.stringify(desired),
@@ -127,8 +134,9 @@ export default async function (input, ctx) {
     FROM secretary_broadcasts WHERE staff_id=:staff AND request_key=:key`, params);
   if (input?.action === 'status') return await read() || { status: 'not_found' };
   if (['detail', 'edit', 'retry_edit', 'delete'].includes(input?.action)) return await managePost(input, await read(), params);
-  if (input?.action !== 'send') invalid('Unsupported broadcast action.');
-  const request = validateBroadcast(input);
+  const composer = input?.action === 'composer';
+  if (!composer && input?.action !== 'send') invalid('Unsupported broadcast action.');
+  const request = validateBroadcast(input, composer);
   const payload = JSON.stringify(request);
   const existing = await read();
   if (existing) {
@@ -138,8 +146,13 @@ export default async function (input, ctx) {
   // All validation and media preparation precede the durable one-time send claim.
   let chat;
   try { chat = await api.getChat({ chat_id: request.target }); }
-  catch { invalid('Cannot access this group/channel. Add the bot and grant permission to post.'); }
-  if (!['group', 'supergroup', 'channel'].includes(chat?.type)) invalid('Broadcasts can only be sent to groups or channels.');
+  catch {
+    if (composer) invalid('The bot cannot reach this destination. Ask the user to start the bot or grant posting access.');
+    invalid('Cannot access this group/channel. Add the bot and grant permission to post.'); }
+  if (composer && String(chat?.id) !== request.target) invalid('Telegram returned a different recipient.');
+  if (composer && Number(request.target) > 0) {
+    if (chat.type !== 'private') invalid('Choose a private chat that has started the bot.');
+  } else if (!['group', 'supergroup', 'channel'].includes(chat?.type)) invalid('Broadcasts can only be sent to groups or channels.');
   const media = request.mediaType === 'photo' ? await resolveSecretaryPhoto(request.media) : request.media;
   const claimed = await db.run(`INSERT INTO secretary_broadcasts
     (staff_id, request_key, payload, target, status, created_at, updated_at)

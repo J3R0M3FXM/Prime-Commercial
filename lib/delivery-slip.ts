@@ -2,7 +2,7 @@ import { removeCourierLogoBackground } from './delivery-slip-logo';
 import JsBarcode from 'jsbarcode';
 import { PRIME_DOCUMENT_LOGO, loadDocumentArtwork, canvasToPngBlob, type DocumentArtworkImage } from './print-document-image';
 export type DeliverySlip = { orderNumber: string; dateTime: string; receiver: string; phone: string; address: string; notes?: string; provider: string; courierId?: string; courierLogo?: string; collect: number | null };
-export const SLIP_NOTICE = 'DO NOT ACCEPT IF THIS LABEL IS TAMPERED WITH.';
+export const SLIP_NOTICE = 'DO NOT ACCEPT IF THIS SECURITY LABEL HAS BEEN TAMPERED WITH.';
 export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, artwork: {logo:DocumentArtworkImage;courierLogo?:DocumentArtworkImage}): HTMLCanvasElement {
   for (const key of ['orderNumber','dateTime','receiver','phone','address','provider'] as const) {
     if (!slip[key].trim() || slip[key] === '—' || slip[key] === 'Address not provided') throw new Error('Complete the order date, receiver, contact, address and delivery provider before generating a slip.');
@@ -12,18 +12,21 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
   if (!/^[\x20-\x7e]+$/.test(slip.orderNumber)) throw new Error("The order number cannot be encoded as Code 128.");
   if (!artwork?.logo) throw new Error('The official PRIME delivery slip artwork could not be loaded.');
 
-  // 48 mm at 208 dpi fits 392 whole byte-aligned dots (49 bytes).
-  const width = 392, margin = 16, content = width - margin * 2;
+  // 50 × 70 mm at 208 dpi. Keep all ink within the centered 392-dot print head.
+  const width = 409, height = 573, content = 360, margin = (width - content) / 2;
   const barcode = document.createElement('canvas');
-  JsBarcode(barcode, slip.orderNumber, { format: 'CODE128', width: 2, height: 48, margin: 0, marginTop: 20, marginLeft: 20, marginRight: 20, marginBottom: 0, displayValue: false, background: '#ffffff', lineColor: '#000000' });
-  // Never shrink bars to fractional dots: a narrow printer must retain scannability.
-  if (barcode.width > content) {
-    JsBarcode(barcode, slip.orderNumber, { format: 'CODE128', width: 1, height: 48, margin: 0, marginTop: 10, marginLeft: 10, marginRight: 10, marginBottom: 0, displayValue: false });
+  // Use whole printer dots and a ten-module quiet zone on either side.
+  for (const dots of [3, 2, 1]) {
+    JsBarcode(barcode, slip.orderNumber, {
+      format: 'CODE128', width: dots, height: 64, margin: 0, marginTop: 6,
+      marginLeft: dots * 10, marginRight: dots * 10, displayValue: false,
+    });
+    if (barcode.width <= 392) break;
   }
-  if (barcode.width > content) throw new Error('This order number is too long for a scannable 48 mm barcode.');
+  if (barcode.width > 392) throw new Error('This order number is too long for a scannable 48 mm barcode.');
   canvas.width = width;
   const measure = canvas.getContext('2d'); if (!measure) throw new Error('Slip rendering is unavailable.');
-  const rows: {text:string;size:number;gap:number;font:string;separator?:boolean;collection?:boolean}[] = [];
+  const rows: {text:string;size:number;gap:number;blankLine?:boolean;font:string;separator?:boolean;collection?:boolean}[] = [];
   const add = (text:string,size=20,gap=5,family='"Lato Condensed", Lato, sans-serif',weight=400) => {
     const font = `${weight} ${size}px ${family}`;
     measure.font = font;
@@ -43,12 +46,9 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
     if (line) rows.push({text:line.trim(),size,gap,font});
   };
   const separator = () => rows.push({text:'',size:2,gap:8,font:'',separator:true});
-  add('#' + slip.orderNumber,18); add(slip.dateTime,16,8); separator();
-  add(slip.receiver.toLocaleUpperCase('en-PH'),25,8,'"Lato Condensed", Lato, sans-serif',600); add(slip.phone,20,8,'"Lato Condensed", Lato, sans-serif',600); add(slip.address,16,3,'"Lato", sans-serif'); add(slip.notes?.trim()||'NONE PROVIDED',16,8,'"Lato", sans-serif'); separator();
-  rows.push({text:'₱ ' + (slip.collect ?? 0).toFixed(2),size:72,gap:12,font:'',collection:true});
   // Keep the full notice on one line within the printable width.
   let noticeSize = 16;
-  const noticeFont = () => `400 ${noticeSize}px "Lato Condensed", Lato, sans-serif`;
+  const noticeFont = () => `600 ${noticeSize}px "Roboto Condensed", sans-serif`;
   measure.font = noticeFont();
   while (measure.measureText(SLIP_NOTICE).width > content && noticeSize > 1) {
     noticeSize -= 0.25;
@@ -56,9 +56,41 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
   }
   const logoWidth = 240;
   const logoHeight = Math.max(1, Math.round(logoWidth * (Number(artwork.logo.height)||342) / (Number(artwork.logo.width)||1740)));
-  const headerHeight = logoHeight + 12;
-  const height = 16 + headerHeight + rows.reduce((sum,row)=>sum+row.size+row.gap,0) + barcode.height + 16 + 32 + noticeSize + 16;
-  if (height > 15000) throw new Error('This address is too long for a single delivery slip.');
+  const titleSize = 24;
+  const titleY = 16 + logoHeight + 10;
+  const orderY = titleY + titleSize + 10;
+  const footerHeight = barcode.height + 16 + 32 + noticeSize + 16;
+  let barcodeY = Math.floor(height - footerHeight);
+  // Reflow long delivery details before reducing type. Never rescale Code 128 bars.
+  let spare = -1;
+  for (let size = 16; size >= 13; size--) {
+    rows.length = 0;
+    add(slip.orderNumber, 22, 5);
+    add(slip.dateTime, 16, 8);
+    separator();
+    add(slip.receiver.toLocaleUpperCase('en-PH'), size + 9, 8, '"Lato Condensed", Lato, sans-serif', 600);
+    add(slip.phone, 20, 8, '"Lato Condensed", Lato, sans-serif', 600);
+    rows[rows.length-1].blankLine = true;
+    add(slip.address, size, 3, '"Lato", sans-serif');
+    rows[rows.length-1].blankLine = true;
+    add('ADDITIONAL DETAILS & LANDMARK', size, 4, '"Roboto Condensed", sans-serif');
+    add(slip.notes?.trim() || 'NONE PROVIDED', size, 8, '"Lato", sans-serif');
+    separator();
+    rows[rows.length-1].blankLine = true;
+    for (const row of rows) if (row.blankLine) row.gap = size;
+    rows.push({text:'₱ ' + (slip.collect ?? 0).toFixed(2),size:72,gap:12,font:'',collection:true});
+    const end = orderY + rows.reduce((sum,row)=>sum+row.size+row.gap,0);
+    barcodeY = Math.floor(height - footerHeight);
+    if (end > barcodeY) {
+      barcodeY += 24;
+      for (const row of rows) if (!row.collection && !row.blankLine) row.gap = Math.min(row.gap, 2);
+    }
+    spare = barcodeY - orderY - rows.reduce((sum,row)=>sum+row.size+row.gap,0);
+    if (spare >= 0) break;
+  }
+  if (spare < 0) throw new Error('Delivery details exceed one 50 × 70 mm sticker. Shorten the notes or address before printing.');
+  const dividers = rows.filter(row => row.separator && !row.blankLine);
+  for (const divider of dividers) divider.gap += Math.floor(spare / 3);
   canvas.height = height;
   const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#fff'; ctx.fillRect(0,0,width,canvas.height);
   ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -71,7 +103,9 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
   brandCtx.globalCompositeOperation = 'source-in'; brandCtx.fillStyle = '#000';
   brandCtx.fillRect(0, 0, logoWidth, logoHeight);
   ctx.drawImage(brand, (width - logoWidth) / 2, 16);
-  let y = 16 + headerHeight;
+  ctx.font = '400 24px "Roboto Condensed", sans-serif';
+  ctx.fillText('DELIVERY JOB ORDER', width / 2, titleY, content);
+  let y = orderY;
   for (const row of rows) {
     if (row.collection) {
       const boxWidth = 240, columnWidth = boxWidth/2, boxX = (width-boxWidth)/2;
@@ -122,17 +156,18 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
     }
     y += row.size + row.gap;
   }
+  y = barcodeY;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(barcode,Math.floor((width-barcode.width)/2),y);
   ctx.font = '16px "Lato Condensed", Lato, sans-serif'; ctx.fillText(slip.orderNumber,width/2,y+barcode.height);
-  ctx.font = noticeFont(); ctx.fillText(SLIP_NOTICE,width/2,y+barcode.height+16+32);
+  ctx.font = noticeFont(); ctx.fillText(SLIP_NOTICE,width/2,Math.floor(height - noticeSize - 16),content);
   return canvas;
 }
 
 /** Mirror invoice creation: await fonts/artwork, draw once, export a PNG Blob. */
 export async function createDeliverySlipImage(slip: DeliverySlip): Promise<{blob:Blob;width:number;height:number}> {
   const [,logo,courierLogo] = await Promise.all([
-    Promise.all([document.fonts?.ready, document.fonts?.load?.('600 25px "Lato"', slip.receiver.toLocaleUpperCase('en-PH')), document.fonts?.load?.('600 20px "Lato"', slip.phone), document.fonts?.load?.('400 16px "Lato"', slip.address+' '+(slip.notes?.trim()||'NONE PROVIDED')+' ₱'), document.fonts?.load?.('400 16px "Lato"', SLIP_NOTICE)]),
+    Promise.all([document.fonts?.ready, document.fonts?.load?.('400 24px "Roboto Condensed"', 'DELIVERY JOB ORDER'), document.fonts?.load?.('600 25px "Lato"', slip.receiver.toLocaleUpperCase('en-PH')), document.fonts?.load?.('600 20px "Lato"', slip.phone), document.fonts?.load?.('400 16px "Lato"', slip.address+' '+(slip.notes?.trim()||'NONE PROVIDED')+' ₱'), document.fonts?.load?.('600 16px "Roboto Condensed"', SLIP_NOTICE)]),
     loadDocumentArtwork(PRIME_DOCUMENT_LOGO, 'The official PRIME logo'),
     slip.courierLogo?.trim() ? loadDocumentArtwork(slip.courierLogo, 'The courier logo') : Promise.resolve(undefined),
   ]);

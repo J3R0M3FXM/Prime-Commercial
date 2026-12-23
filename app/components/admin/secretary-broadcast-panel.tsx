@@ -16,8 +16,8 @@ const statusText = (result: Result) => result.status === "sent"
   ? `Sent To ${result.target} · Message ${result.messageId}`
   : `Delivery Not Confirmed${result.target ? ` · ${result.target}` : ""}. Check the destination before creating another broadcast. This request will not be automatically resent.`;
 
-export default function SecretaryBroadcastPanel() {
-  const [draft, setDraft] = useState<Draft>(blank);
+export default function SecretaryBroadcastPanel({ initialPost }: { initialPost?: { target: string; message: string } } = {}) {
+  const [draft, setDraft] = useState<Draft>(() => initialPost ? { ...blank(), ...initialPost, buttons: [{ text: "", url: "", row: 1 }] } : blank());
   const [storageKey, setStorageKey] = useState("");
   const [pending, setPending] = useState<Attempt | null>(null);
   const [history, setHistory] = useState<Result[]>([]);
@@ -50,8 +50,12 @@ export default function SecretaryBroadcastPanel() {
     return () => { cancelled = true; };
   }, []);
   function change(update: Partial<Draft>) { setDraft(current => ({ ...current, ...update })); }
+  const rows = [1,2,3,4,5,6].map(row => draft.buttons.filter(button => button.row === row));
+  const nextRow = rows.findIndex(row => row.length < 2) + 1;
   async function send() {
     if (lock.current || !storageKey || pending) return;
+    if (rows.some(row => row.length > 2)) return setError("Move a button to another row. Each row fits two buttons.");
+    if (draft.buttons.some(button => !button.text.trim())) return setError("Enter a label for each button.");
     if (!window.confirm(`Send this broadcast to ${draft.target}? It will be visible to members of that group or channel.`)) return;
     lock.current = true; setBusy(true); setError(""); setNotice("");
     try {
@@ -115,16 +119,16 @@ export default function SecretaryBroadcastPanel() {
         {draft.mediaType !== "none" && <label className="block"><span className="label-mini">{draft.mediaType === "photo" ? "Photo Reference Or HTTPS Link" : "Video HTTPS Link (Or Upload Above)"}</span><input className="control-mini w-full" required value={draft.media} onChange={event => { change({ media: event.target.value, videoAsset: undefined }); setVideoPreview(""); }} maxLength={2048}/><span className="secretary-help">{draft.mediaType === "video" ? draft.videoAsset ? "Uploaded video is ready. A fresh access link is created when you send." : "Upload an MP4 above or enter a public MP4 link up to 20 MB." : "Upload above or enter a publicly accessible image link."}</span></label>}
         {draft.mediaType === "photo" && draft.media.startsWith("tgmedia:") && <TelegramMediaImage src={draft.media} alt="Broadcast photo" className="max-h-40 w-full object-contain"/>}
         <label className="block"><span className="label-mini">{draft.mediaType === "none" ? "Message" : "Message Caption (Optional)"}</span><textarea className="control-mini w-full min-h-28" required={draft.mediaType === "none"} value={draft.message} maxLength={draft.mediaType === "none" ? 4096 : 1024} onChange={event => change({ message: event.target.value })}/><span className="secretary-help">Plain Text · {draft.message.length}/{draft.mediaType === "none" ? 4096 : 1024}</span></label>
-        <details open><summary className="label-mini cursor-pointer">Inline Buttons · {draft.buttons.length}/12</summary><div className="space-y-3 mt-2">
+        <details open><summary className="label-mini cursor-pointer">Inline Buttons · Optional · {draft.buttons.length}/12</summary><div className="space-y-3 mt-2">
           {draft.buttons.map((button, index) => <div key={index} className="space-y-2 border-b border-slate-200 pb-2">
-            <div className="grid grid-cols-2 gap-2"><label className="min-w-0"><span className="label-mini">Button Label</span><input className="control-mini w-full" required maxLength={64} value={button.text} onChange={event => change({ buttons: draft.buttons.map((item, i) => i === index ? { ...item, text: event.target.value } : item) })}/></label><label className="min-w-0"><span className="label-mini">Row</span><select className="control-mini w-full" value={button.row} onChange={event => change({ buttons: draft.buttons.map((item, i) => i === index ? { ...item, row: Number(event.target.value) } : item) })}>{[1,2,3,4,5,6].map(row => <option key={row}>{row}</option>)}</select></label></div>
+            <div className="grid grid-cols-2 gap-2"><label className="min-w-0"><span className="label-mini">Button Label</span><input className="control-mini w-full" required maxLength={64} value={button.text} onChange={event => change({ buttons: draft.buttons.map((item, i) => i === index ? { ...item, text: event.target.value } : item) })}/></label><label className="min-w-0"><span className="label-mini">Row</span><select className="control-mini w-full" value={button.row} onChange={event => change({ buttons: draft.buttons.map((item, i) => i === index ? { ...item, row: Number(event.target.value) } : item) })}>{[1,2,3,4,5,6].map(row => <option key={row} disabled={button.row !== row && rows[row - 1].length >= 2}>{row}</option>)}</select></label></div>
             <label className="block"><span className="label-mini">HTTPS Link</span><input className="control-mini w-full" required type="url" pattern="https://.*" maxLength={2048} value={button.url} onChange={event => change({ buttons: draft.buttons.map((item, i) => i === index ? { ...item, url: event.target.value } : item) })}/></label>
             <button type="button" className="control-mini" onClick={() => change({ buttons: draft.buttons.filter((_, i) => i !== index) })}>Remove Button</button>
           </div>)}
-          <button type="button" className="control-mini" disabled={draft.buttons.length >= 12} onClick={() => change({ buttons: [...draft.buttons, { text: "", url: "", row: Math.min(6, Math.floor(draft.buttons.length / 2) + 1) }] })}>Add Inline Button</button>
-          <p className="secretary-help">Up to two link buttons per row. No automatic replies are changed.</p>
+          <button type="button" className="control-mini" disabled={draft.buttons.length >= 12} onClick={() => change({ buttons: [...draft.buttons, { text: "", url: "", row: nextRow }] })}>Add Inline Button</button>
+          <p className="secretary-help">Use HTTPS links. Choose the same row to place two buttons side by side.</p>
         </div></details>
-        <details><summary className="label-mini cursor-pointer">Preview Broadcast</summary><div className="secretary-message-preview mt-2"><p className="whitespace-pre-wrap break-words">{draft.message || (draft.mediaType === "none" ? "Your message preview" : "")}</p>{[1,2,3,4,5,6].map(row => <div key={row} className="grid grid-cols-2 gap-1 mt-1">{draft.buttons.filter(button => button.row === row).map((button, index) => <span key={index} className="border border-slate-200 p-2 text-xs text-center break-words">{button.text || "Button Label"}</span>)}</div>)}</div></details>
+        <details><summary className="label-mini cursor-pointer">Preview Broadcast</summary><div className="secretary-message-preview mt-2"><p className="whitespace-pre-wrap break-words">{draft.message || (draft.mediaType === "none" ? "Your message preview" : "")}</p>{rows.map((items, row) => items.length > 0 && <div key={row} className={items.length === 1 ? "grid mt-1" : "grid grid-cols-2 gap-1 mt-1"}>{items.map((button, index) => <span key={index} className="border border-slate-200 p-2 text-xs text-center break-words">{button.text || "Button Label"}</span>)}</div>)}</div></details>
         <button type="submit" className="control-mini w-full" disabled={(draft.mediaType === "none" && !draft.message.trim()) || !draft.target.trim() || (draft.mediaType !== "none" && !draft.media)}>Send Broadcast</button>
       </fieldset>
     </form>
