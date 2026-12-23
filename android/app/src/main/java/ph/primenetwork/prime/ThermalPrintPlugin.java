@@ -92,7 +92,7 @@ public class ThermalPrintPlugin extends Plugin {
                 if (device.getBondState() != BluetoothDevice.BOND_BONDED) throw new IllegalStateException("Pair this printer in Android Settings first.");
                 byte[] bytes = Base64.decode(image.substring(image.indexOf(',') + 1), Base64.DEFAULT);
                 bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                if (bitmap == null || bitmap.getWidth() != 409 || bitmap.getHeight() != 573) throw new IllegalArgumentException("Invalid delivery slip image.");
+                if (bitmap == null || bitmap.getWidth() != 409 || bitmap.getHeight() != 655) throw new IllegalArgumentException("Invalid delivery slip image.");
                 try (BluetoothSocket socket = device.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"))) {
                     socket.connect();
                     OutputStream stream = socket.getOutputStream();
@@ -109,7 +109,7 @@ public class ThermalPrintPlugin extends Plugin {
                         }
                         stream.write(raster); stream.flush(); Thread.sleep(20);
                     }
-                    // The 573 raster rows already advance one full sticker.
+                    // The 655 raster rows already advance one full sticker.
                 }
                 call.resolve();
             } catch (Exception e) {
@@ -123,17 +123,17 @@ public class ThermalPrintPlugin extends Plugin {
         try {
             String image = call.getString("image", "");
             double height = call.getDouble("heightMm", 0.0);
-            if (!image.startsWith("data:image/png;base64,") || image.length() > 4000000 || height != 70)
+            if (!image.startsWith("data:image/png;base64,") || image.length() > 4000000 || height != 80)
                 throw new IllegalArgumentException("Invalid delivery slip.");
             byte[] bytes = Base64.decode(image.substring(image.indexOf(',') + 1), Base64.DEFAULT);
             Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-            if (bitmap == null || bitmap.getWidth() != 409 || bitmap.getHeight() != 573) throw new IllegalArgumentException("Invalid slip image.");
+            if (bitmap == null || bitmap.getWidth() != 409 || bitmap.getHeight() != 655) throw new IllegalArgumentException("Invalid slip image.");
             String title = call.getString("title", "Delivery Slip");
             getActivity().runOnUiThread(() -> {
                 try {
                     PrintManager manager = (PrintManager)getActivity().getSystemService(Context.PRINT_SERVICE);
                     PrintAttributes attributes = new PrintAttributes.Builder()
-                        .setMediaSize(new PrintAttributes.MediaSize("PRIME_50X70", "50 × 70 mm sticker", 1969, 2756))
+                        .setMediaSize(new PrintAttributes.MediaSize("PRIME_50X80", "50 × 80 mm sticker", 1969, 3150))
                         .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                         .setColorMode(PrintAttributes.COLOR_MODE_MONOCHROME)
                         .setResolution(new PrintAttributes.Resolution("THERMAL", "208 dpi", 208, 208)).build();

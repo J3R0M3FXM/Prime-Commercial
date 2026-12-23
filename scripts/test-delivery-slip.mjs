@@ -85,15 +85,25 @@ const noticeSize=Number(footer.at(-1).at(-2).match(/([\d.]+)px/)[1]);assert.ok(S
 assert.equal(barcode.width,363);assert.ok(barcode.ops.filter(op=>op[0]==='rect').length>20,'Real Code 128 bars rendered');
 assert.ok(slip.height>barcode.height);
 const long=await renderDeliverySlip({...base,address:base.address.repeat(10),collect:null});
-assert.equal(long.height,573);
-assert.equal(slip.height,573);
+assert.equal(long.height,655);
+for (const sample of [slip, long, noNotes]) {
+  const bottom = sample.ops.filter(op=>op[0]==='text').at(-1);
+  assert.equal(bottom[1], SLIP_NOTICE);
+  assert.ok(bottom[3]+parseFloat(bottom.at(-2).split(' ')[1]) <= 655-16);
+  const frame = sample.ops.find(op=>op[0]==='outline');
+  assert.ok(frame[2]+frame[4] < sample.ops.filter(op=>op[0]==='image').at(-1)[3]);
+}
+const dialogSource = readFileSync('app/components/admin/delivery-slip-dialog.tsx','utf8');
+assert.ok(dialogSource.includes('@page{size:50mm 80mm;margin:0}'));
+assert.ok(dialogSource.includes('width:50mm;margin:0;height:80mm'));
+assert.equal(slip.height,655);
 const heading=slip.ops.find(op=>op[1]==='DELIVERY JOB ORDER');
 assert.equal(heading[3],images[0][3]+brand.height+10);
 assert.equal(heading.at(-2),'400 24px "Roboto Condensed", sans-serif');
 assert.equal(text[1],base.orderNumber);
 assert.equal(slip.ops.find(op=>op[1]===base.orderNumber)[3],heading[3]+24+10);
 assert.ok(!text.some(value=>value.includes('#')));
-assert.ok(long.ops.filter(op=>op[0]==='text').every(op=>op[3]<573));
+assert.ok(long.ops.filter(op=>op[0]==='text').every(op=>op[3]<655));
 await assert.rejects(renderDeliverySlip({...base,notes:'Too much '.repeat(200)}),/exceed one/);
 assert.ok(long.ops.some(op=>op[0]==='text'&&op[1]==='₱ 0.00'),'Prepaid delivery prints zero collection amount');
 for(const key of ['receiver','phone','provider','address','dateTime','orderNumber']) await assert.rejects(renderDeliverySlip({...base,[key]:''}),/Complete/);
@@ -113,8 +123,8 @@ assert.match(source,/courierPaymentMode === "upon_delivery"/);
 assert.match(source,/collect:[\s\S]*?selectedOrder.payableOnDelivery/);
 assert.match(source,/disabled=\{detailLoading \|\| Boolean\(detailError\)\}/);
 const native=readFileSync('android/app/src/main/java/ph/primenetwork/prime/ThermalPrintPlugin.java','utf8');
-assert.match(native,/50 × 70 mm sticker/);assert.match(native,/NO_MARGINS/);assert.match(native,/onWriteCancelled/);assert.match(native,/BOND_BONDED/);assert.match(native,/getPermissionState/);assert.match(native,/0x1d, 0x76, 0x30/);
-console.log('PASS: 50 × 70 mm sticker slip, recipient typography, complete fields, conditional collection, real barcode, fixed-height wrapping and incomplete-order guards.');
+assert.match(native,/50 × 80 mm sticker/);assert.match(native,/NO_MARGINS/);assert.match(native,/onWriteCancelled/);assert.match(native,/BOND_BONDED/);assert.match(native,/getPermissionState/);assert.match(native,/0x1d, 0x76, 0x30/);
+console.log('PASS: 50 × 80 mm sticker slip, recipient typography, complete fields, conditional collection, real barcode, fixed-height wrapping and incomplete-order guards.');
 
 // Exercise the actual dialog and native bridge without opening a physical printer.
 const {JSDOM}=await import('jsdom');
@@ -130,7 +140,7 @@ const originalCreate=URL.createObjectURL,originalRevoke=URL.revokeObjectURL;
 URL.createObjectURL=blob=>{assert.equal(blob.type,'image/png');return previewUrl;};
 URL.revokeObjectURL=url=>revoked.push(url);
 globalThis.__renderedSlips=[];globalThis.__couriers=[{id:'rider-1',name:'Local Rider',logo:'tgmedia:rider'}];globalThis.__courierCalls=[];
-globalThis.__renderSlip=async value=>{globalThis.__renderedSlips.push(value);return {height:573,width:409,blob:new Blob(['slip'],{type:'image/png'})};};
+globalThis.__renderSlip=async value=>{globalThis.__renderedSlips.push(value);return {height:655,width:409,blob:new Blob(['slip'],{type:'image/png'})};};
 const ui=await build({input:'app/components/admin/delivery-slip-dialog.tsx',write:false,platform:'node',tsconfig:false,transform:{jsx:{runtime:'automatic'}},plugins:[{name:'slip-ui',resolveId(id){
   if(id==='react-dom'||id==='react'||id.startsWith('react/'))return {id:pathToFileURL(require.resolve(id)).href,external:true};
   if(id==='@capacitor/core')return '\0native';
@@ -146,7 +156,7 @@ const Dialog=(await import('data:text/javascript;base64,'+Buffer.from(ui.output[
 const {createElement,act}=await import('react'),{createRoot}=await import('react-dom/client');
 const root=createRoot(document.getElementById('root'));let closed=0;
 await act(async()=>{root.render(createElement(Dialog,{slip:base,onClose:()=>closed++}));});
-assert.equal(document.querySelector('[role=dialog]').getAttribute('aria-label'),'50 × 70 mm Delivery Slip');
+assert.equal(document.querySelector('[role=dialog]').getAttribute('aria-label'),'50 × 80 mm Delivery Slip');
 assert.equal(document.querySelector('img').src,previewUrl);
 assert.deepEqual(globalThis.__renderedSlips[0],base);
 assert.equal(globalThis.__courierCalls.length,0,'An existing logo snapshot needs no courier-list request');
@@ -154,7 +164,7 @@ const print=[...document.querySelectorAll('button')].find(button=>button.textCon
 await act(async()=>print.click());
 assert.equal(globalThis.__slipPrints.length,1);
 assert.equal(globalThis.__slipPrints[0].name,'ThermalPrint');
-assert.equal(globalThis.__slipPrints[0].options.heightMm,70);
+assert.equal(globalThis.__slipPrints[0].options.heightMm,80);
 assert.equal(globalThis.__slipPrints[0].options.title,'Delivery '+base.orderNumber);
 const load=[...document.querySelectorAll('button')].find(button=>button.textContent==='Choose Bluetooth printer');
 assert.ok(document.querySelector('button[disabled]'),'Bluetooth print stays disabled before printer selection');

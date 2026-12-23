@@ -659,7 +659,7 @@ export default function TelegramServerlessOrdersPanel({
               <small className="om-action-feedback" role="status" aria-live="polite">{busyAction ? "Saving action…" : detailLoading ? "Refreshing transaction…" : ""}</small>
             </section>
             <div className="px-3 py-2">
-              <button type="button" disabled={detailLoading || Boolean(detailError)} onClick={() => setSlipOpen(true)} className="serverless-action w-full disabled:opacity-50">Print Delivery Slip · 50 × 70 mm</button>
+              <button type="button" disabled={detailLoading || Boolean(detailError)} onClick={() => setSlipOpen(true)} className="serverless-action w-full disabled:opacity-50">Print Delivery Slip · 50 × 80 mm</button>
               {slipOpen && slip && <DeliverySlipDialog slip={slip} onClose={() => setSlipOpen(false)}/>}
             </div>
             {selectedOrder.notes.startsWith('POS ·') && <section aria-label="Order invoice" className="om-invoice-actions-section border-b border-slate-200 py-2 space-y-2">
