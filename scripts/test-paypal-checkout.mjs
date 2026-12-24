@@ -5,7 +5,7 @@ const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE system_settings(key TEXT PRIMARY KEY,value TEXT,updated_at INTEGER);
 CREATE TABLE customers(id TEXT PRIMARY KEY,is_banned INTEGER);
 CREATE TABLE orders(id TEXT PRIMARY KEY,customer_id TEXT,tg_user_id TEXT,payment_method_id TEXT,payable_now REAL,payment_deadline_at INTEGER,status TEXT,payment_status TEXT,order_number TEXT,confirmed_paid_amount REAL,payment_received_amount REAL,payment_method_name TEXT,staff_edit_version INTEGER DEFAULT 0,requires_manual_review INTEGER DEFAULT 1,review_status TEXT,updated_at INTEGER);
-INSERT INTO customers VALUES('customer',0);INSERT INTO orders(id,customer_id,tg_user_id,payment_method_id,payable_now,payment_deadline_at,status,payment_status,order_number) VALUES('order','customer','123','paypal-checkout',123.45,9999999999,'Pending','Unpaid','PR-TEST');`);
+INSERT INTO customers VALUES('customer',0);INSERT INTO orders(id,customer_id,tg_user_id,payment_method_id,payable_now,payment_deadline_at,status,payment_status,order_number) VALUES('order','customer','123','paypal-checkout',123.45,unixepoch()-86400,'Pending','Unpaid','PR-TEST');`);
 const db={async all(q,p={}){return sql.prepare(q).all(p);},async get(q,p={}){return sql.prepare(q).get(p);},async run(q,p={}){const r=sql.prepare(q).run(p);return {rowsAffected:Number(r.changes)};}};
 class EndpointError extends Error {constructor(message,o){super(message);this.code=o?.code;}}
 let captures=0,creates=0,rejectToken=false,mismatch=false,cancelDuringLookup=false;

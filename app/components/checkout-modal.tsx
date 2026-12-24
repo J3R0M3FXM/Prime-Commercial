@@ -101,18 +101,6 @@ export function formatPhoneNumber(val: string): string {
   return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
 }
 
-function formatPaymentDeadline(value: string | number): string {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "—";
-  const day = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Manila", month: "long", day: "numeric", year: "numeric",
-  }).format(date);
-  const time = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit", hour12: true,
-  }).format(date);
-  return `${day} ${time}`;
-}
-
 // Convert courier name to Title Case nicely (e.g. LALAMOVE -> Lalamove)
 export function formatCourierName(name: string): string {
   if (!name) return "";

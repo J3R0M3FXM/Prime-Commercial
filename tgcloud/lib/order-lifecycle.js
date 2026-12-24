@@ -1,7 +1,6 @@
 import { db } from 'sdk';
 import { sql } from 'sdk/db';
 import { notifyOrderStatusChanged } from './order-notifications.js';
-import { expireReceiptResubmissions } from './order-workflow.js';
 
 const SIX_HOURS = 6 * 60 * 60;
 const idText = (value) => String(value || '').trim();
@@ -288,7 +287,6 @@ export async function reconcileOrderMilestones({ customerId = '', memberId = '',
   const customer = idText(customerId);
   const member = idText(memberId);
   const maxRows = Math.max(1, Math.min(20, Number(limit) || 10));
-  const expiry=await expireReceiptResubmissions({customerId:customer,limit:maxRows});
   const due=await db.all(`SELECT id FROM orders WHERE lower(status)='dispatched' AND lower(payment_status)='paid'
     AND coalesce(delivery_fallback_at,dispatched_at+21600)<=unixepoch()
     AND (:customer='' OR customer_id=:customer) ORDER BY coalesce(delivery_fallback_at,dispatched_at+21600),id LIMIT :limit`,{':customer':customer,':limit':maxRows});
@@ -357,5 +355,5 @@ export async function reconcileOrderMilestones({ customerId = '', memberId = '',
     if (result.awarded) purchasingAwarded += 1;
     if (result.pending) pending += 1;
   }
-  return { autoCompleted, deferredCompletions, receiptExpired:expiry.cancelled, credited, purchasingAwarded, pending };
+  return { autoCompleted, deferredCompletions, credited, purchasingAwarded, pending };
 }

@@ -9,8 +9,7 @@ export function customerNotificationKind(order) {
     return status === 'expired' || order.cancellationReason === 'non-payment' || /deadline expired/i.test(String(order.reviewStatus || '')) ? 'cancelled-nonpayment' : 'cancelled-voluntary';
   }
   if (['held', 'hold'].includes(control) || status === 'held') {
-    // The one-hour promise is sent only when staff have actually requested a replacement.
-    return order.resubmitExpiresAt ? 'hold' : null;
+    return order.canResubmit ? 'hold' : null;
   }
   if (control === 'failed' || String(order.paymentStatus || '').toLowerCase() === 'failed') return null;
   if (status === 'dispatched') return 'dispatched';
@@ -52,12 +51,10 @@ export function customerNotificationContent(order, kind = customerNotificationKi
       `We regret to inform you that the receipt submitted for your order #${number} did not pass our payment validation process.`,
       'To proceed with your order, please resubmit a new and valid proof of payment for verification.',
       'You may upload your updated payment receipt by navigating to the Order History section of the PRIME™ Storefront App or by clicking the corresponding button below.',
-      'Important Reminder: You must resubmit your proof of payment within 1 hour of receiving this notification. Otherwise, your order will be automatically cancelled.',
-      order.resubmitExpiresAt ? `Receipt Deadline: ${escapeHtml(new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(Number(order.resubmitExpiresAt))))} (Asia/Manila). The existing deadline does not restart if this message arrives late.` : '',
       'We appreciate your prompt attention to this matter.', thanks,
     ],
     'cancelled-nonpayment': [
-      `We regret to inform you that your order #${number} has been automatically cancelled because a new and valid proof of payment was not submitted within the required 1-hour period.`,
+      `We regret to inform you that your order #${number} was cancelled without a verified payment.`,
       'All items reserved for your order have been released back into our available inventory and are no longer reserved under your account.',
       'If you still wish to purchase these items, please place a new order through the PRIME™ Storefront App, subject to current stock availability and pricing.',
       'We apologize for any inconvenience this may have caused and appreciate your understanding.', thanks,

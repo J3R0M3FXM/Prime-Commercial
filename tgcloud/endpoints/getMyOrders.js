@@ -3,7 +3,7 @@ import { db, EndpointError } from 'sdk';
 import { asc, desc, eq, or } from 'sdk/db';
 import { customers, orders } from '../schema.js';
 import { findMediaAsset } from '../lib/media.js';
-import { attachWorkflow,expireReceiptResubmissions,ensureOrderWorkflow } from '../lib/order-workflow.js';
+import { attachWorkflow,ensureOrderWorkflow } from '../lib/order-workflow.js';
 
 export default async function (_input, ctx) {
   const telegramId = ctx?.initData?.user?.id == null ? '' : String(ctx.initData.user.id);
@@ -18,7 +18,6 @@ export default async function (_input, ctx) {
   await ensureOrderWorkflow();
 
   const ownership = [eq(orders.tgUserId, telegramId)];
-  if(customer?.id)await expireReceiptResubmissions({customerId:customer.id});
   if (customer?.id) ownership.push(eq(orders.customerId, customer.id));
   if (customer?.primeMemberId) ownership.push(eq(orders.primeMemberId, customer.primeMemberId));
 
@@ -60,7 +59,6 @@ export default async function (_input, ctx) {
     trackingUrl: order.trackingUrl,
     trackingNumber: order.trackingNumber,
     notes: order.notes,
-    paymentDeadlineAt: order.paymentDeadlineAt,
     paymentProofSubmittedAt: order.paymentProofSubmittedAt,
     paymentProofImage: order.paymentProofImage,
     appliedPromoCode: order.appliedPromoCode,

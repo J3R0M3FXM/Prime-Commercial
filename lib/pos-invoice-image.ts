@@ -8,7 +8,6 @@ export type PosInvoice = {
   address?: string;
   createdAt: string;
   paymentStatus: string;
-  validUntil?: string;
   items: Array<{ name: string; quantity: number; price: number; total: number }>;
   subtotal: number;
   charges: Array<{ name: string; amount: number }>;
@@ -31,13 +30,6 @@ function breakdownTitle(value: string) {
     if(word.toLowerCase()==='gcash')return 'GCash';
     return word.charAt(0).toUpperCase()+word.slice(1).toLowerCase();
   });
-}
-
-function paymentDeadline(value: string) {
-  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{
-    timeZone:'Asia/Manila',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h12',
-  }).formatToParts(new Date(value)).map(part=>[part.type,part.value]));
-  return `${parts.hour}:${parts.minute}:${parts.second} ${parts.dayPeriod.toUpperCase()}`;
 }
 
 function wrapped(ctx: CanvasRenderingContext2D, value: string, width: number) {
@@ -111,7 +103,6 @@ export function drawPosInvoice(canvas: HTMLCanvasElement, invoice: PosInvoice, q
     y=138;rule();
     labelValue('Issued',date(invoice.createdAt));
     labelValue('Payment Status',paid?'Paid':'Awaiting Payment');
-    if(invoice.validUntil)labelValue('Payment Due',date(invoice.validUntil));
     heading('Billed To');
     [invoice.customerName,invoice.customerPhone,invoice.address].filter(Boolean).forEach(value=>text(String(value)));
     rule();
@@ -131,13 +122,6 @@ export function drawPosInvoice(canvas: HTMLCanvasElement, invoice: PosInvoice, q
     y+=8;row('Order Total',invoice.total,true);
     if(invoice.payableOnDelivery){y+=8;row('Pay Courier On Delivery',invoice.payableOnDelivery);}
     y+=20;
-    if(!paid&&invoice.validUntil){
-      font(24,true);
-      for(const line of wrapped(ctx,`SETTLE PAYMENT BEFORE ${paymentDeadline(invoice.validUntil)} TODAY.`,788)){
-        textAt(line,450,y,24,true,'#dc2626','center');y+=32;
-      }
-      y+=12;
-    }
     box(56,y,788,44,navy);
     const instruction=paid||!qr?'Payment Details':'SCAN THE QR CODE TO PAY USING YOUR BANKING OR E-WALLET APP';
     font(24,false,true);

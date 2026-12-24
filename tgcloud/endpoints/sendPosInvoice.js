@@ -29,12 +29,6 @@ function invoiceCaption(invoice) {
   const value=Number(invoice.payableNow || 0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
   const lines=[`PRIME Invoice ${invoice.reference}`,`Payment Status: ${paid?'Paid':'Awaiting Payment'}`,
     `${paid?'Amount Paid':'Amount Due'}: P${value}`,`Payment Method: ${invoice.payment.name}`];
-  if(!paid&&invoice.validUntil){
-    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{
-      timeZone:'Asia/Manila',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h12',
-    }).formatToParts(new Date(invoice.validUntil)).map(part=>[part.type,part.value]));
-    lines.push(`Payment Due: ${parts.day}-${parts.month.toUpperCase()}-${parts.year} ${parts.hour}:${parts.minute} ${parts.dayPeriod.toUpperCase()}`);
-  }
   return lines[0]+'\n\n'+lines.slice(1).join('\n');
 }
 
@@ -65,7 +59,7 @@ export default async function (input = {}, ctx) {
   const action = String(input.action || '');
   if (action === 'list') {
     return await db.all(`SELECT order_number AS orderNumber,customer_name AS customerName,
-      payable_now AS amountDue,payment_method_id AS paymentMethodId,payment_deadline_at AS deadline
+      payable_now AS amountDue,payment_method_id AS paymentMethodId
       FROM orders WHERE notes LIKE 'POS ·%' AND lower(status)='pending' AND lower(payment_status)='unpaid'
       ORDER BY created_at DESC LIMIT 100`);
   }
@@ -74,18 +68,17 @@ export default async function (input = {}, ctx) {
     await ensureOrderWorkflow();
     const reference = String(input.orderNumber || '');
     const order = await db.get(`SELECT id,order_number,tg_user_id,status,payment_status,payable_now,payable_on_delivery,
-      total_amount,payment_deadline_at,staff_edit_version,notes FROM orders WHERE order_number=:reference`, {':reference':reference});
+      total_amount,staff_edit_version,notes FROM orders WHERE order_number=:reference`, {':reference':reference});
     if (!order || !String(order.notes || '').startsWith('POS ·')) fail('Choose a saved POS invoice.');
     const received = Number(input.confirmedAmount), due = amount(order.payable_now ?? order.total_amount);
     if (!Number.isFinite(received) || amount(received)!==due) fail('Confirm the exact invoice amount after checking payment.');
     if (['cancelled','expired','rejected'].includes(String(order.status).toLowerCase())) fail('This order is no longer payable.');
     if (String(order.payment_status).toLowerCase()==='paid') return {success:true,alreadyPaid:true};
     if (String(order.status).toLowerCase()!=='pending' || String(order.payment_status).toLowerCase()!=='unpaid') fail('Refresh the order before confirming payment.');
-    if (Number(order.payment_deadline_at)<=Math.floor(Date.now()/1000)) fail('This invoice expired. Cancel it in Orders and create a new invoice.');
     const changed=await db.run(`UPDATE orders SET status='Confirmed',payment_status='Paid',confirmed_paid_amount=:amount,
       payment_received_amount=:amount,requires_manual_review=0,review_status=:review,payment_deadline_at=NULL,updated_at=unixepoch()
       WHERE id=:id AND status=:status AND payment_status=:payment AND payable_now=:amount
-        AND coalesce(staff_edit_version,0)=:version AND payment_deadline_at>unixepoch()
+        AND coalesce(staff_edit_version,0)=:version
         AND lower(coalesce(control_state,'normal')) IN ('normal','resubmitted')
         AND NOT EXISTS(SELECT 1 FROM order_workflow WHERE order_id=:id AND (edit_state='pending' OR cancellation_requested=1))
       RETURNING id`,{':id':order.id,':status':order.status,':payment':order.payment_status,':amount':due,
@@ -102,13 +95,12 @@ export default async function (input = {}, ctx) {
     const order = await db.get(`SELECT id,order_number,customer_name,customer_phone,tg_user_id,items,subtotal,
       charges_breakdown,discount_amount,staff_discount_amount,promo_shipping_subsidy,store_credits_used,
       delivery_fee,total_amount,payable_now,payable_on_delivery,payment_status,payment_method_name,
-      delivery_address,created_at,notes,status,staff_edit_version,payment_deadline_at FROM orders WHERE order_number=:reference`, { ':reference': reference });
+      delivery_address,created_at,notes,status,staff_edit_version FROM orders WHERE order_number=:reference`, { ':reference': reference });
     if (!order || !String(order.notes || '').startsWith('POS ·')) fail('Choose a saved POS order.', 'NOT_FOUND');
     if (['cancelled','expired','rejected'].includes(String(order.status).toLowerCase())) fail('This order is no longer payable.');
     if (recipient === 'customer' && !/^[0-9]{1,20}$/.test(String(order.tg_user_id || ''))) fail('Add the customer Telegram ID before saving the POS order.');
     const methodId = String(input.paymentMethodId || '').trim();
     const methodKey = methodId + ':' + String(order.payment_status) + ':' + String(Number(order.staff_edit_version)||0) + (recipient === 'admin' ? ':admin:' + owner : '');
-    if (String(order.payment_status).toLowerCase()==='unpaid' && Number(order.payment_deadline_at)<=Math.floor(Date.now()/1000)) fail('This invoice expired. Cancel it in Orders and create a new invoice.');
     const payment = methodId ? await db.get(`SELECT id,name,qr_code_image,account_name,account_number,is_active
       FROM payment_methods WHERE id=:id`, { ':id': methodId }) : null;
     if (methodId && (!payment || !payment.is_active)) fail('Choose an active payment method.');
@@ -117,7 +109,7 @@ export default async function (input = {}, ctx) {
     let previous = await db.get(`SELECT * FROM pos_invoice_sessions WHERE order_id=:order AND payment_method_id=:method`, { ':order': order.id, ':method': methodKey });
     if (previous && ['prepared','uploading'].includes(previous.status)) {
       const old=json(previous.snapshot).payment;
-      if (String(old.qrCodeImage || '')!==qrReference || String(old.accountNumber || '')!==String(payment?.account_number || '') || String(old.accountName || '')!==String(payment?.account_name || '')) {
+      if (json(previous.snapshot).validUntil || String(old.qrCodeImage || '')!==qrReference || String(old.accountNumber || '')!==String(payment?.account_number || '') || String(old.accountName || '')!==String(payment?.account_name || '')) {
         await db.run('DELETE FROM pos_invoice_parts WHERE session_id=:id',{':id':previous.id});
         await db.run("DELETE FROM pos_invoice_sessions WHERE id=:id AND status IN ('prepared','uploading')",{':id':previous.id});
         previous=null;
@@ -126,14 +118,15 @@ export default async function (input = {}, ctx) {
     if (previous) {
       if (previous.owner !== owner) fail('Another staff member prepared this invoice. Ask them to finish sending it.');
       if (previous.status === 'uncertain' || previous.status === 'sending') fail('Check the recipient chat before attempting another send.', 'POS_INVOICE_UNCERTAIN');
-      return { sessionId: previous.id, invoice: json(previous.snapshot), route: previous.connection_id ? 'business' : 'bot', sent: previous.status === 'complete', messageId: previous.message_id };
+      const { validUntil, ...invoiceData } = json(previous.snapshot);
+      return { sessionId: previous.id, invoice: invoiceData, route: previous.connection_id ? 'business' : 'bot', sent: previous.status === 'complete', messageId: previous.message_id };
     }
     const items = json(order.items) || [];
     const address = json(order.delivery_address) || {};
     const invoice = {
       reference: order.order_number, customerName: order.customer_name, customerPhone: order.customer_phone || '',
       address: address.formatted || '', createdAt: new Date(Number(order.created_at) * 1000).toISOString(),
-      paymentStatus: order.payment_status, ...(order.payment_deadline_at?{validUntil:new Date(Number(order.payment_deadline_at)*1000).toISOString()}:{}), orderVersion: Number(order.staff_edit_version)||0, customerTelegramId: String(order.tg_user_id || ''),
+      paymentStatus: order.payment_status, orderVersion: Number(order.staff_edit_version)||0, customerTelegramId: String(order.tg_user_id || ''),
       items: items.map(item => ({ name: String(item.name || item.productName || 'Item'), quantity: Number(item.quantity) || 0,
         price: item.isFree ? 0 : amount(item.price), total: item.isFree ? 0 : amount(Number(item.price) * Number(item.quantity)) })),
       subtotal: amount(order.subtotal),
@@ -159,9 +152,10 @@ export default async function (input = {}, ctx) {
   const id = String(input.sessionId || '');
   if (!/^[a-f0-9]{32}$/.test(id)) fail('Invalid invoice session.');
   const session = await db.get(`SELECT * FROM pos_invoice_sessions WHERE id=:id AND owner=:owner`, {':id':id,':owner':owner});
-  if (!session) fail('Invoice session expired. Open the invoice again.');
+  if (!session) fail('Please reopen the invoice to resume sending.');
   if (session.status === 'complete') return {success:true,messageId:session.message_id};
   if (['sending','uncertain'].includes(session.status)) fail('Check the recipient chat before attempting another send.', 'POS_INVOICE_UNCERTAIN');
+  if (json(session.snapshot).validUntil) fail('Please reopen the invoice to refresh the image.');
   if (action === 'start') {
     const size = Number(input.fileSize), count = Number(input.chunkCount);
     if (!Number.isSafeInteger(size) || size < 8 || size > 8*1024*1024 || count !== Math.ceil(size/CHUNK_SIZE)) fail('Invalid invoice image size.');
@@ -179,11 +173,10 @@ export default async function (input = {}, ctx) {
     return {success:true};
   }
   if (action !== 'send') fail('Unsupported invoice action.');
-  const order = await db.get(`SELECT status,payment_status,staff_edit_version,payable_now,payment_deadline_at,tg_user_id FROM orders WHERE id=:id`,{':id':session.order_id});
+  const order = await db.get(`SELECT status,payment_status,staff_edit_version,payable_now,tg_user_id FROM orders WHERE id=:id`,{':id':session.order_id});
   if (!order || ['cancelled','expired','rejected'].includes(String(order.status).toLowerCase())) fail('This order is no longer payable.');
   const snapshot = json(session.snapshot);
   if (Number(order.staff_edit_version||0)!==Number(snapshot.orderVersion||0) || amount(order.payable_now)!==amount(snapshot.payableNow) || String(order.tg_user_id || '')!==String(snapshot.customerTelegramId ?? session.chat_id)) fail('The order changed. Prepare a new invoice.');
-  if (String(order.payment_status).toLowerCase()==='unpaid' && Number(order.payment_deadline_at)<=Math.floor(Date.now()/1000)) fail('This invoice has expired.');
   if (String(order.payment_status)!==String(snapshot.paymentStatus)) fail('Payment status changed. Refresh the invoice before sending.');
   if (snapshot.payment.id) {
     const method=await db.get('SELECT is_active,qr_code_image,account_name,account_number FROM payment_methods WHERE id=:id',{':id':snapshot.payment.id});

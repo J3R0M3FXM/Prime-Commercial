@@ -12,7 +12,7 @@ for(const name of ['orders','paymentMethods']){
 }
 sqlite.exec("CREATE TABLE order_workflow(order_id TEXT PRIMARY KEY,edit_state TEXT,cancellation_requested INTEGER); INSERT INTO payment_methods(id,name,is_active,qr_code_image,account_name,account_number,secret_key) VALUES('gcash','GCash',1,'tgmedia:configured-qr','PRIME','09111111111','NEVER-EXPOSE')");
 function order(id,number){sqlite.prepare(`INSERT INTO orders(id,order_number,notes,status,payment_status,customer_name,tg_user_id,items,subtotal,charges_breakdown,discount_amount,store_credits_used,delivery_fee,total_amount,payable_now,payable_on_delivery,payment_method_name,payment_method_id,delivery_address,created_at,payment_deadline_at)
- VALUES(?,?,'POS · Store pickup','Pending','Unpaid','Customer','333','[{"name":"Coffee","price":100,"quantity":2}]',200,'[{"name":"Packing","computedAmount":5}]',10,15,40,220,180,40,'GCash','gcash','{"formatted":"Baguio"}',unixepoch(),unixepoch()+3600)`).run(id,number);}
+ VALUES(?,?,'POS · Store pickup','Pending','Unpaid','Customer','333','[{"name":"Coffee","price":100,"quantity":2}]',200,'[{"name":"Packing","computedAmount":5}]',10,15,40,220,180,40,'GCash','gcash','{"formatted":"Baguio"}',unixepoch(),unixepoch()-86400)`).run(id,number);}
 order('o1','181126120000');order('o2','181126120001');order('o3','181126120002');order('o4','181126120003');
 const db={async get(sql,params={}){return sqlite.prepare(sql).get(params);},async all(sql,params={}){return sqlite.prepare(sql).all(params);},async run(sql,params={}){const statement=sqlite.prepare(sql);if(/RETURNING/i.test(sql)){const rows=statement.all(params);return {rows,rowsAffected:rows.length};}return {rowsAffected:Number(statement.run(params).changes)};}};
 class EndpointError extends Error{constructor(message,options){super(message);this.code=options?.code;}}
@@ -24,7 +24,7 @@ const source=readFileSync('tgcloud/endpoints/sendPosInvoice.js','utf8').replace(
 const handler=new Function('api','db','EndpointError','InputFile','requireAdmin','publicMediaReference','getAutomationSettings','getAutomationChatState','ensureOrderWorkflow','notifyOrderStatusChanged',source+'\nreturn handler;')(
  api,db,EndpointError,InputFile,requireAdmin,async value=>value,async()=>({businessConnectionId:business?'business-1':''}),async()=>({lastCustomerMessageAt:new Date(Date.now()-(recent?0:25*3600*1000))}),async()=>{},async input=>notifications.push(input));
 const caption=new Function(source+'\nreturn invoiceCaption;')();
-assert.equal(caption({reference:'INV-123',paymentStatus:'Unpaid',payableNow:12345.67,payment:{name:'GCash'},validUntil:'2026-11-18T06:38:00Z'}),'PRIME Invoice INV-123\n\nPayment Status: Awaiting Payment\nAmount Due: P12,345.67\nPayment Method: GCash\nPayment Due: 18-NOV-2026 02:38 PM');
+assert.equal(caption({reference:'INV-123',paymentStatus:'Unpaid',payableNow:12345.67,payment:{name:'GCash'},validUntil:'2026-11-18T06:38:00Z'}),'PRIME Invoice INV-123\n\nPayment Status: Awaiting Payment\nAmount Due: P12,345.67\nPayment Method: GCash');
 assert.equal(caption({reference:'INV-123',paymentStatus:'Paid',payableNow:12345.67,payment:{name:'GCash'},validUntil:'2026-11-18T06:38:00Z'}),'PRIME Invoice INV-123\n\nPayment Status: Paid\nAmount Paid: P12,345.67\nPayment Method: GCash');
 const ctx=id=>({initData:{user:{id}}});
 await assert.rejects(handler({action:'list'},ctx(999)),{code:'ADMIN_REQUIRED'});
@@ -38,15 +38,18 @@ assert.equal(invoice.invoice.payableNow,180);assert.equal(invoice.invoice.payabl
 assert.equal((await prepare('181126120000')).sessionId,invoice.sessionId,'Preparation retries keep the same send session');
 const bytes=Uint8Array.from([137,80,78,71,13,10,26,10,...new Array(24).fill(0)]),data=Buffer.from(bytes).toString('base64url');
 async function upload(value){await handler({action:'start',sessionId:value.sessionId,fileSize:bytes.length,chunkCount:1},ctx(111));await handler({action:'chunk',sessionId:value.sessionId,index:0,data},ctx(111));}
-await assert.rejects(handler({action:'start',sessionId:invoice.sessionId,fileSize:bytes.length,chunkCount:1},ctx(222)),/expired/);
+await assert.rejects(handler({action:'start',sessionId:invoice.sessionId,fileSize:bytes.length,chunkCount:1},ctx(222)),/reopen/);
 await upload(invoice);
 await Promise.allSettled([handler({action:'send',sessionId:invoice.sessionId,chatId:'attacker'},ctx(111)),handler({action:'send',sessionId:invoice.sessionId},ctx(111))]);
-assert.ok(sent[0].caption.startsWith('PRIME Invoice 181126120000\n\nPayment Status: Awaiting Payment\nAmount Due: P180.00\nPayment Method: GCash\nPayment Due: '));
-assert.match(sent[0].caption,/Payment Due: \d{2}-[A-Z]{3}-\d{4} \d{2}:\d{2} [AP]M$/);
+assert.ok(sent[0].caption.startsWith('PRIME Invoice 181126120000\n\nPayment Status: Awaiting Payment\nAmount Due: P180.00\nPayment Method: GCash'));
+assert.doesNotMatch(sent[0].caption,/payment due|deadline|expires/i);
 assert.equal(sent.length,1,'Concurrent sends cannot duplicate an invoice');assert.equal(sent[0].chat_id,'333');assert.equal(sent[0].business_connection_id,'business-1');assert.deepEqual(sent[0].photo.bytes,bytes);
 await handler({action:'send',sessionId:invoice.sessionId},ctx(111));assert.equal(sent.length,1);
 assert.equal(sqlite.prepare('SELECT count(*) n FROM pos_invoice_parts').get().n,0);
-const uncertain=await prepare('181126120001');await upload(uncertain);failSend=true;
+const legacy=await prepare('181126120001');
+sqlite.prepare("UPDATE pos_invoice_sessions SET snapshot=json_set(snapshot,'$.validUntil','2025-01-01') WHERE id=?").run(legacy.sessionId);
+await assert.rejects(upload(legacy),/reopen/);
+const uncertain=await prepare('181126120001');assert.notEqual(legacy.sessionId,uncertain.sessionId);assert.equal(uncertain.invoice.validUntil,undefined);await upload(uncertain);failSend=true;
 await assert.rejects(handler({action:'send',sessionId:uncertain.sessionId},ctx(111)),{code:'POS_INVOICE_UNCERTAIN'});
 await assert.rejects(handler({action:'send',sessionId:uncertain.sessionId},ctx(111)),{code:'POS_INVOICE_UNCERTAIN'});
 assert.equal(sent.length,2);failSend=false;

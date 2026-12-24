@@ -155,7 +155,7 @@ export default async function (input, ctx) {
       WHERE order_id IN (${rows.map((_, index) => ':order' + index).join(',')})`,
       Object.fromEntries(rows.map((row, index) => [':order' + index, row.id]))) : [];
     const tierByOrder = new Map(tierRows.map((row) => [String(row.orderId), String(row.tier || '')]));
-    return { orders: await Promise.all(rows.map(async (order) => ({
+    return { orders: await Promise.all(rows.map(async ({paymentDeadlineAt, expiredAt, ...order}) => ({
       ...order,
       analysisStatus: analysisStatuses[order.id] || 'AWAITING SMS MATCH',
       tierLevel: tierByOrder.get(String(order.id)) || '',
@@ -166,8 +166,6 @@ export default async function (input, ctx) {
       createdAt: timestampIso(order.createdAt),
       updatedAt: timestampIso(order.updatedAt),
       readyAt: timestampIso(order.readyAt),
-      paymentDeadlineAt: timestampIso(order.paymentDeadlineAt),
-      expiredAt: timestampIso(order.expiredAt),
       dispatchedAt: timestampIso(order.dispatchedAt),
       deliveredAt: timestampIso(order.deliveredAt),
     }))), reconciliationWarning };
@@ -187,14 +185,14 @@ export default async function (input, ctx) {
     const result=await applyWorkflowAction(currentOrder,workflowAction,{...input,...(action==='approveZeroDue'?{confirmedAmount:0,zeroDueApproved:true}:{})});
     const saved=await db.select().from(orders).where(eq(orders.id,orderId)).get();
     if (!result.alreadyApproved && ['markPaid','approveZeroDue','failReceipt','holdOrder','resubmitOrder','startProcessing','cancelOrder','rejectOrder'].includes(action)) {
-      await notifyOrderStatusChanged({ ...saved, chatId:saved.tgUserId, orderNumber:saved.orderNumber||saved.id, resubmitExpiresAt:result.resubmitExpiresAt });
+      await notifyOrderStatusChanged({ ...saved, chatId:saved.tgUserId, orderNumber:saved.orderNumber||saved.id });
     }
     return result;
   }
   if(action==='dispatchOverride'||action==='approveAdjustmentPayment')throw new EndpointError('Tracking is required for dispatch; bill increases require a new order.',{code:'LEGACY_WORKFLOW_RETIRED'});
 
   if (action === 'expireUnpaid' || action === 'cancelUnpaid' || action === 'rejectUnpaid') {
-    throw new EndpointError('The unpaid-order expiry workflow is retired. Use the current payment review and cancellation flow.', { code: 'LEGACY_WORKFLOW_RETIRED' });
+    throw new EndpointError('Use the current payment review and cancellation flow.', { code: 'LEGACY_WORKFLOW_RETIRED' });
   }
   const notifyStatus = async (status, trackingUrl) => {
     const order = await db.select().from(orders).where(eq(orders.id, orderId)).get();

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { formatPHP } from '@/lib/currency';
 
-export type OrderWorkflow={stage:string;actions?:string[];receiptFailures:number;replacementUploaded:boolean;canResubmit:boolean;resubmitExpiresAt:number|null;editState:string;editRequest?:any;cancellationRequested:boolean;refundedCredits:number;externalRefundState:string;externalRefundReference:string;refundMethod:string};
+export type OrderWorkflow={stage:string;actions?:string[];receiptFailures:number;replacementUploaded:boolean;canResubmit:boolean;editState:string;editRequest?:any;cancellationRequested:boolean;refundedCredits:number;externalRefundState:string;externalRefundReference:string;refundMethod:string};
 type Props={order:{id:string;status:string;paymentStatus:string;payableNow:number;paymentProofImage:string;workflow?:OrderWorkflow};busy:boolean;receiptReady?:boolean;onAction:(action:string,extra?:Record<string,any>)=>Promise<boolean>;onModify:()=>void;onReceipt:()=>void};
 export default function OrderWorkflowController({order,busy,receiptReady=true,onAction,onModify,onReceipt}:Props) {
   const [review,setReview]=useState(false),[cancelling,setCancelling]=useState(false),[overpayment,setOverpayment]=useState(false),[amount,setAmount]=useState(''),[reason,setReason]=useState(''),[tracking,setTracking]=useState(''),[verified,setVerified]=useState(false),[refundMethod,setRefundMethod]=useState('credits'),[reference,setReference]=useState('');
@@ -22,7 +22,7 @@ export default function OrderWorkflowController({order,busy,receiptReady=true,on
       <button type="button" className={button+' prime-workflow-button--danger'} disabled={!available('cancel')} onClick={()=>setCancelling(value=>!value)}>Cancel</button>
     </div>}
     {order.paymentProofImage&&<button type="button" className={button+' w-full'} disabled={!receiptReady} onClick={onReceipt}>View Receipt</button>}
-    {stage==='Held'&&<div className="space-y-2"><button type="button" className={button+' prime-workflow-button--hold w-full'} disabled={!available('resubmit')||Boolean(flow.resubmitExpiresAt)} onClick={()=>void submit('resubmitOrder')}>Request Resubmit · One Hour</button><p className="text-xs text-slate-600">{flow.resubmitExpiresAt?`Receipt Deadline: ${new Date(flow.resubmitExpiresAt).toLocaleString('en-PH',{timeZone:'Asia/Manila'})}. Repeating The Request Does Not Extend It.`:'The one-hour deadline starts when staff requests Resubmit.'}</p></div>}
+    {stage==='Held'&&<div className="space-y-2"><button type="button" className={button+' prime-workflow-button--hold w-full'} disabled={!available('resubmit')||flow.canResubmit} onClick={()=>void submit('resubmitOrder')}>{flow.canResubmit?'Replacement requested':'Request replacement receipt'}</button></div>}
     {review&&actions.includes('review')&&<div className="space-y-2 border-t pt-2">
       <p className="text-xs">{order.payableNow <= 0 && !order.paymentProofImage ? 'Review the zero upfront balance.' : 'Verify the transaction with the provider before confirming.'}</p>
       {stage==='Held'?<p className="text-xs">Waiting For The Customer’s Replacement Receipt.</p>:<>

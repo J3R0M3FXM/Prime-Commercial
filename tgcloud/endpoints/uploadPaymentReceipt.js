@@ -3,7 +3,7 @@ import { eq } from 'sdk/db';
 import { bindReceiptAnalysis } from '../lib/receipt-ocr.js';
 import { customers, mediaAssetContents, mediaAssets, orders, paymentMethods } from '../schema.js';
 import { notifyPaymentProofSubmitted } from '../lib/order-notifications.js';
-import { attachWorkflow, expireReceiptResubmissions,ensureOrderWorkflow } from '../lib/order-workflow.js';
+import { attachWorkflow, ensureOrderWorkflow } from '../lib/order-workflow.js';
 
 function decodeBase64Url(value) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -94,11 +94,7 @@ export default async function (input, ctx) {
   const paymentStatus = String(order.paymentStatus || '').toLowerCase();
   const replacingUnverifiedProof = paymentStatus === 'failed' && workflow.canResubmit;
   if (!pendingStatus || !replacingUnverifiedProof) {
-    await expireReceiptResubmissions({customerId:order.customerId});
     throw new EndpointError('This order is no longer awaiting payment proof.', { code: 'ORDER_NOT_AWAITING_PAYMENT' });
-  }
-  if (order.expiredAt || (String(order.paymentProofImage || '').trim() && !replacingUnverifiedProof)) {
-    throw new EndpointError('This order is expired or already has a payment receipt.', { code: 'ORDER_NOT_AWAITING_PAYMENT' });
   }
   const paymentMethodId = String(input?.paymentMethodId || order.paymentMethodId || '').trim();
   const originalMethod=paymentMethodId===String(order.paymentMethodId||'');
@@ -200,12 +196,12 @@ export default async function (input, ctx) {
   try {updated=await db.run(`UPDATE orders SET payment_method_id=:method,payment_method_name=:name,payment_proof_image=:proof,
     payment_proof_submitted_at=unixepoch(),payment_status='Pending Review',requires_manual_review=1,ocr_analysis=:analysis,updated_at=unixepoch()
     WHERE id=:id AND lower(status)='pending' AND lower(payment_status)='failed' AND control_state='held'
-      AND payment_proof_image=:old AND EXISTS(SELECT 1 FROM order_receipt_deadlines WHERE order_id=:id AND expires_at>unixepoch()) RETURNING id`,
+      AND payment_proof_image=:old AND EXISTS(SELECT 1 FROM order_workflow WHERE order_id=:id AND resubmission_requested=1 AND replacement_uploaded=0 AND receipt_failures=1) RETURNING id`,
     {':id':order.id,':method':paymentMethod.id,':name':paymentMethod.name,':proof':reference,':analysis':JSON.stringify(persistedOcrAnalysis),':old':order.paymentProofImage});}
   catch(error){await removeUnlinkedMedia(mediaId);throw error;}
   if (!Number(updated?.rowsAffected)) {
     await removeUnlinkedMedia(mediaId);
-    throw new EndpointError('This order has expired or is no longer awaiting payment proof.', { code: 'ORDER_NOT_AWAITING_PAYMENT' });
+    throw new EndpointError('This order is no longer awaiting payment proof.', { code: 'ORDER_NOT_AWAITING_PAYMENT' });
   }
 
   await notifyPaymentProofSubmitted({

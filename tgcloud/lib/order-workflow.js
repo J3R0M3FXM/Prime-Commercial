@@ -1,5 +1,4 @@
 import { db, EndpointError } from 'sdk';
-import { notifyOrderStatusChanged } from './order-notifications.js';
 
 const fail=(message,code='ORDER_ACTION_UNAVAILABLE')=>{throw new EndpointError(message,{code});};
 const gross=`max(0,coalesce(NEW.subtotal,0)-coalesce(NEW.staff_discount_amount,0)-coalesce(NEW.discount_amount,0)-coalesce(NEW.points_discount,0))
@@ -29,7 +28,6 @@ const newReservedQuantity=`coalesce((SELECT sum(json_extract(n.value,'$.quantity
 
 export const workflowDefinitions=[
   ['index','order_workflow_point_order_idx',`CREATE INDEX IF NOT EXISTS order_workflow_point_order_idx ON point_transactions(order_id)`],
-  ['table','order_receipt_deadlines',`CREATE TABLE IF NOT EXISTS order_receipt_deadlines(order_id TEXT PRIMARY KEY,requested_at INTEGER NOT NULL,expires_at INTEGER NOT NULL)`],
   ['table','order_workflow',`CREATE TABLE IF NOT EXISTS order_workflow(order_id TEXT PRIMARY KEY,original_bill REAL NOT NULL,receipt_failures INTEGER NOT NULL DEFAULT 0,replacement_uploaded INTEGER NOT NULL DEFAULT 0,resubmission_requested INTEGER NOT NULL DEFAULT 0,edit_request TEXT,edit_state TEXT NOT NULL DEFAULT '',cancellation_requested INTEGER NOT NULL DEFAULT 0,refund_method TEXT NOT NULL DEFAULT 'credits',refund_credited_cents INTEGER NOT NULL DEFAULT 0,refund_restricted_cents INTEGER NOT NULL DEFAULT 0,external_refund_state TEXT NOT NULL DEFAULT '',external_refund_reference TEXT NOT NULL DEFAULT '',updated_at INTEGER NOT NULL)`],
   ['table','order_workflow_credits',`CREATE TABLE IF NOT EXISTS order_workflow_credits(id TEXT PRIMARY KEY,order_id TEXT NOT NULL,customer_id TEXT NOT NULL,amount_cents INTEGER NOT NULL,restricted_cents INTEGER NOT NULL DEFAULT 0,reason TEXT NOT NULL,created_at INTEGER NOT NULL)`],
   ['trigger','trg_workflow_items_guard_v1',`CREATE TRIGGER IF NOT EXISTS trg_workflow_items_guard_v1 BEFORE UPDATE OF items ON orders WHEN NEW.items<>OLD.items AND EXISTS(SELECT 1 FROM order_workflow WHERE order_id=NEW.id) BEGIN
@@ -58,9 +56,9 @@ export const workflowDefinitions=[
       control_state=CASE WHEN (SELECT receipt_failures FROM order_workflow WHERE order_id=NEW.id)>=2 THEN 'cancelled' ELSE 'failed' END,
       review_status=CASE WHEN (SELECT receipt_failures FROM order_workflow WHERE order_id=NEW.id)>=2 THEN 'Second Receipt Failed — Payment Revalidation Required' ELSE 'Receipt Failed — One Resubmission Available' END WHERE id=NEW.id;
   END`],
-  ['trigger','trg_workflow_receipt_guard_v1',`CREATE TRIGGER IF NOT EXISTS trg_workflow_receipt_guard_v1 BEFORE UPDATE OF payment_proof_image ON orders WHEN trim(coalesce(OLD.payment_proof_image,''))<>'' AND NEW.payment_proof_image<>OLD.payment_proof_image AND EXISTS(SELECT 1 FROM order_workflow WHERE order_id=NEW.id) BEGIN
+  ['trigger','trg_workflow_receipt_guard_v2',`CREATE TRIGGER IF NOT EXISTS trg_workflow_receipt_guard_v2 BEFORE UPDATE OF payment_proof_image ON orders WHEN trim(coalesce(OLD.payment_proof_image,''))<>'' AND NEW.payment_proof_image<>OLD.payment_proof_image AND EXISTS(SELECT 1 FROM order_workflow WHERE order_id=NEW.id) BEGIN
     SELECT CASE WHEN lower(OLD.status)<>'pending' OR lower(OLD.payment_status)<>'failed' OR lower(coalesce(OLD.control_state,''))<>'held'
-      OR NOT EXISTS(SELECT 1 FROM order_workflow w JOIN order_receipt_deadlines d ON d.order_id=w.order_id WHERE w.order_id=NEW.id AND w.receipt_failures=1 AND w.replacement_uploaded=0 AND w.resubmission_requested=1 AND d.expires_at>unixepoch())
+      OR NOT EXISTS(SELECT 1 FROM order_workflow w WHERE w.order_id=NEW.id AND w.receipt_failures=1 AND w.replacement_uploaded=0 AND w.resubmission_requested=1)
       THEN RAISE(ABORT,'Only one staff-requested replacement receipt is allowed') END;
   END`],
   ['trigger','trg_workflow_receipt_saved_v1',`CREATE TRIGGER IF NOT EXISTS trg_workflow_receipt_saved_v1 AFTER UPDATE OF payment_proof_image ON orders WHEN trim(coalesce(OLD.payment_proof_image,''))<>'' AND NEW.payment_proof_image<>OLD.payment_proof_image AND EXISTS(SELECT 1 FROM order_workflow WHERE order_id=NEW.id) BEGIN
@@ -111,6 +109,10 @@ export async function ensureOrderWorkflow() {
       try {await db.run(definition);}catch(error){if(!await db.get('SELECT name FROM sqlite_master WHERE type=:type AND name=:name',{':type':type,':name':name}))throw error;}
     }
   }
+  // Install the request-only guard before retiring its time-limited predecessor.
+  if(await db.get("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_workflow_receipt_guard_v1'")) {
+    await db.run('DROP TRIGGER IF EXISTS trg_workflow_receipt_guard_v1');
+  }
   workflowInitialized=true;
 }
 export async function workflowFor(order) {
@@ -123,21 +125,6 @@ export async function workflowFor(order) {
   return db.get('SELECT * FROM order_workflow WHERE order_id=:id',{':id':String(order.id)});
 }
 /** Run from the shared scheduler; the write guard also rejects late uploads between ticks. */
-export async function expireReceiptResubmissions({customerId='',limit=20}={}) {
-  await ensureOrderWorkflow();
-  const result=await db.run(`UPDATE orders SET status='Cancelled',control_state='cancelled',
-    review_status='Replacement Receipt Deadline Expired — Payment Revalidation Required',updated_at=unixepoch()
-    WHERE id IN (SELECT o.id FROM orders o JOIN order_receipt_deadlines d ON d.order_id=o.id
-      JOIN order_workflow w ON w.order_id=o.id
-      WHERE lower(o.status)='pending' AND lower(o.payment_status)='failed' AND o.control_state='held'
-        AND w.replacement_uploaded=0 AND d.expires_at<=unixepoch()
-        AND (:customer='' OR o.customer_id=:customer)
-      ORDER BY d.expires_at,o.id LIMIT :limit)
-      AND lower(status)='pending' AND lower(payment_status)='failed' AND control_state='held'
-      RETURNING id,order_number AS orderNumber,tg_user_id AS chatId`,{':customer':String(customerId),':limit':Math.max(1,Math.min(100,Number(limit)||20))});
-  await Promise.allSettled((result?.rows || []).map(order => notifyOrderStatusChanged({ ...order, status: 'Cancelled', cancellationReason: 'non-payment' })));
-  return {cancelled:Number(result?.rowsAffected)||0};
-}
 export function workflowStage(order) {
   const status=String(order.status||'').toLowerCase(),control=String(order.controlState||'').toLowerCase();
   if(status==='cancellation requested')return 'Cancellation Requested';
@@ -149,9 +136,8 @@ export function workflowActions(order) {
 }
 export async function attachWorkflow(order,staff=false) {
   const flow=await workflowFor(order);
-  const deadline=await db.get('SELECT expires_at FROM order_receipt_deadlines WHERE order_id=:id',{':id':String(order.id)});
   let edit=null;try{edit=flow.edit_request?JSON.parse(flow.edit_request):null;}catch{}
-  return {stage:workflowStage(order),...(staff?{actions:workflowActions(order),editRequest:edit}:{}),receiptFailures:Number(flow.receipt_failures),replacementUploaded:Boolean(flow.replacement_uploaded),resubmitExpiresAt:deadline?Number(deadline.expires_at)*1000:null,canResubmit:workflowStage(order)==='Held'&&Number(flow.receipt_failures)===1&&!flow.replacement_uploaded&&Boolean(flow.resubmission_requested)&&Number(deadline?.expires_at)>Math.floor(Date.now()/1000),editState:flow.edit_state,cancellationRequested:Boolean(flow.cancellation_requested),refundMethod:flow.refund_method,refundedCredits:Number(flow.refund_credited_cents)/100,externalRefundState:flow.external_refund_state,externalRefundReference:flow.external_refund_reference};
+  return {stage:workflowStage(order),...(staff?{actions:workflowActions(order),editRequest:edit}:{}),receiptFailures:Number(flow.receipt_failures),replacementUploaded:Boolean(flow.replacement_uploaded),canResubmit:workflowStage(order)==='Held'&&Number(flow.receipt_failures)===1&&!flow.replacement_uploaded&&Boolean(flow.resubmission_requested),editState:flow.edit_state,cancellationRequested:Boolean(flow.cancellation_requested),refundMethod:flow.refund_method,refundedCredits:Number(flow.refund_credited_cents)/100,externalRefundState:flow.external_refund_state,externalRefundReference:flow.external_refund_reference};
 }
 export async function applyWorkflowAction(order,action,input={}) {
   const flow=await workflowFor(order),id=String(order.id),stage=workflowStage(order);
@@ -220,15 +206,9 @@ export async function applyWorkflowAction(order,action,input={}) {
     query="UPDATE orders SET control_state='held',review_status='On Hold — Replacement Receipt Required',updated_at=unixepoch() WHERE id=:id AND status=:status AND payment_status=:payment AND control_state='failed' RETURNING id";
   } else if(action==='resubmit') {
     if(stage!=='Held'||Number(flow.receipt_failures)!==1||flow.replacement_uploaded)fail('The single replacement receipt has already been used.');
-    await db.run(`INSERT INTO order_receipt_deadlines(order_id,requested_at,expires_at)
-      SELECT :id,unixepoch(),unixepoch()+3600 WHERE EXISTS(SELECT 1 FROM orders o JOIN order_workflow w ON w.order_id=o.id
-      WHERE o.id=:id AND lower(o.status)='pending' AND lower(o.payment_status)='failed' AND o.control_state='held' AND w.receipt_failures=1 AND w.replacement_uploaded=0)
-      ON CONFLICT(order_id) DO NOTHING`,{':id':id});
-    const deadline=await db.get('SELECT expires_at FROM order_receipt_deadlines WHERE order_id=:id',{':id':id});
-    if(!deadline||Number(deadline.expires_at)<=Math.floor(Date.now()/1000))fail('The replacement receipt deadline has expired.','RECEIPT_DEADLINE_EXPIRED');
-    const requested=await db.run("UPDATE order_workflow SET resubmission_requested=1,updated_at=unixepoch() WHERE order_id=:id AND receipt_failures=1 AND replacement_uploaded=0 AND EXISTS(SELECT 1 FROM orders WHERE id=:id AND lower(status)='pending' AND lower(payment_status)='failed' AND control_state='held') AND EXISTS(SELECT 1 FROM order_receipt_deadlines WHERE order_id=:id AND expires_at>unixepoch())",{':id':id});
-    if(!Number(requested?.rowsAffected))fail('The order changed or its receipt deadline expired.','ORDER_CHANGED');
-    return {success:true,orderId:id,status:order.status,resubmitExpiresAt:Number(deadline.expires_at)*1000};
+    const requested=await db.run("UPDATE order_workflow SET resubmission_requested=1,updated_at=unixepoch() WHERE order_id=:id AND receipt_failures=1 AND replacement_uploaded=0 AND EXISTS(SELECT 1 FROM orders WHERE id=:id AND lower(status)='pending' AND lower(payment_status)='failed' AND control_state='held')",{':id':id});
+    if(!Number(requested?.rowsAffected))fail('The order changed.','ORDER_CHANGED');
+    return {success:true,orderId:id,status:order.status};
   } else if(action==='processing') {
     if(stage!=='Confirmed'||String(order.paymentStatus).toLowerCase()!=='paid'||flow.edit_state==='pending'||flow.cancellation_requested)fail('Resolve edit/cancellation requests and confirm payment before Processing.');
     query="UPDATE orders SET status='Processing',updated_at=unixepoch() WHERE id=:id AND status=:status AND payment_status=:payment AND EXISTS(SELECT 1 FROM order_workflow WHERE order_id=:id AND edit_state<>'pending' AND cancellation_requested=0) RETURNING id";

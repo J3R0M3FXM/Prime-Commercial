@@ -66,8 +66,6 @@ type ServerlessOrder = {
   fingerprintSnapshot: Record<string, any>;
   createdAt: any;
   readyAt: any;
-  paymentDeadlineAt: any;
-  expiredAt: any;
   dispatchedAt: any;
   deliveredAt: any;
 };
@@ -146,8 +144,6 @@ function normalizeOrder(row: RawOrder): ServerlessOrder {
     fingerprintSnapshot: fingerprintSnapshot && typeof fingerprintSnapshot === "object" ? fingerprintSnapshot : {},
     createdAt: field(row, "createdAt", "created_at", null),
     readyAt: field(row, "readyAt", "ready_at", null),
-    paymentDeadlineAt: field(row, "paymentDeadlineAt", "payment_deadline_at", null),
-    expiredAt: field(row, "expiredAt", "expired_at", null),
     dispatchedAt: field(row, "dispatchedAt", "dispatched_at", null),
     deliveredAt: field(row, "deliveredAt", "delivered_at", null),
   };
@@ -213,14 +209,6 @@ function deliveryJobDate(value: unknown) {
 function displayDate(value: any) {
   const ms = timestampMs(value);
   return ms === null ? "—" : new Date(ms).toLocaleString("en-PH", { timeZone: "Asia/Manila" });
-}
-
-function paymentDeadlineMs(order: ServerlessOrder): number | null {
-  const explicit = timestampMs(order.paymentDeadlineAt);
-  if (explicit !== null) return explicit;
-  const created = timestampMs(order.createdAt);
-  if (created !== null) return created + 60 * 60 * 1000;
-  return timestampMs(order.expiredAt);
 }
 
 function addressText(value: any) {
@@ -406,8 +394,6 @@ export default function TelegramServerlessOrdersPanel({
     return ()=>{active=false;};
   },[authorized,selectedId,detailRetry]);
   const selectedOrder = detailOrder && (detailOrder.id===selectedId || detailOrder.orderNumber===selectedId) ? detailOrder : null;
-  const invoiceDeadline=selectedOrder?timestampMs(selectedOrder.paymentDeadlineAt):null;
-  const invoiceExpired=!invoiceDeadline||invoiceDeadline<=Date.now();
   useEffect(() => { setSlipOpen(false);setInvoiceOrder(null); }, [selectedId]);
   const slip = useMemo(() => selectedOrder ? ({
     orderNumber: selectedOrder.orderNumber,
@@ -664,8 +650,8 @@ export default function TelegramServerlessOrdersPanel({
             </div>
             {selectedOrder.notes.startsWith('POS ·') && <section aria-label="Order invoice" className="om-invoice-actions-section border-b border-slate-200 py-2 space-y-2">
               <div className="grid grid-cols-2 gap-2"><button type="button" className="serverless-action" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||['cancelled','expired','rejected'].includes(selectedOrder.status.toLowerCase())} onClick={()=>setInvoiceOrder({orderNumber:selectedOrder.orderNumber,paymentMethodId:selectedOrder.paymentMethodId})}>Invoice image</button>
-              {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<button type="button" className="serverless-action serverless-action--primary" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||invoiceExpired||selectedOrder.workflow?.editState==='pending'||selectedOrder.workflow?.cancellationRequested===true} onClick={()=>void runAction(selectedOrder,'confirmPosPayment')}>Confirm payment received</button>}</div>
-              {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<p className="text-xs font-mono">Due now: {formatPHP(selectedOrder.payableNow)} · {!invoiceExpired?`Payment deadline: ${displayDate(selectedOrder.paymentDeadlineAt)}`:'Expired or missing deadline — cancel this invoice before creating another.'}</p>}
+              {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<button type="button" className="serverless-action serverless-action--primary" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||selectedOrder.workflow?.editState==='pending'||selectedOrder.workflow?.cancellationRequested===true} onClick={()=>void runAction(selectedOrder,'confirmPosPayment')}>Confirm payment received</button>}</div>
+              {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<p className="text-xs font-mono">Due now: {formatPHP(selectedOrder.payableNow)}</p>}
             </section>}
             {invoiceOrder&&<PosInvoiceDialog {...invoiceOrder} onClose={()=>setInvoiceOrder(null)}/>}
             <OrderWorkflowController key={selectedOrder.id} order={selectedOrder} busy={busyAction!=='' || detailLoading || Boolean(detailError)} receiptReady={!receiptLoading} onAction={(action,extra)=>runAction(selectedOrder,action,extra)} onModify={()=>{beginEdit(selectedOrder);setOrderDetailTab('items');}} onReceipt={()=>{void openReceipt();}}/>

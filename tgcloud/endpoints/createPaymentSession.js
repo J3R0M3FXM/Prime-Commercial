@@ -110,11 +110,10 @@ async function handlePayPal(input,ctx) {
   let attempt=await db.get('SELECT * FROM paypal_checkout_attempts WHERE order_id=:id',{':id':orderId});
   if(attempt&&attempt.environment!==config.environment)throw new EndpointError('This payment belongs to a different PayPal environment. Contact the shop.',{code:'PAYPAL_ENVIRONMENT_CONFLICT'});
   const amountCents=Math.round(Number(order.payable_now)*100);
-  const expired=Number(order.payment_deadline_at)>0&&Number(order.payment_deadline_at)<=Date.now()/1000;
   const workflowExists=await db.get("SELECT name FROM sqlite_master WHERE type='table' AND name='order_workflow'");
   const outstanding=workflowExists
     ? await db.get("SELECT order_id FROM order_workflow WHERE order_id=:id AND (edit_state='pending' OR cancellation_requested=1)",{':id':orderId}) : null;
-  const payable=!order.customer_banned&&!outstanding&&String(order.status).toLowerCase()==='pending'&&String(order.payment_status).toLowerCase()==='unpaid'&&!expired;
+  const payable=!order.customer_banned&&!outstanding&&String(order.status).toLowerCase()==='pending'&&String(order.payment_status).toLowerCase()==='unpaid';
   if(action==='create') {
     if(!payable||!Number.isSafeInteger(amountCents)||amountCents<=0)throw new EndpointError('This order is no longer awaiting PayPal payment.',{code:'ORDER_NOT_PAYABLE'});
     await db.run('INSERT INTO paypal_checkout_attempts(order_id,customer_id,amount_cents,environment) VALUES(:id,:customer,:amount,:environment) ON CONFLICT(order_id) DO NOTHING',{':id':orderId,':customer':order.customer_id,':amount':amountCents,':environment':config.environment});
@@ -138,10 +137,10 @@ async function handlePayPal(input,ctx) {
   const unit=remote?.purchase_units?.[0];
   if(remote?.id!==attempt.paypal_order_id||remote.purchase_units?.length!==1||unit?.custom_id!==orderId||unit.invoice_id!==orderId||unit.amount?.currency_code!=='PHP'||Math.round(Number(unit.amount.value)*100)!==attempt.amount_cents)throw new EndpointError('PayPal amount or order verification failed.',{code:'PAYPAL_PAYMENT_MISMATCH'});
   if(remote.status==='APPROVED') {
-    const current=await db.get('SELECT status,payment_status,payable_now,payment_deadline_at FROM orders WHERE id=:id',{':id':orderId});
-    const changed=!current||current.status!=='Pending'||current.payment_status!=='Unpaid'||Math.round(Number(current.payable_now)*100)!==attempt.amount_cents||(Number(current.payment_deadline_at)>0&&Number(current.payment_deadline_at)<=Date.now()/1000);
+    const current=await db.get('SELECT status,payment_status,payable_now FROM orders WHERE id=:id',{':id':orderId});
+    const changed=!current||current.status!=='Pending'||current.payment_status!=='Unpaid'||Math.round(Number(current.payable_now)*100)!==attempt.amount_cents;
     const pendingRequest=workflowExists?await db.get("SELECT order_id FROM order_workflow WHERE order_id=:id AND (edit_state='pending' OR cancellation_requested=1)",{':id':orderId}):null;
-    if(!payable||changed||pendingRequest||amountCents!==attempt.amount_cents)throw new EndpointError('The order changed or expired. No payment was captured. Contact the shop.',{code:'ORDER_NOT_PAYABLE'});
+    if(!payable||changed||pendingRequest||amountCents!==attempt.amount_cents)throw new EndpointError('The order changed. No payment was captured. Contact the shop.',{code:'ORDER_NOT_PAYABLE'});
     // The same stable request ID recovers uncertain captures without another charge.
     await paypalRequest(auth,'/v2/checkout/orders/'+encodeURIComponent(attempt.paypal_order_id)+'/capture','POST',{},'cap-'+attempt.paypal_order_id);
     remote=await paypalRequest(auth,'/v2/checkout/orders/'+encodeURIComponent(attempt.paypal_order_id));
@@ -153,8 +152,8 @@ async function handlePayPal(input,ctx) {
   const accountAllowed=" AND NOT EXISTS(SELECT 1 FROM customers WHERE customers.id=orders.customer_id AND coalesce(is_banned,0)=1)";
   const noOutstanding=accountAllowed+(workflowExists ? " AND NOT EXISTS(SELECT 1 FROM order_workflow WHERE order_id=:id AND (edit_state='pending' OR cancellation_requested=1))" : '');
   await db.run(`UPDATE orders SET payment_status='Paid',confirmed_paid_amount=:amount,payment_received_amount=:amount,payment_method_name='PayPal',
-    status=CASE WHEN status='Pending' AND round(payable_now*100)=:cents AND coalesce(staff_edit_version,0)=0 AND (payment_deadline_at IS NULL OR payment_deadline_at>unixepoch())${noOutstanding} THEN 'Confirmed' ELSE status END,
-    requires_manual_review=CASE WHEN status='Pending' AND round(payable_now*100)=:cents AND coalesce(staff_edit_version,0)=0 AND (payment_deadline_at IS NULL OR payment_deadline_at>unixepoch())${noOutstanding} THEN 0 ELSE 1 END,
+    status=CASE WHEN status='Pending' AND round(payable_now*100)=:cents AND coalesce(staff_edit_version,0)=0${noOutstanding} THEN 'Confirmed' ELSE status END,
+    requires_manual_review=CASE WHEN status='Pending' AND round(payable_now*100)=:cents AND coalesce(staff_edit_version,0)=0${noOutstanding} THEN 0 ELSE 1 END,
     review_status=CASE WHEN status IN ('Cancelled','Expired') THEN 'PayPal Received After Cancellation — Refund Review Required' ELSE 'PayPal Capture Verified' END,updated_at=unixepoch() WHERE id=:id AND payment_status IN ('Unpaid','Pending Review')`,{':id':orderId,':amount':attempt.amount_cents/100,':cents':attempt.amount_cents});
   const saved=await db.get('SELECT payment_status,status FROM orders WHERE id=:id',{':id':orderId});
   if(saved?.payment_status!=='Paid')throw new EndpointError('Payment received; order reconciliation needs staff review. Do not pay again.',{code:'PAYPAL_RECONCILIATION_REQUIRED'});

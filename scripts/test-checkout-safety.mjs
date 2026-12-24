@@ -129,6 +129,8 @@ if (!isMainThread) {
     database.prepare("INSERT INTO orders VALUES (?, 'Pending', 'Pending Review', NULL, unixepoch()-1)").run(loser);
     database.prepare("UPDATE inventory_reservations SET expires_at=unixepoch()-1").run();
     assert.equal((await inventory.reserveInventoryLine({ ...line, orderId: winner })).reserved, false, 'Proof-backed pending orders retain stock after the old unpaid deadline');
+    database.prepare("UPDATE orders SET payment_status='Unpaid' WHERE id=?").run(loser);
+    assert.equal((await inventory.reserveInventoryLine({ ...line, orderId: winner })).reserved, false, 'Old unpaid orders keep reserved stock');
     assert.equal((await inventory.reserveInventoryLine({ ...line, productId: 'variants', variantId: 'red', orderId: winner })).reserved, true);
     assert.equal((await inventory.reserveInventoryLine({ ...line, productId: 'variants', variantId: 'red', orderId: loser })).reserved, false);
     assert.equal((await inventory.reserveInventoryLine({ ...line, productId: 'variants', variantId: 'blue', orderId: loser })).reserved, true);

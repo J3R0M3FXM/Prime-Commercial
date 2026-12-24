@@ -10,11 +10,8 @@ async function current(row) {
     FROM orders WHERE order_number=:number`, {':number':row.order_number});
   if (!order || !/^[1-9][0-9]*$/.test(row.chat_id) || String(order.owner) !== row.chat_id) return false;
   if (String(order.controlState).toLowerCase() === 'held') {
-    const due = await db.get(`SELECT d.expires_at AS deadline FROM order_receipt_deadlines d
-      JOIN order_workflow w ON w.order_id=d.order_id WHERE d.order_id=:id AND
-      w.resubmission_requested=1 AND d.expires_at>unixepoch()`, {':id':order.id});
-    if (!due) return false;
-    order.resubmitExpiresAt = Number(due.deadline)*1000;
+    order.canResubmit = Boolean(await db.get(`SELECT 1 FROM order_workflow
+      WHERE order_id=:id AND resubmission_requested=1 AND replacement_uploaded=0`, {':id':order.id}));
   }
   const content = customerNotificationContent(order);
   return !!content && content.text === row.message_text && content.buttonLabel === row.button_label;

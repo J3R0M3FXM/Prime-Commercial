@@ -18,7 +18,7 @@ const expected={Pending:['review','modify','cancel'],Confirmed:['processing','mo
 const button=label=>[...document.querySelectorAll('button')].find(node=>node.textContent===label);
 expected['Cancellation Requested']=['cancel'];
 async function render(stage,extra={}) {
-  const order={id:'order-'+stage,status:['Failed','Held'].includes(stage)?'Pending':stage,controlState:stage.toLowerCase(),paymentStatus:['Confirmed','Processing','Ready','Dispatched'].includes(stage)?'Paid':'Pending Review',payableNow:100,paymentProofImage:'proof',workflow:{stage,actions:expected[stage],receiptFailures:stage==='Held'?1:0,resubmitExpiresAt:null,editState:'',refundedCredits:0,...extra}};
+  const order={id:'order-'+stage,status:['Failed','Held'].includes(stage)?'Pending':stage,controlState:stage.toLowerCase(),paymentStatus:['Confirmed','Processing','Ready','Dispatched'].includes(stage)?'Paid':'Pending Review',payableNow:100,paymentProofImage:'proof',workflow:{stage,actions:expected[stage],receiptFailures:stage==='Held'?1:0,canResubmit:false,editState:'',refundedCredits:0,...extra}};
   assert.deepEqual(workflowActions(order),expected[stage]);
   await act(async()=>root.render(createElement(Component,{key:stage,order,busy:false,onModify:()=>calls.push({action:'modify'}),onReceipt:()=>calls.push({action:'receipt'}),onAction:async(action,input)=>{calls.push({action,input});return true;}})));
   return order;
@@ -44,7 +44,7 @@ assert.match(document.querySelector('section[aria-label="Order actions"]').textC
 assert.equal(button('Confirm Payment').disabled,false);
 await act(async()=>button('Confirm Payment').click());
 assert.deepEqual(calls.at(-1),{action:'markPaid',input:{confirmedAmount:100,expectedPayableNow:100,providerVerified:true}},'One click confirms only the displayed exact amount');
-await act(async()=>root.render(createElement(Component,{key:'zero-due',order:{id:'zero-due',status:'Pending',paymentStatus:'Unpaid',payableNow:0,paymentProofImage:'',workflow:{stage:'Pending',actions:expected.Pending,receiptFailures:0,resubmitExpiresAt:null,editState:'',refundedCredits:0}},busy:false,onModify:()=>{},onReceipt:()=>{},onAction:async(action,input)=>{calls.push({action,input});return true;}})));
+await act(async()=>root.render(createElement(Component,{key:'zero-due',order:{id:'zero-due',status:'Pending',paymentStatus:'Unpaid',payableNow:0,paymentProofImage:'',workflow:{stage:'Pending',actions:expected.Pending,receiptFailures:0,canResubmit:false,editState:'',refundedCredits:0}},busy:false,onModify:()=>{},onReceipt:()=>{},onAction:async(action,input)=>{calls.push({action,input});return true;}})));
 await act(async()=>button('Validate').click());
 assert.equal(button('Confirm Payment'),undefined,'No receipt means no provider payment action');
 await act(async()=>button('Approve Zero Due').click());
@@ -59,8 +59,8 @@ await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.
 assert.equal(button('Confirm Overpayment').disabled,false);
 await act(async()=>button('Confirm Overpayment').click());
 assert.deepEqual(calls.at(-1),{action:'markPaid',input:{confirmedAmount:'125',expectedPayableNow:100,providerVerified:true}},'Overpayment sends the provider-confirmed amount');
-await render('Held');await act(async()=>button('Request Resubmit · One Hour').click());assert.equal(calls.at(-1).action,'resubmitOrder');
-await render('Held',{resubmitExpiresAt:Date.now()+3600000});assert.equal(button('Request Resubmit · One Hour').disabled,true);
+await render('Held');await act(async()=>button('Request replacement receipt').click());assert.equal(calls.at(-1).action,'resubmitOrder');
+await render('Held',{canResubmit:true});assert.equal(button('Replacement requested').disabled,true);
 await render('Dispatched');await act(async()=>button('Completed').click());assert.equal(calls.at(-1).action,'complete');
 await render('Completed');
 assert.ok([...document.querySelectorAll('section[aria-label="Order actions"] button')].every(node=>node.matches(':disabled')),'All completed-order staff controls are disabled');
@@ -84,4 +84,4 @@ assert.equal(blocked(false,'Scan Unavailable',null),true,'A scan error requires 
 assert.equal(blocked(false,'',{matchStatus:'ANALYSIS_COMPLETED',ocrStatus:'unavailable'}),false,'A completed image scan can proceed to manual review even if OCR has no result');
 assert.equal(blocked(false,'',null,{paymentType:'paypal'}),false,'PayPal capture verification replaces receipt scanning');
 await act(async()=>root.unmount());dom.window.close();
-console.log('Order controller UI: all status-specific locks, fulfillment placement, one-hour request, provider checks, tracking and approval actions passed.');
+console.log('Order controller UI: all status-specific locks, fulfillment placement, replacement request, provider checks, tracking and approval actions passed.');

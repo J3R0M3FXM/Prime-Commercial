@@ -13,11 +13,7 @@ export async function activeReservationTotals() {
       WHERE r.status <> 'released'
         AND ((o.id IS NULL AND r.status = 'held' AND r.expires_at > unixepoch())
           OR (o.id IS NOT NULL
-              AND lower(coalesce(o.status, '')) NOT IN ('cancelled', 'canceled', 'expired', 'rejected')
-              AND NOT (lower(coalesce(o.status, '')) = 'pending'
-                       AND lower(coalesce(o.payment_status, '')) = 'unpaid'
-                       AND (o.expired_at IS NOT NULL
-                            OR (o.payment_deadline_at IS NOT NULL AND o.payment_deadline_at <= unixepoch())))))
+              AND lower(coalesce(o.status, '')) NOT IN ('cancelled', 'canceled', 'expired', 'rejected')))
       GROUP BY r.product_id, r.variant_id`,
   );
   return new Map(rows.map((row) => [
@@ -97,11 +93,7 @@ export async function reserveInventoryLine({ orderId, productId, variantId = 'de
              AND r.status <> 'released'
              AND ((o.id IS NULL AND r.status = 'held' AND r.expires_at > unixepoch())
                OR (o.id IS NOT NULL
-                   AND lower(coalesce(o.status, '')) NOT IN ('cancelled', 'canceled', 'expired', 'rejected')
-                   AND NOT (lower(coalesce(o.status, '')) = 'pending'
-                            AND lower(coalesce(o.payment_status, '')) = 'unpaid'
-                            AND (o.expired_at IS NOT NULL
-                                 OR (o.payment_deadline_at IS NOT NULL AND o.payment_deadline_at <= unixepoch())))))
+                   AND lower(coalesce(o.status, '')) NOT IN ('cancelled', 'canceled', 'expired', 'rejected')))
         ), 0)
      ON CONFLICT(order_id, product_id, variant_id) DO NOTHING
      RETURNING id`,
@@ -121,10 +113,6 @@ export async function reserveInventoryLine({ orderId, productId, variantId = 'de
     `SELECT r.quantity, r.status, r.expires_at,
             CASE WHEN o.id IS NOT NULL
                  AND lower(coalesce(o.status, '')) NOT IN ('cancelled', 'canceled', 'expired', 'rejected')
-                 AND NOT (lower(coalesce(o.status, '')) = 'pending'
-                          AND lower(coalesce(o.payment_status, '')) = 'unpaid'
-                          AND (o.expired_at IS NOT NULL
-                               OR (o.payment_deadline_at IS NOT NULL AND o.payment_deadline_at <= unixepoch())))
                  THEN 1 ELSE 0 END AS linked_order_active
        FROM inventory_reservations r
        LEFT JOIN orders o ON o.id = r.order_id

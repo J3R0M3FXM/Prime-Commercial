@@ -86,11 +86,9 @@ function normalizeOrder(raw: any) {
     paymentProofImage: raw.paymentProofImage || raw.payment_proof_image || "",
     receiptAssetId: raw.receiptAssetId || raw.receipt_asset_id || "",
     paymentProofSubmittedAt: raw.paymentProofSubmittedAt || raw.payment_proof_submitted_at || null,
-    paymentDeadlineAt: raw.paymentDeadlineAt || raw.payment_deadline_at || null,
     dispatchedAt: raw.dispatchedAt || raw.dispatched_at || null,
     deliveryFallbackAt: raw.deliveryFallbackAt || raw.delivery_fallback_at || null,
     deliveredAt: raw.deliveredAt || raw.delivered_at || null,
-    expiredAt: raw.expiredAt || raw.expired_at || null,
     items: Array.isArray(raw.items) ? raw.items : [],
     notes: raw.notes || "",
   };
@@ -125,34 +123,15 @@ function formatOrderDate(value: any, options: Intl.DateTimeFormatOptions = { dat
   return ms === null ? "Recent" : new Intl.DateTimeFormat("en-PH", { ...options, timeZone: "Asia/Manila" }).format(new Date(ms));
 }
 
-function getPaymentDeadlineMs(order: any): number | null {
-  const explicit = timestampMs(order?.paymentDeadlineAt || order?.payment_deadline_at);
-  if (explicit !== null) return explicit;
-  const createdAt = timestampMs(order?.createdAt || order?.created_at);
-  if (createdAt !== null) return createdAt + 60 * 60 * 1000;
-  return timestampMs(order?.expiredAt || order?.expired_at);
-}
-
 function canUploadPaymentProof(order: any): boolean {
   if (!order || (order.paymentMethodId || order.payment_method_id) === "paypal-checkout") return false;
-  if(order.workflow?.canResubmit)return Number(order.workflow.resubmitExpiresAt)>Date.now();
+  if(order.workflow?.canResubmit)return true;
   if (String(order.status || '').toLowerCase() !== 'pending') return false;
   if (String(order.paymentStatus || order.payment_status || '').toLowerCase() !== 'unpaid') return false;
   if (String(order.paymentProofImage || order.payment_proof_image || '').trim()) return false;
   if (Number(order.payableNow ?? order.payable_now ?? order.totalAmount ?? order.total_amount ?? 0) <= 0) return false;
 
-  const deadlineMs = getPaymentDeadlineMs(order);
-  return deadlineMs === null || deadlineMs > Date.now();
-}
-
-function formatPaymentDeadline(order: any): string {
-  const deadlineMs = getPaymentDeadlineMs(order);
-  if (deadlineMs === null) return '';
-  return new Intl.DateTimeFormat('en-PH', {
-    timeZone: 'Asia/Manila',
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(deadlineMs));
+  return true;
 }
 
 function orderStatusTone(status: any): string {
@@ -233,7 +212,7 @@ export default function OrderHistoryModal({
         setOrders([
           {
             id: "preview-order-1", orderNumber: "PR-261102-1042", status: "Pending", paymentStatus: "Unpaid",
-            createdAt: new Date(now - 18 * 60_000).toISOString(), paymentDeadlineAt: new Date(now + 42 * 60_000).toISOString(),
+            createdAt: new Date(now - 18 * 60_000).toISOString(),
             customerName: "Preview Member", receiverName: "Alex Morgan", receiverPhone: "+63 917 000 1042",
             deliveryAddress: { formatted: "Makati City, Metro Manila", unitDetails: "Unit 8B, Example Tower", receiverName: "Alex Morgan", receiverPhone: "+63 917 000 1042" },
             items: [
@@ -264,8 +243,8 @@ export default function OrderHistoryModal({
             deliveryFeePaymentMethod: "checkout", appliedCharges: [], paymentMethodName: "GCash",
           },
           {
-            id: "preview-order-4", orderNumber: "PR-261020-0529", status: "Expired", paymentStatus: "Unpaid",
-            createdAt: new Date(now - 13 * 24 * 60 * 60_000).toISOString(), expiredAt: new Date(now - 12 * 24 * 60 * 60_000).toISOString(),
+            id: "preview-order-4", orderNumber: "PR-261020-0529", status: "Cancelled", paymentStatus: "Unpaid",
+            createdAt: new Date(now - 13 * 24 * 60 * 60_000).toISOString(),
             items: [{ id: "preview-item-6", name: "Travel Tumbler - 350ml", productName: "Travel Tumbler", variantName: "350ml", quantity: 1, price: 480, imageUrl: "/preview-variant-500g.svg" }],
             subTotal: 480, deliveryFee: 120, totalAmount: 600, payableNow: 600, payableOnDelivery: 0,
             deliveryFeePaymentMethod: "checkout", appliedCharges: [],
@@ -468,7 +447,7 @@ export default function OrderHistoryModal({
     }
     if (!selectedOrder) return;
     if (!canUploadPaymentProof(selectedOrder)) {
-      setProofError("This order has expired or is no longer accepting payment proof.");
+      setProofError("This order is no longer accepting payment proof.");
       return;
     }
     if (!proofImage) {
@@ -585,7 +564,7 @@ export default function OrderHistoryModal({
     if (!order) return;
 
     if (!canUploadPaymentProof(order)) {
-      setProofError("This order has expired or is no longer accepting payment proof.");
+      setProofError("This order is no longer accepting payment proof.");
       return;
     }
 
@@ -925,7 +904,7 @@ export default function OrderHistoryModal({
                 {selectedOrder.workflow?.cancellationRequested&&<p className="text-xs font-mono">Your Cancellation Request Is Awaiting Staff Approval.</p>}
                 {Number(selectedOrder.workflow?.refundedCredits)>0&&<p className="text-xs font-mono">{formatPHP(selectedOrder.workflow.refundedCredits)} Returned As Store Credits.</p>}
                 {selectedOrder.workflow?.externalRefundState&&<p className="text-xs font-mono">Your Original-Method Refund Is {selectedOrder.workflow.externalRefundState==='submitted'?'Submitted To The Provider':'Awaiting Staff Processing'}. Allow 3–5 Banking Days After Submission, Subject To Your Financial Institution’s Refund And Reversal Policy.</p>}
-                {selectedOrder.workflow?.resubmitExpiresAt&&selectedOrder.workflow?.canResubmit&&<section id="replacement-receipt" ref={node => { if (node && initialFocusReceipt && node.dataset.notificationFocused !== 'true' && typeof node.scrollIntoView === 'function') { node.dataset.notificationFocused = 'true'; node.scrollIntoView({ block: 'center' }); } }} className="space-y-2 rounded border p-3"><p className="text-xs font-mono">Upload Your One Replacement Receipt Before {new Date(selectedOrder.workflow.resubmitExpiresAt).toLocaleString('en-PH',{timeZone:'Asia/Manila'})}. Otherwise, The Order Will Be Cancelled.</p><label className="block text-xs">Payment Method<select className="mt-1 min-h-10 w-full rounded border px-2" value={selectedPaymentMethod?.id||selectedOrder.paymentMethodId||''} disabled={isSubmittingProof} onChange={event=>setSelectedPaymentMethod(paymentMethods.find((method:any)=>String(method.id)===event.target.value)||{id:selectedOrder.paymentMethodId,name:selectedOrder.paymentMethodName})}><option value={selectedOrder.paymentMethodId}>{selectedOrder.paymentMethodName||'Original Payment Method'}</option>{paymentMethods.filter((method:any)=>String(method.id)!==String(selectedOrder.paymentMethodId)&&method.isActive!==false).map((method:any)=><option key={method.id} value={method.id}>{method.name}</option>)}</select></label><label className="block text-xs">Replacement Receipt<input className="block w-full min-w-0 py-2" type="file" accept="image/*" disabled={isSubmittingProof} onChange={handleProofFileChange}/></label>{proofImage&&<button type="button" disabled={isSubmittingProof||isVisualPreview} className="w-full rounded border p-2 text-xs font-mono" onClick={()=>void handleSubmitProof()}>{isSubmittingProof?'Uploading…':'Upload Replacement Receipt'}</button>}{proofError&&<p role="alert" className="text-xs text-rose-700">{proofError}</p>}</section>}
+                {selectedOrder.workflow?.canResubmit&&<section id="replacement-receipt" ref={node => { if (node && initialFocusReceipt && node.dataset.notificationFocused !== 'true' && typeof node.scrollIntoView === 'function') { node.dataset.notificationFocused = 'true'; node.scrollIntoView({ block: 'center' }); } }} className="space-y-2 rounded border p-3"><p className="text-xs font-mono">Upload your replacement receipt for verification.</p><label className="block text-xs">Payment Method<select className="mt-1 min-h-10 w-full rounded border px-2" value={selectedPaymentMethod?.id||selectedOrder.paymentMethodId||''} disabled={isSubmittingProof} onChange={event=>setSelectedPaymentMethod(paymentMethods.find((method:any)=>String(method.id)===event.target.value)||{id:selectedOrder.paymentMethodId,name:selectedOrder.paymentMethodName})}><option value={selectedOrder.paymentMethodId}>{selectedOrder.paymentMethodName||'Original Payment Method'}</option>{paymentMethods.filter((method:any)=>String(method.id)!==String(selectedOrder.paymentMethodId)&&method.isActive!==false).map((method:any)=><option key={method.id} value={method.id}>{method.name}</option>)}</select></label><label className="block text-xs">Replacement Receipt<input className="block w-full min-w-0 py-2" type="file" accept="image/*" disabled={isSubmittingProof} onChange={handleProofFileChange}/></label>{proofImage&&<button type="button" disabled={isSubmittingProof||isVisualPreview} className="w-full rounded border p-2 text-xs font-mono" onClick={()=>void handleSubmitProof()}>{isSubmittingProof?'Uploading…':'Upload Replacement Receipt'}</button>}{proofError&&<p role="alert" className="text-xs text-rose-700">{proofError}</p>}</section>}
                 {orderActionError && <p role="alert" className="rounded border border-rose-200 bg-rose-50 p-2 text-xs text-rose-700">{orderActionError}</p>}
 
                 {String(selectedOrder.status || '').toLowerCase() === 'dispatched' && <p className="text-xs font-mono text-emerald-900">Confirm when the order has arrived. If you do not confirm, the system will mark it completed six hours after dispatch.</p>}
@@ -1161,15 +1140,6 @@ export default function OrderHistoryModal({
                 )}
                 {(selectedOrder.paymentMethodId || selectedOrder.payment_method_id) === "paypal-checkout" && String(selectedOrder.paymentStatus).toLowerCase() !== "paid" && Number(selectedOrder.payableNow)>0 && <PayPalCheckout key={selectedOrder.id} orderId={selectedOrder.id} onPaid={result=>setOrders(current=>current.map(order=>order.id===selectedOrder.id?{...order,paymentStatus:"Paid",status:result.orderStatus}:order))} />}
                 {(selectedOrder.paymentMethodId || selectedOrder.payment_method_id) !== "paypal-checkout" && (<div className="border border-gray-200 rounded-xl p-4 bg-white space-y-3">
-                  {String(selectedOrder.status || "").toLowerCase() === "pending" && Number(selectedOrder.payableNow ?? 0) > 0 && getPaymentDeadlineMs(selectedOrder) !== null && (
-                    <p className="text-[10px] font-mono text-amber-700">
-                      {selectedOrder.paymentMethodId === "paypal-checkout" ? "Payment deadline: " : "Payment proof deadline: "}{formatPaymentDeadline(selectedOrder)}
-                    </p>
-                  )}
-                  {(String(selectedOrder.status || "").toLowerCase() === "expired" || (String(selectedOrder.status || "").toLowerCase() === "pending" && !selectedOrder.paymentProofImage && getPaymentDeadlineMs(selectedOrder) !== null && getPaymentDeadlineMs(selectedOrder)! <= Date.now())) && (
-                    <p className="text-[10px] font-mono text-red-700">Payment window ended: {formatPaymentDeadline(selectedOrder) || "time unavailable"}</p>
-                  )}
-
                   <div className="flex items-center justify-between border-b border-gray-100 pb-2">
                     <div>
                       <h4 className="font-heading font-bold text-xs uppercase tracking-wider text-gray-900">
@@ -1367,13 +1337,6 @@ export default function OrderHistoryModal({
                       <p className="text-xs font-mono font-bold text-sky-900 uppercase">No Upfront Payment Due</p>
                       <p className="text-[11px] font-mono text-sky-800 mt-1">
                         This order is awaiting staff review. Any delivery amount shown is payable to the courier on arrival.
-                      </p>
-                    </div>
-                  ) : selectedOrder.status === "Pending" && !selectedOrder.paymentProofImage ? (
-                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl">
-                      <p className="text-xs font-mono font-bold text-amber-900 uppercase">Payment Window Expired</p>
-                      <p className="text-[11px] font-mono text-amber-700 mt-1">
-                        No payment proof was submitted before the one-hour deadline. Refresh your orders to see the final expiry status.
                       </p>
                     </div>
                   ) : null}

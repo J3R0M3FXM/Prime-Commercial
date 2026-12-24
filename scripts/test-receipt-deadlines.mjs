@@ -24,7 +24,9 @@ const db={
 };
 class EndpointError extends Error {constructor(message,{code}){super(message);this.code=code;}}
 const source=readFileSync('tgcloud/lib/order-workflow.js','utf8').replace(/^import[^\n]*\n/gm,'').replace(/export /g,'');
-const workflow=new Function('db','EndpointError','notifyOrderStatusChanged',source+'\nreturn {ensureOrderWorkflow,applyWorkflowAction,attachWorkflow,expireReceiptResubmissions};')(db,EndpointError,async order=>notifications.push(order));
+const workflow=new Function('db','EndpointError','notifyOrderStatusChanged',source+'\nreturn {ensureOrderWorkflow,applyWorkflowAction,attachWorkflow};')(db,EndpointError,async order=>notifications.push(order));
+sqlite.exec(`CREATE TABLE order_receipt_deadlines(order_id TEXT PRIMARY KEY,expires_at INTEGER);
+CREATE TRIGGER trg_workflow_receipt_guard_v1 BEFORE UPDATE OF payment_proof_image ON orders BEGIN SELECT RAISE(ABORT,'old deadline'); END;`);
 await workflow.ensureOrderWorkflow();
 await workflow.ensureOrderWorkflow();
 function create(id) {
@@ -34,34 +36,21 @@ function create(id) {
   sqlite.prepare(`INSERT INTO promo_claims VALUES(?,'held',unixepoch())`).run(id);
   return {id,status:'Pending',paymentStatus:'Failed',controlState:'held',payableNow:100};
 }
-const first=create('expired');
-const requested=await workflow.applyWorkflowAction(first,'resubmit');
-const deadline=sqlite.prepare('SELECT * FROM order_receipt_deadlines WHERE order_id=?').get(first.id);
-assert.equal(deadline.expires_at-deadline.requested_at,3600);
-assert.equal(requested.resubmitExpiresAt,deadline.expires_at*1000);
-assert.equal((await workflow.attachWorkflow(first)).canResubmit,true);
-await workflow.applyWorkflowAction(first,'resubmit');
-assert.equal(sqlite.prepare('SELECT expires_at FROM order_receipt_deadlines WHERE order_id=?').get(first.id).expires_at,deadline.expires_at,'Repeating Resubmit must not extend the deadline');
-sqlite.prepare('UPDATE order_receipt_deadlines SET expires_at=unixepoch() WHERE order_id=?').run(first.id);
+const first=create('legacy');
+sqlite.exec("INSERT INTO order_receipt_deadlines VALUES('legacy',unixepoch()-86400)");
 assert.equal((await workflow.attachWorkflow(first)).canResubmit,false);
-assert.throws(()=>sqlite.prepare("UPDATE orders SET payment_proof_image='late-receipt' WHERE id=?").run(first.id),/Only one staff-requested/,'Uploads at the deadline are rejected before the scheduler runs');
-await assert.rejects(workflow.applyWorkflowAction(first,'resubmit'),error=>error.code==='RECEIPT_DEADLINE_EXPIRED');
-assert.equal((await workflow.expireReceiptResubmissions({customerId:'someone-else'})).cancelled,0);
-assert.equal((await workflow.expireReceiptResubmissions()).cancelled,1);
-assert.equal(notifications.length,1,'Deadline cancellation must notify the customer');
-assert.equal(notifications[0].cancellationReason,'non-payment');
-assert.equal(sqlite.prepare('SELECT status FROM orders WHERE id=?').get(first.id).status,'Cancelled');
-assert.equal(sqlite.prepare('SELECT status FROM inventory_reservations WHERE order_id=?').get(first.id).status,'released');
-assert.equal(sqlite.prepare('SELECT status FROM promo_claims WHERE order_id=?').get(first.id).status,'released');
-assert.equal(sqlite.prepare('SELECT count(*) n FROM order_workflow_credits').get().n,0,'Unverified payments must not create refunds');
-assert.equal((await workflow.expireReceiptResubmissions()).cancelled,0,'Repeated scheduler runs are idempotent');
-assert.equal(notifications.length,1,'Repeated expiry must not create another notification');
+assert.throws(()=>sqlite.exec("UPDATE orders SET payment_proof_image='early' WHERE id='legacy'"),/Only one staff-requested/);
+const requested=await workflow.applyWorkflowAction(first,'resubmit');
+assert.equal('resubmitExpiresAt' in requested,false);
+assert.equal((await workflow.attachWorkflow(first)).canResubmit,true);
+sqlite.exec("UPDATE orders SET payment_proof_image='late',payment_status='Pending Review' WHERE id='legacy'");
+assert.equal((await workflow.attachWorkflow(first)).canResubmit,false);
+assert.equal(sqlite.prepare("SELECT status FROM orders WHERE id='legacy'").get().status,'Pending');
 const uploaded=create('uploaded');
 await workflow.applyWorkflowAction(uploaded,'resubmit');
 sqlite.prepare("UPDATE orders SET payment_proof_image='replacement',payment_status='Pending Review' WHERE id=?").run(uploaded.id);
-sqlite.prepare('UPDATE order_receipt_deadlines SET expires_at=unixepoch()-1 WHERE order_id=?').run(uploaded.id);
-assert.equal((await workflow.expireReceiptResubmissions()).cancelled,0,'An uploaded replacement must not expire while awaiting staff review');
 assert.equal(sqlite.prepare('SELECT replacement_uploaded FROM order_workflow WHERE order_id=?').get(uploaded.id).replacement_uploaded,1);
 assert.throws(()=>sqlite.prepare("UPDATE orders SET payment_proof_image='third-receipt' WHERE id=?").run(uploaded.id),/Only one staff-requested/);
+assert.equal(sqlite.prepare("SELECT count(*) n FROM order_receipt_deadlines WHERE order_id='uploaded'").get().n,0);
 sqlite.close();
-console.log('Receipt deadlines: one hour, retry stability, late upload rejection, cancellation cleanup and completed uploads passed.');
+console.log('PASS: late replacements accepted once after a staff request, legacy guard retired');

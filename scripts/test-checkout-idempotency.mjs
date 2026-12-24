@@ -119,6 +119,7 @@ const webOperation=await operations.findCheckoutOperation({customerId:'customer'
 const customer={id:'customer',tgUserId:'111'};
 const balanceBefore=sqlite.prepare("SELECT store_credits AS n FROM customers WHERE id='customer'").get().n;
 const webResults=await Promise.allSettled([storefront.processOperation(webOperation,{},customer),storefront.processOperation(webOperation,{},customer)]);
+assert.equal(sqlite.prepare('SELECT payment_deadline_at FROM orders WHERE id=?').get(webOp.operationId).payment_deadline_at,null);
 assert.ok(webResults.some(result=>result.status==='fulfilled'),webResults.map(result=>result.reason?.stack||result.status).join('\n'));
 assert.equal(sqlite.prepare('SELECT count(*) n FROM orders WHERE id=?').get(webOp.operationId).n,1,'Concurrent storefront retries persist one order');
 assert.equal(sqlite.prepare("SELECT store_credits n FROM customers WHERE id='customer'").get().n,balanceBefore-10,'Concurrent storefront retries debit once');
@@ -146,7 +147,7 @@ const invoiceSale=await pos(invoiceRequest,{staff:999});
 const unpaid=sqlite.prepare('SELECT * FROM orders WHERE id=?').get(invoiceSale.id);
 assert.equal(unpaid.status,'Pending');assert.equal(unpaid.payment_status,'Unpaid');
 assert.equal(unpaid.payment_received_amount,0);assert.equal(unpaid.confirmed_paid_amount,0);
-assert.equal(unpaid.payment_method_id,'gcash');assert.equal(unpaid.payment_deadline_at-unpaid.created_at,3600,'Unpaid POS invoices allow exactly one hour for payment');
+assert.equal(unpaid.payment_method_id,'gcash');assert.equal(unpaid.payment_deadline_at,null,'Unpaid POS invoices have no payment deadline');
 assert.equal(sqlite.prepare("SELECT store_credits n FROM customers WHERE id='customer'").get().n,beforeInvoice.n-10);
 assert.deepEqual(await pos(invoiceRequest,{staff:999}),invoiceSale,'Invoice retries return the same saved order');
 await assert.rejects(pos({...invoiceRequest,paymentState:'paid'},{staff:999}),{code:'IDEMPOTENCY_CONFLICT'});

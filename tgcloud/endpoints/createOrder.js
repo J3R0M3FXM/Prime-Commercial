@@ -369,7 +369,6 @@ async function makeCanonicalSnapshot(request, customer, submittedAt) {
     notes: request.notes,
     fingerprintSnapshot: { ...request.fingerprint, ...fingerprint },
     referrer,
-    paymentDeadlineAt: nowSeconds + 60 * 60,
     paymentProvider: request.paymentProvider || '',
     paymentProofData: request.paymentProofData || '',
     paymentProofContentType: request.paymentProofContentType || '',
@@ -412,7 +411,6 @@ function orderResponse(snapshot, operationId) {
     paymentProvider: snapshot.paymentProvider || '',
     paymentMethodId: snapshot.paymentMethodId || '',
     paymentStatus: snapshot.paymentProofData ? 'Pending Review' : 'Unpaid',
-    paymentDeadlineAt: new Date(epochSeconds(snapshot.paymentDeadlineAt) * 1000).toISOString(),
     paymentProofSubmittedAt: null,
     notes: snapshot.notes,
     referralCode: snapshot.referrer?.memberId || null,
@@ -420,7 +418,7 @@ function orderResponse(snapshot, operationId) {
 }
 
 async function persistOrder(snapshot, operationId, customer) {
-  const orderTimestamp = Number(snapshot.orderNumberTimestamp) || (epochSeconds(snapshot.paymentDeadlineAt) - 60 * 60);
+  const orderTimestamp = Number(snapshot.orderNumberTimestamp) || Math.floor(Date.now() / 1000);
   let orderNumber = snapshot.orderNumber || formatOrderNumber(orderTimestamp);
   const row = {
     id: operationId,
@@ -467,7 +465,6 @@ async function persistOrder(snapshot, operationId, customer) {
     referral_points_status: snapshot.referrer?.id ? 'pending_delivery' : 'none',
     referral_points_credit_after: null,
     referral_points_amount: snapshot.referrer?.id ? 50 : 0,
-    payment_deadline_at: snapshot.paymentDeadlineAt,
     created_at: Math.floor(Date.now() / 1000),
     updated_at: Math.floor(Date.now() / 1000),
   };
@@ -578,7 +575,8 @@ async function processOperation(operation, request, customer) {
   const existingOrder = await db.select().from(orders).where(eq(orders.id, operationId)).get();
   if (operation.status === 'complete' && operation.responseSnapshot) {
     await releaseCustomerCheckoutLock({ customerId: customer.id, operationId });
-    return operation.responseSnapshot;
+    const { paymentDeadlineAt, ...response } = operation.responseSnapshot;
+    return response;
   }
   if (operation.status === 'failed') throw new EndpointError(operation.lastError || 'This checkout attempt failed. Start a new checkout.', { code: 'OPERATION_FAILED' });
   if (operation.status === 'compensating') throw new EndpointError(operation.lastError || 'This checkout attempt is being recovered.', { code: 'OPERATION_COMPENSATING' });
@@ -597,7 +595,7 @@ async function processOperation(operation, request, customer) {
       customerName: existingOrder.customerName, customerPhone: existingOrder.customerPhone, notes: existingOrder.notes || '',
       fingerprintSnapshot: existingOrder.fingerprintSnapshot || {}, referrer: existingOrder.referredByUserId
         ? { id: existingOrder.referredByUserId, memberId: existingOrder.referredByMemberId } : null,
-      paymentDeadlineAt: epochSeconds(existingOrder.paymentDeadlineAt), orderNumber: existingOrder.orderNumber,
+      orderNumber: existingOrder.orderNumber,
     };
     if (snapshot) snapshot.orderNumber = existingOrder.orderNumber || snapshot.orderNumber;
   } else if (!snapshot) {
@@ -737,7 +735,8 @@ export default async function (input, ctx) {
     const completedOrder = await db.select().from(orders).where(eq(orders.id, operation.operationId)).get();
     await releaseCustomerCheckoutLock({ customerId: customer.id, operationId: operation.operationId });
     if (completedOrder) await notifyAdminOrderCreated({ ...operation.responseSnapshot, source: 'shopfront' });
-    return operation.responseSnapshot;
+    const { paymentDeadlineAt, ...response } = operation.responseSnapshot;
+    return response;
   }
 
   let lock = await acquireCustomerCheckoutLock({ customerId: customer.id, operationId: operation.operationId });
@@ -773,7 +772,6 @@ export default async function (input, ctx) {
         customerName: response.receiverName,
         totalAmount: response.totalAmount,
         payableNow: response.payableNow,
-        paymentDeadlineAt: response.paymentDeadlineAt,
         paymentStatus: response.paymentStatus,
         items: response.items,
       })] : []),

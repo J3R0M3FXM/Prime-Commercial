@@ -41,7 +41,7 @@ for (const directory of ['tgcloud/lib', 'tgcloud/endpoints', 'tgcloud/handlers',
 console.log('PASS: all backend module syntax');
 run('npm', ['run', 'typecheck:miniapp'], 'production Mini App type-check');
 run('node', ['scripts/check-telegram-serverless-contracts.mjs'], 'Serverless contracts');
-run('node', ['scripts/test-receipt-deadlines.mjs'], 'staff-requested receipt expiry');
+run('node', ['scripts/test-receipt-deadlines.mjs'], 'staff-requested replacement without expiry');
 run('node', ['scripts/test-order-workflow.mjs'], 'order controller, refunds and scheduled completion');
 run('node', ['scripts/test-delivery-slip.mjs'], '38 mm Delivery Slip generation');
 run('node', ['scripts/test-orders-register-ui.mjs'], 'Orders register and bounded detail loading');

@@ -47,15 +47,6 @@ function formatMessage(sections) {
   return sections.map((section) => String(section || '').trim()).filter(Boolean).join('\n\n');
 }
 
-function formatDeadline(value) {
-  if (!value) return '';
-  const date = value instanceof Date ? value : new Date(value);
-  if (!Number.isFinite(date.getTime())) return '';
-  return new Intl.DateTimeFormat('en-PH', {
-    timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short',
-  }).format(date);
-}
-
 let botUsername = '';
 export async function orderKeyboard(orderNumber, label) {
   if (!botUsername) {
@@ -231,10 +222,8 @@ async function notificationOrder(input) {
     FROM orders WHERE order_number=:number`, { ':number': String(input.orderNumber || '') });
   const order = { ...input, ...(stored || {}) };
   if (String(order.controlState || '').toLowerCase() === 'held') {
-    const deadline = await db.get(`SELECT d.expires_at AS expiresAt FROM order_receipt_deadlines d
-      JOIN order_workflow w ON w.order_id=d.order_id
-      WHERE d.order_id=:id AND w.resubmission_requested=1`, { ':id': String(order.id || '') });
-    order.resubmitExpiresAt = deadline ? Number(deadline.expiresAt) * 1000 : null;
+    order.canResubmit = Boolean(await db.get(`SELECT 1 FROM order_workflow
+      WHERE order_id=:id AND resubmission_requested=1 AND replacement_uploaded=0`, { ':id': String(order.id || '') }));
   }
   return order;
 }
@@ -245,7 +234,6 @@ async function notifyCustomerOrder(input, eventKey = '') {
   if (!content) return false;
   return send(order.chatId, content.text, order.orderNumber, content.buttonLabel,
     eventKey || 'order-status:' + String(order.orderNumber) + ':' + content.kind +
-      (content.kind === 'hold' ? ':' + String(order.resubmitExpiresAt) : '') +
       (order.controlEventId ? ':' + String(order.controlEventId) : ''));
 }
 
@@ -261,10 +249,6 @@ export async function notifyPaymentUpdated(order) { return notifyCustomerOrder(o
 export async function notifyPaymentProofSubmitted(input) {
   const order = await notificationOrder(input);
   return notifyCustomerOrder(order, 'receipt-review:' + String(order.orderNumber) + ':' + String(order.paymentProofImage || ''));
-}
-
-export async function notifyOrderExpired(order) {
-  return notifyCustomerOrder({ ...order, status: 'Expired', cancellationReason: 'non-payment' });
 }
 
 /** The existing owner scheduler and staff retry UI share this bounded, leased dispatcher. */

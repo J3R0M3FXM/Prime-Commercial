@@ -21,11 +21,11 @@ class EndpointError extends Error {constructor(message,{code}){super(message);th
 let index=0;
 function sql(strings,...values){const params={};let text=strings[0];values.forEach((value,i)=>{if(value&&typeof value==='object'&&value.text!=null){text+=value.text;Object.assign(params,value.params);}else{const key=':p'+index++;params[key]=value;text+=key;}text+=strings[i+1];});return {text,params};}
 function load(file,names,deps={}){return new Function('db','EndpointError',...Object.keys(deps),readFileSync(file,'utf8').replace(/^import[^\n]*\n/gm,'').replace(/export default async function/,'async function handler').replace(/export /g,'')+'\nreturn {'+names.join(',')+'};')(db,EndpointError,...Object.values(deps));}
-const workflow=load('tgcloud/lib/order-workflow.js',['ensureOrderWorkflow','workflowFor','applyWorkflowAction','attachWorkflow','expireReceiptResubmissions','workflowActions','orderWorkflowColumns','customerWorkflowColumns','workflowDefinitions','workflowStage'],{notifyOrderStatusChanged:async()=>{}});
+const workflow=load('tgcloud/lib/order-workflow.js',['ensureOrderWorkflow','workflowFor','applyWorkflowAction','attachWorkflow','workflowActions','orderWorkflowColumns','customerWorkflowColumns','workflowDefinitions','workflowStage'],{notifyOrderStatusChanged:async()=>{}});
 await workflow.ensureOrderWorkflow();
 const readiness=load('automation/order-workflow-readiness.js',['handler'],workflow).handler;
 assert.equal((await readiness()).ready,true);
-const lifecycle=load('tgcloud/lib/order-lifecycle.js',['markOrderReady','markOrderDispatched','markOrderCompleted','reconcileOrderMilestones'],{sql,expireReceiptResubmissions:workflow.expireReceiptResubmissions,notifyOrderStatusChanged:async()=>{}});
+const lifecycle=load('tgcloud/lib/order-lifecycle.js',['markOrderReady','markOrderDispatched','markOrderCompleted','reconcileOrderMilestones'],{sql,notifyOrderStatusChanged:async()=>{}});
 const row=id=>{const data=sqlite.prepare('SELECT * FROM orders WHERE id=?').get(id);return Object.fromEntries(Object.entries(data).map(([key,value])=>[key.replace(/_([a-z])/g,(_,letter)=>letter.toUpperCase()),value]));};
 db.select=()=>{
   let table,condition={text:'1',params:[]},max=100;
@@ -201,4 +201,4 @@ assert.equal(inlineDetail.orders[0].paymentProofImage,'tgmedia:order-payment-pro
 assert.equal('paymentProofData' in inlineDetail.orders[0],false);
 assert.ok(JSON.stringify(inlineDetail).length<20000,'Inline receipt detail stays bounded');
 sqlite.close();
-console.log('Order workflow: review/confirm/process, one receipt retry, deadlines, approval gates, paid cancellation, atomic/idempotent refunds, tracking and six-hour exactly-once rewards passed.');
+console.log('Order workflow: review/confirm/process, one receipt retry without time limits, approval gates, paid cancellation, atomic/idempotent refunds, tracking and six-hour exactly-once rewards passed.');

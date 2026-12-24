@@ -69,17 +69,6 @@ async function buildOrderInlineKeyboard(orderNumber: string, label: string) {
   };
 }
 
-function formatPaymentDeadline(value?: string | null): string {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('en-PH', {
-    timeZone: 'Asia/Manila',
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
-}
-
 async function sendTelegramMessage(
   chatId: string | number,
   text: string,
@@ -135,7 +124,6 @@ export type OrderNotification = {
   totalAmount?: number | null;
   payableNow?: number | null;
   paymentStatus?: string | null;
-  paymentDeadlineAt?: string | null;
   courierName?: string | null;
   trackingNumber?: string | null;
   items?: Array<{ name?: string; quantity?: number; qty?: number; price?: number }> | null;
@@ -165,10 +153,9 @@ export async function notifyOrderCreated(order: OrderNotification): Promise<bool
     `📌 <b>Status:</b> ${escapeHtml(order.status)}`,
     order.totalAmount !== undefined ? `💰 <b>Total:</b> ${money(order.totalAmount)}` : '',
     order.payableNow !== undefined ? `💳 <b>Payable now:</b> ${money(order.payableNow)}` : '',
-    order.paymentDeadlineAt ? `⏳ <b>Payment proof deadline:</b> ${escapeHtml(formatPaymentDeadline(order.paymentDeadlineAt))}` : '',
     items ? `\n<b>Items</b>\n${items}` : '',
     '',
-    'Please submit your payment proof before the deadline so your reserved stock is not released.',
+    'Please submit your payment proof for verification.',
     'We will send you another Telegram notification whenever your order status changes.',
   ].filter(Boolean).join('\n');
 
@@ -190,9 +177,6 @@ export async function notifyOrderStatusChanged(order: OrderNotification): Promis
     order.courierName ? `🚚 <b>Courier:</b> ${escapeHtml(order.courierName)}` : '',
     order.trackingNumber ? `🔎 <b>Tracking:</b> <code>${escapeHtml(order.trackingNumber)}</code>` : '',
     order.totalAmount !== undefined ? `💰 <b>Total:</b> ${money(order.totalAmount)}` : '',
-    order.status.toLowerCase() === 'expired'
-      ? '⚠️ Your one-hour payment proof window ended without a submitted receipt. The order has expired.'
-      : '',
     '',
     'Your order record has been updated. We will keep you informed of the next step.',
   ].filter(Boolean).join('\n');
