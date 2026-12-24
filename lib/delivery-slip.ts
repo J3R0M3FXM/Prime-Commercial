@@ -90,8 +90,8 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
     if (spare >= 0) break;
   }
   if (spare < 0) throw new Error('Delivery details exceed one 50 × 80 mm sticker. Shorten the notes or address before printing.');
-  // Balance extra space above the title, around the recipient and above the barcode.
-  const inset = Math.floor(spare / 4);
+  // Leave unused paper below the notice for clearance at the tear bar.
+  const inset = Math.min(4, Math.floor(spare / 4));
   for (const row of rows) {
     if ((row.separator && !row.blankLine) || row.expand) row.gap += inset;
   }
@@ -160,11 +160,12 @@ export function drawDeliverySlip(canvas: HTMLCanvasElement, slip: DeliverySlip, 
     }
     y += row.size + row.gap;
   }
-  y = barcodeY;
+  // Follow the collection box. Only tighten the notice gap on crowded labels.
+  const noticeGap = Math.min(32, Math.floor(height - 16 - noticeSize - y - barcode.height - 16));
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(barcode,Math.floor((width-barcode.width)/2),y);
   ctx.font = '16px "Lato Condensed", Lato, sans-serif'; ctx.fillText(slip.orderNumber,width/2,y+barcode.height);
-  ctx.font = noticeFont(); ctx.fillText(SLIP_NOTICE,width/2,Math.floor(height - noticeSize - 16),content);
+  ctx.font = noticeFont(); ctx.fillText(SLIP_NOTICE,width/2,y + barcode.height + 16 + noticeGap,content);
   return canvas;
 }
 

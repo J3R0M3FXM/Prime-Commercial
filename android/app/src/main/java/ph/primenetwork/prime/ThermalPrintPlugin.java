@@ -98,8 +98,9 @@ public class ThermalPrintPlugin extends Plugin {
                     OutputStream stream = socket.getOutputStream();
                     stream.write(new byte[]{0x1b, 0x40});
                     // GS v 0: native 1-bit raster, 49 bytes = 392 printer dots.
-                    for (int top = 0; top < bitmap.getHeight(); top += 64) {
-                        int rows = Math.min(64, bitmap.getHeight() - top);
+                    // Limit each ESC/POS band to 784 data bytes for small Bluetooth buffers.
+                    for (int top = 0; top < bitmap.getHeight(); top += 16) {
+                        int rows = Math.min(16, bitmap.getHeight() - top);
                         stream.write(new byte[]{0x1d, 0x76, 0x30, 0, 49, 0, (byte)rows, 0});
                         byte[] raster = new byte[49 * rows];
                         for (int y = 0; y < rows; y++) for (int x = 0; x < 392; x++) {
@@ -107,9 +108,11 @@ public class ThermalPrintPlugin extends Plugin {
                             int luminance = (((pixel >> 16) & 255) * 299 + ((pixel >> 8) & 255) * 587 + (pixel & 255) * 114) / 1000;
                             if (luminance < 160 && ((pixel >>> 24) & 255) > 127) raster[y * 49 + x / 8] |= (byte)(0x80 >> (x % 8));
                         }
-                        stream.write(raster); stream.flush(); Thread.sleep(20);
+                        stream.write(raster); stream.flush(); Thread.sleep(100);
                     }
-                    // The 655 raster rows already advance one full sticker.
+                    // Closing immediately after flush can discard the last queued bands.
+                    // Keep the link open without advancing past the 655-row label.
+                    Thread.sleep(1200);
                 }
                 call.resolve();
             } catch (Exception e) {

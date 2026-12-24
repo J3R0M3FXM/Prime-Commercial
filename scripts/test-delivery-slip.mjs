@@ -91,7 +91,10 @@ for (const sample of [slip, long, noNotes]) {
   assert.equal(bottom[1], SLIP_NOTICE);
   assert.ok(bottom[3]+parseFloat(bottom.at(-2).split(' ')[1]) <= 655-16);
   const frame = sample.ops.find(op=>op[0]==='outline');
-  assert.ok(frame[2]+frame[4] < sample.ops.filter(op=>op[0]==='image').at(-1)[3]);
+  const bars = sample.ops.filter(op=>op[0]==='image').at(-1);
+  assert.equal(bars[3],frame[2]+frame[4]+12,'Barcode follows the collection box');
+  assert.ok(bottom[3] >= bars[3]+bars[1].height+24,'Notice clears the barcode digits');
+  if (sample!==long) assert.ok(bottom[3]+16<=575,'Keep the last 80 dots blank on typical slips');
 }
 const dialogSource = readFileSync('app/components/admin/delivery-slip-dialog.tsx','utf8');
 assert.ok(dialogSource.includes('@page{size:50mm 80mm;margin:0}'));
@@ -124,6 +127,8 @@ assert.match(source,/collect:[\s\S]*?selectedOrder.payableOnDelivery/);
 assert.match(source,/disabled=\{detailLoading \|\| Boolean\(detailError\)\}/);
 const native=readFileSync('android/app/src/main/java/ph/primenetwork/prime/ThermalPrintPlugin.java','utf8');
 assert.match(native,/50 × 80 mm sticker/);assert.match(native,/NO_MARGINS/);assert.match(native,/onWriteCancelled/);assert.match(native,/BOND_BONDED/);assert.match(native,/getPermissionState/);assert.match(native,/0x1d, 0x76, 0x30/);
+assert.match(native,/top \+= 16/);
+assert.match(native,/stream\.flush\(\);\s*Thread\.sleep\(100\);\s*}[^{}]*Thread\.sleep\(1200\);/);
 console.log('PASS: 50 × 80 mm sticker slip, recipient typography, complete fields, conditional collection, real barcode, fixed-height wrapping and incomplete-order guards.');
 
 // Exercise the actual dialog and native bridge without opening a physical printer.
