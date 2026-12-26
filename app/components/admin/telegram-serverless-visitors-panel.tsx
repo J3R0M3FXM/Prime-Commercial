@@ -1,4 +1,5 @@
 "use client";
+import VisitorReport from "./visitor-report";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ChevronDown, Loader2, RefreshCw, Search, ShieldCheck, UserRound } from "lucide-react";
@@ -20,6 +21,7 @@ function date(value?: string) {
 
 export default function TelegramServerlessVisitorsPanel({ onBack }: { onBack: () => void }) {
   const [authorized, setAuthorized] = useState(false);
+  const [refresh,bump]=useState(0);
   const [authLoading, setAuthLoading] = useState(true);
   const [visitors, setVisitors] = useState<Visitor[]>([]);
   const [selected, setSelected] = useState<any>(null);
@@ -65,15 +67,17 @@ export default function TelegramServerlessVisitorsPanel({ onBack }: { onBack: ()
     return visitors.filter(row => `${row.tgName || ""} ${row.tgUsername || ""} ${row.phoneNumber || ""} ${row.visitorBadgeNo || ""} ${row.tgUserId || ""}`.toLowerCase().includes(needle));
   }, [visitors, search]);
 
-  return <main className="serverless-admin-panel" aria-label="Telegram Serverless visitor management">
+  return <main className="serverless-admin-panel product-manager" aria-label="Telegram Serverless visitor management">
     <header className="serverless-panel-header">
       <button type="button" onClick={selected ? () => setSelected(null) : onBack} className="serverless-action" aria-label={selected ? "Back to visitors" : "Back to Admin modules"}><ArrowLeft className="h-4 w-4"/></button>
-      <div className="serverless-panel-header__copy"><h1>{selected ? "Visitor Dossier" : "Visitors"}</h1><p><ShieldCheck className="mr-1 inline h-3 w-3 text-emerald-700"/>Verified Telegram staff</p></div>
-      {!selected && <div className="flex gap-1"><button type="button" onClick={() => void loadVisitors()} disabled={!authorized || loading} className="serverless-action" aria-label="Refresh visitors"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}/></button></div>}
+      <div className="serverless-panel-header__copy"><h1>{selected ? "Visitor Details" : "Visitors"}</h1><p><ShieldCheck className="mr-1 inline h-3 w-3 text-emerald-700"/>Verified Telegram staff</p></div>
+      {!selected && <div className="flex gap-1"><button type="button" onClick={() => {bump(n=>n+1);void loadVisitors();}} disabled={!authorized || loading} className="serverless-action" aria-label="Refresh visitors"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}/></button></div>}
     </header>
     {error && <div role="alert" className="my-2 border border-red-200 bg-red-50 p-2 text-xs text-red-800">{error}</div>}
     {(authLoading || loading) && <div className="my-2 flex justify-center border bg-white p-5"><Loader2 className="h-5 w-5 animate-spin"/></div>}
     {authorized && !selected && <>
+      <VisitorReport refresh={refresh}/>
+      <h2 className="font-heading text-base font-normal">Visitor Directory</h2>
       <label className="serverless-search my-2"><Search aria-hidden="true" className="h-4 w-4"/><input aria-label="Search visitors" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search visitors, phone, or badge no."/>{search && <button type="button" onClick={() => setSearch("")} aria-label="Clear visitor search" className="serverless-search__clear">×</button>}</label>
       <div className="serverless-record-list">
         {visible.map(visitor => <button type="button" key={visitor.id} className="serverless-record text-left" onClick={() => void openVisitor(visitor)}>
@@ -86,7 +90,7 @@ export default function TelegramServerlessVisitorsPanel({ onBack }: { onBack: ()
       <section className="serverless-record p-3"><h2 className="text-sm font-bold">{selected.tgName || "Telegram visitor"}{selected.tgUsername ? ` · @${selected.tgUsername}` : ""}</h2><p className="mt-1 text-xs text-slate-500">{selected.visitorBadgeNo || `VIS-${selected.tgUserId || selected.id}`}</p>
         <div className="serverless-fields mt-3 text-xs">
           <div><b>Badge No.</b><p className="font-mono font-bold text-amber-700">{selected.visitorBadgeNo || `VIS-${selected.tgUserId || selected.id}`}</p></div><div><b>Phone</b><p>{selected.phoneNumber || "—"}</p></div>
-          <div><b>Enrolled</b><p>{date(selected.createdAt)}</p></div><div><b>Orders</b><p>{selected.totalOrders || 0} (0 completed)</p></div>
+          <div><b>Enrolled</b><p>{date(selected.createdAt)}</p></div><div><b>Orders</b><p>{selected.totalOrders || 0} ({selected.successfulOrders??0} completed)</p></div>
           <div><b>Status</b><p className="text-amber-600 font-bold">Visitor (Pending First Successful Order for PRIME ID & Referral Bonus Eligibility)</p></div>
         </div>
       </section>

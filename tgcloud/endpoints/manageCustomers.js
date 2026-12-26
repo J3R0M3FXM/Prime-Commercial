@@ -1,3 +1,4 @@
+import { trafficReport } from '../lib/visitor-traffic.js';
 import { db, EndpointError } from 'sdk';
 import { desc, eq, or } from 'sdk/db';
 import { accountHistory, customers, orders, pointTransactions } from '../schema.js';
@@ -240,6 +241,7 @@ async function reverseIssuedCredit(input,admin) {
 export default async function (input = {}, ctx) {
   const admin = await requireAdmin(ctx);
   const action = String(input.action || 'list');
+  if(action==='traffic')return trafficReport(input.days);
   if (action === 'reverseIssuedCredit') return reverseIssuedCredit(input,admin);
   if (action === 'addCompensation') return addCompensation(input, admin);
   if (action === 'posList') {

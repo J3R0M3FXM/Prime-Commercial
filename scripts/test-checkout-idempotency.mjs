@@ -1,3 +1,4 @@
+import {volumePrice} from '../tgcloud/lib/volume-pricing.js';
 import assert from 'node:assert/strict';
 import * as promoMath from '../tgcloud/lib/promos.js';
 import { orderDeliveryPaymentMethod } from '../tgcloud/lib/order-delivery-payment.js';
@@ -39,7 +40,7 @@ const eq=(field,value)=>({text:field+'=?',params:[typeof value==='boolean'?Numbe
 const inArray=(field,values)=>({text:field+' IN ('+values.map(()=>'?').join(',')+')',params:values});
 const operations=load('tgcloud/lib/checkout-operations.js',['beginCheckoutOperation','findCheckoutOperation','canonicalRequest','saveCanonicalCheckoutSnapshot','advanceCheckoutOperation','finishCheckoutOperation','beginCheckoutCompensation','finishCheckoutCompensation','acquireCustomerCheckoutLock','releaseCustomerCheckoutLock']);
 const inventory=load('tgcloud/lib/inventory.js',['reserveInventoryLine','releaseInventoryReservations','activeReservationTotals','withAvailableInventory']);
-const canonical=load('tgcloud/lib/orders.js',['canonicalizeOrderItems'],{inArray,products:table('products')});
+const canonical=load('tgcloud/lib/orders.js',['canonicalizeOrderItems'],{volumePrice,inArray,products:table('products')});
 const charges=load('tgcloud/lib/charges.js',['calculateChargesBreakdown','normalizeCharge']);
 const credits=load('tgcloud/lib/credits.js',['reserveStoreCredits','finalizeStoreCredits','compensateStoreCredits']);
 const loyalty=load('tgcloud/lib/loyalty.js',['calculateCustomerTier','calculateOrderRewardPoints']);

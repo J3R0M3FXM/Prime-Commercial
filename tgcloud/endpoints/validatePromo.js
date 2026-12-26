@@ -184,14 +184,14 @@ export default async function (input, ctx) {
       const gift = await canonicalizeOrderItems(selected);
       freeItems = gift.items.map(item => ({productId:item.productId, variantId:item.variantId, quantity:item.quantity}));
       if (promo.freeItemMode === 'cart_items') {
-        if (!Array.isArray(input?.items) || !input.items.length) return fail('Add the eligible product and variant to your cart before applying this voucher.');
+        if (!Array.isArray(input?.items) || !input.items.length) return fail('Add the eligible product and option to your cart before applying this voucher.');
         const paidCart = await canonicalizeOrderItems(input.items);
         const redemption = calculateFreeItemRedemption(gift.items,paidCart.items);
         if (!redemption.valid) return fail(redemption.error);
         discount.discount = redemption.discountAmount;
       }
       freeProductName = gift.items.map(item => item.quantity + ' × ' + item.name + (item.variantName ? ' · ' + item.variantName : '')).join(', ');
-    } catch { return fail('A free item or variant is unavailable or out of stock.'); }
+    } catch { return fail('A free item or option is unavailable or out of stock.'); }
   }
   let feeReward = {};
   if (['fee_discount','fee_waiver'].includes(promo.discountType)) {

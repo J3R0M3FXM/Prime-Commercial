@@ -1,3 +1,4 @@
+import { volumePrice } from './volume-pricing.js';
 import { db, EndpointError } from 'sdk';
 import { inArray } from 'sdk/db';
 import { products } from '../schema.js';
@@ -56,7 +57,9 @@ export async function canonicalizeOrderItems(inputItems) {
     if (variants.length && !variant) {
       throw new EndpointError('A selected option is no longer available. Refresh your cart.', { code: 'VARIANT_UNAVAILABLE' });
     }
-    const price = Math.max(0, Number(variant?.price ?? product.price) || 0);
+    if(!variants.length && line.variantId!=='default')throw new EndpointError('This option is unavailable.',{code:'VARIANT_UNAVAILABLE'});
+    const combined=lines.reduce((total,item)=>item.productId===line.productId?total+item.quantity:total,0);
+    const price = volumePrice(Math.max(0, Number(variant?.price ?? product.price) || 0),bundle,line.quantity,combined);
     const name = String(product.name || 'Item') + (variant ? ' - ' + String(variant.name || line.variantId) : '');
     const imageUrl = String(variant?.imageUrl || variant?.image_url || product.imageUrl || '');
     subtotal += price * line.quantity;

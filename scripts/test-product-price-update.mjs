@@ -1,3 +1,4 @@
+import {validateVolume} from '../tgcloud/lib/volume-pricing.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
@@ -8,7 +9,7 @@ let interfere=false;
 const db={async get(q,p){return sql.prepare(q).get(p);},async run(q,p){if(interfere){interfere=false;const value=JSON.parse(sql.prepare('SELECT bundle_config FROM products').get().bundle_config);value.variants[0].stock=6;sql.prepare('UPDATE products SET bundle_config=?').run(JSON.stringify(value));}return {rowsAffected:Number(sql.prepare(q).run(p).changes)};}};
 class EndpointError extends Error{constructor(message,options){super(message);this.code=options?.code;}}
 const source=readFileSync('tgcloud/lib/product-price-update.js','utf8').replace(/^import .*;\n/gm,'').replace('export async function','async function');
-const update=new Function('db','EndpointError',source+';return updateVariantPrices;')(db,EndpointError);
+const update=new Function('validateVolume','db','EndpointError',source+';return updateVariantPrices;')(validateVolume,db,EndpointError);
 await update({id:'p',variantPrices:[{id:'a',price:949,expectedPrice:0}],newVariants:[{id:'new',name:'0.20 g',price:1549}]});
 let row=sql.prepare('SELECT * FROM products WHERE id=?').get('p'),saved=JSON.parse(row.bundle_config);
 assert.equal(row.price,949);assert.equal(row.stock,10);assert.equal(saved.formula,'keep');assert.equal(saved.variants[0].price,949);assert.equal(saved.variants[0].stock,7);assert.equal(saved.variants[0].imageUrl,'tgmedia:one');assert.equal(saved.variants[1].price,2000);assert.deepEqual(saved.variants[1].meta,{keep:true});assert.equal(saved.variants[2].stock,0);

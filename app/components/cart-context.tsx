@@ -1,4 +1,5 @@
 "use client";
+import { volumePrice } from "@/tgcloud/lib/volume-pricing.js";
 import {watchCatalogUpdates} from "@/lib/catalog-revision";
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { getServerlessCatalog } from '@/lib/telegram-serverless-client';
@@ -6,7 +7,13 @@ import { getServerlessCatalog } from '@/lib/telegram-serverless-client';
 const CartContext = createContext<any>(null);
 
 export default function CartProvider({ children }: { children: React.ReactNode }) {
-  const [cart, setCart] = useState<any[]>([]);
+  const [rawCart, setCart] = useState<any[]>([]);
+  const cart = useMemo(()=>rawCart.map(item=>{
+    if(!item.bundleConfig || item.selected===false || item.catalogUnavailable)return item;
+    const combined=rawCart.reduce((n,r)=>n+(r.productId===item.productId&&r.selected!==false&&!r.catalogUnavailable?Number(r.quantity):0),0);
+    const base=Number(item.basePrice??item.price);
+    return {...item,basePrice:base,price:volumePrice(base,item.bundleConfig,item.quantity,combined)};
+  }),[rawCart]);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -45,12 +52,12 @@ export default function CartProvider({ children }: { children: React.ReactNode }
   useEffect(() => {
     try {
       if (hydrated && typeof window !== 'undefined' && Array.isArray(cart)) {
-        localStorage.setItem('prime-cart', JSON.stringify(cart));
+        localStorage.setItem('prime-cart', JSON.stringify(rawCart));
       }
     } catch (e) {
       // Quietly ignore storage quota or sandbox restrictions
     }
-  }, [cart, hydrated]);
+  }, [rawCart, hydrated]);
 
   const addToCart = (product: any, quantity: number) => {
     if (!product || !product.id) return;
@@ -135,9 +142,9 @@ export default function CartProvider({ children }: { children: React.ReactNode }
             const imageUrl = imageReference || String(item.imageUrl || '');
             const quantity = Math.min(Math.max(0, Number(item.quantity) || 1), stock);
             const unavailable = stock < 1;
-            if (Number(item.stock) !== stock || Number(item.price) !== price || item.imageUrl !== imageUrl || Number(item.quantity) !== quantity || item.catalogUnavailable !== unavailable) {
+            if (JSON.stringify(item.bundleConfig)!==JSON.stringify(product.bundleConfig) || Number(item.stock) !== stock || Number(item.price) !== price || item.imageUrl !== imageUrl || Number(item.quantity) !== quantity || item.catalogUnavailable !== unavailable) {
               changed = true;
-              return { ...item, stock, price, imageUrl, quantity: unavailable ? Number(item.quantity) || 1 : quantity, catalogUnavailable: unavailable, catalogUnavailableReason: unavailable ? 'Out of stock.' : '' };
+              return { ...item, stock, price, basePrice:price, bundleConfig:product.bundleConfig, imageUrl, quantity: unavailable ? Number(item.quantity) || 1 : quantity, catalogUnavailable: unavailable, catalogUnavailableReason: unavailable ? 'Out of stock.' : '' };
             }
             return item;
           }).filter(item => item && Number(item.quantity) > 0);
@@ -197,9 +204,9 @@ export default function CartProvider({ children }: { children: React.ReactNode }
         const liveName = serverVariant ? serverProduct.name + ' - ' + serverVariant.name : serverProduct.name;
 
         const unavailable = liveStock < 1;
-        if (item.price !== livePrice || item.name !== liveName || item.quantity !== newQty || item.imageUrl !== liveImage || Number(item.stock) !== liveStock || item.catalogUnavailable !== unavailable) {
+        if (JSON.stringify(item.bundleConfig)!==JSON.stringify(serverProduct.bundleConfig) || item.price !== livePrice || item.name !== liveName || item.quantity !== newQty || item.imageUrl !== liveImage || Number(item.stock) !== liveStock || item.catalogUnavailable !== unavailable) {
           changed = true;
-          return { ...item, price: livePrice, name: liveName, quantity: unavailable ? Number(item.quantity) || 1 : newQty, imageUrl: liveImage, stock: liveStock, productId, variantId, catalogUnavailable: unavailable, catalogUnavailableReason: unavailable ? 'Out of stock.' : '' };
+          return { ...item, basePrice:livePrice,bundleConfig:serverProduct.bundleConfig, price: livePrice, name: liveName, quantity: unavailable ? Number(item.quantity) || 1 : newQty, imageUrl: liveImage, stock: liveStock, productId, variantId, catalogUnavailable: unavailable, catalogUnavailableReason: unavailable ? 'Out of stock.' : '' };
         }
         return item;
       }).filter(item => item && item.quantity > 0);

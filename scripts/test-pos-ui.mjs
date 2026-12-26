@@ -37,12 +37,12 @@ const categoryButtons=[...document.querySelectorAll('.pos-categories button')];a
 await act(async()=>button('Tea').click());
 assert.ok(document.querySelector('[role="dialog"][aria-labelledby="pos-variant-title"]'),'Variants open in a popup');
 assert.ok(document.querySelector('[aria-label="Live product picker"]'),'Catalogue stays visible behind popup');
-assert.equal(document.activeElement.getAttribute('aria-label'),'Close variant selector');
+assert.equal(document.activeElement.getAttribute('aria-label'),'Close option selector');
 assert.equal(document.querySelector('[alt="Tea · Green"]').getAttribute('src'),'https://local.example/green.jpg');
 assert.equal(document.querySelector('[alt="Tea · Black"]').getAttribute('src'),'https://local.example/black.jpg');
 assert.equal(document.querySelector('[alt="Tea · Plain"]').getAttribute('src'),'https://local.example/tea.jpg');
 assert.equal(button('Black').disabled,true,'Sold-out variants remain disabled');
-await act(async()=>document.querySelector('[aria-label="Close variant selector"]').click());
+await act(async()=>document.querySelector('[aria-label="Close option selector"]').click());
 assert.equal(document.querySelector('[aria-labelledby="pos-variant-title"]'),null);
 await act(async()=>button('Tea').click());
 await act(async()=>document.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true})));

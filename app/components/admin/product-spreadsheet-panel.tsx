@@ -7,7 +7,7 @@ function changes(item:ProductSheetPlan):string[]{
  const before=item.expected as Record<string,any>|null;const next=item.values;const result:string[]=[];
  for(const key of ['name','category','description','imageUrl','isActive','isFeatured','price','stock','sortOrder','tags','gallery'])if(!before||JSON.stringify(before[key])!==JSON.stringify(next[key]))result.push(`${key}: ${before?JSON.stringify(before[key]):'(new)'} → ${JSON.stringify(next[key])}`);
  const oldVariants=Array.isArray(before?.bundleConfig?.variants)?before!.bundleConfig.variants:[];
- for(const v of next.bundleConfig?.variants||[]){const old=oldVariants.find((x:any)=>x.id===v.id);if(!old||JSON.stringify(old)!==JSON.stringify(v))result.push(`Variant ${v.name}: ${old?`${old.price} PHP / ${old.stock} stock`:'(new)'} → ${v.price} PHP / ${v.stock} stock; tag ${v.tag||'NONE'}; image ${v.imageUrl||v.image_url||'(none)'}`);}
+ for(const v of next.bundleConfig?.variants||[]){const old=oldVariants.find((x:any)=>x.id===v.id);if(!old||JSON.stringify(old)!==JSON.stringify(v))result.push(`Option ${v.name}: ${old?`${old.price} PHP / ${old.stock} stock`:'(new)'} → ${v.price} PHP / ${v.stock} stock; tag ${v.tag||'NONE'}; image ${v.imageUrl||v.image_url||'(none)'}`);}
  if(before?.bundleConfig?.lowStockThreshold!==next.bundleConfig?.lowStockThreshold)result.push(`Low stock threshold: ${before?.bundleConfig?.lowStockThreshold??'(default)'} → ${next.bundleConfig?.lowStockThreshold??'(default)'}`);
  return result.length?result:['No changes.'];
 }

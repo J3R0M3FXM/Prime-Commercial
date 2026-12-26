@@ -65,19 +65,19 @@ export function applyPricingMatrix(variants:Array<Record<string,any>>,rows:Prici
  for(let i=0;i<targets.length;i++){
   const target=targets[i];if(!target)continue;const row=checked[i];applied++;
   if(target==='new'){
-   if(!confirmedNew)throw Error('Confirm creation of the new variants first.');
+   if(!confirmedNew)throw Error('Confirm creation of the new options first.');
    const name=`${row.quantity.toFixed(2)} ${unit}`;
-   if(next.some(v=>String(v.name).trim().toLowerCase()===name.toLowerCase()))throw Error(`${name} already exists. Match its existing variant instead.`);
-   const id=idFactory();if(!id||next.some(v=>v.id===id))throw Error('Could not create a unique variant ID. Retry.');
+   if(next.some(v=>String(v.name).trim().toLowerCase()===name.toLowerCase()))throw Error(`${name} already exists. Match its existing option instead.`);
+   const id=idFactory();if(!id||next.some(v=>v.id===id))throw Error('Could not create a unique option ID. Retry.');
    next.push({id,name,price:row.price,stock:0,tag:'NONE',imageUrl:''});
   }else{
-   if(!/^variant:\d+$/.test(target))throw Error('Choose an existing variant or create a new one.');
-   const index=Number(target.slice(8));if(!variants[index]||used.has(index))throw Error('Each existing variant can be matched only once.');used.add(index);
+   if(!/^variant:\d+$/.test(target))throw Error('Choose an existing option or create a new one.');
+   const index=Number(target.slice(8));if(!variants[index]||used.has(index))throw Error('Each existing option can be matched only once.');used.add(index);
    // Only the price changes: stock, content/formula, names, IDs and images remain intact.
    next[index]={...variants[index],price:row.price};
   }
  }
- if(!applied)throw Error('Choose at least one variant to update or create.');
+ if(!applied)throw Error('Choose at least one option to update or create.');
  return next;
 }
 

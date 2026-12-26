@@ -199,7 +199,7 @@ export function checkPromoItems(promo, items, catalogById = {}) {
     if (quantity >= rule.quantity) matched += 1;
     else if (!missingQuantity) missingQuantity = rule.quantity;
   }
-  if (match === 'any') return matched > 0 ? '' : 'Buy the required quantity of at least one selected product and variant to use this promo.';
+  if (match === 'any') return matched > 0 ? '' : 'Buy the required quantity of at least one selected product and option to use this promo.';
   return matched === requirements.length ? '' : 'Add every required product and quantity to use this promo (' + missingQuantity + ' required).';
 }
 
@@ -227,7 +227,7 @@ export function calculateFreeItemRedemption(gifts, cartItems) {
     const key=JSON.stringify([gift.productId,gift.variantId || 'default']);
     const entry=available.get(key),quantity=Number(gift.quantity);
     if(!Number.isSafeInteger(quantity)||quantity<1||!entry||entry.quantity<quantity) {
-      return {valid:false,discountAmount:0,error:'Add '+(Number.isSafeInteger(quantity)?quantity:1)+' × '+(gift.name || 'the selected free item')+' in the exact eligible variant to use this voucher.'};
+      return {valid:false,discountAmount:0,error:'Add '+(Number.isSafeInteger(quantity)?quantity:1)+' × '+(gift.name || 'the selected free item')+' in the exact eligible option to use this voucher.'};
     }
     entry.quantity-=quantity;discountAmount+=Math.max(0,entry.price)*quantity;
   }

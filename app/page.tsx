@@ -1,4 +1,5 @@
 "use client";
+import {TrafficPreference,useShopTraffic} from "./components/shop-traffic";
 import {watchCatalogUpdates} from "@/lib/catalog-revision";
 
 import { storeStatusLabel, useStoreStatus } from '@/lib/store-status';
@@ -78,6 +79,7 @@ export default function Shopfront() {
   const queueRequestInFlight = useRef(false);
 
   const { cart, cartCount, addToCart, updateQuantity, restoreCart } = useCart();
+  useShopTraffic(authorized,activeTab,selectedProduct?.id,isCheckoutActive,searchTerm,selectedCategory,cartCount);
 
   useEffect(() => {
     if (!authorized) return;
@@ -459,7 +461,7 @@ export default function Shopfront() {
                       {p.name}
                     </h3>
                     <p className="prime-product-card__availability font-mono text-[8.5px] sm:text-[9.5px] font-bold uppercase leading-none tracking-wide text-slate-700">
-                      {variants.length} {variants.length === 1 ? "variant" : "variants"}
+                      {p.bundleConfig?.volumePricing ? "Buy More, Save More" : variants.length ? variants.length + (variants.length === 1 ? " Option" : " Options") : "Single Item"}
                     </p>
 
                     {/* Horizontally Aligned Lowest Price (Left) & Cart Icon (Right) */}
@@ -488,6 +490,7 @@ export default function Shopfront() {
             })}
           </div>
         )}
+        <TrafficPreference/>
       </main>
 
       {activeTab === "support" && <SupportTickets onBack={() => setActiveTab("shop")} />}

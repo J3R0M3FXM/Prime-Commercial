@@ -1,3 +1,4 @@
+import { recordTraffic } from '../lib/visitor-traffic.js';
 import { db } from 'sdk';
 import { eq } from 'sdk/db';
 import { customers } from '../schema.js';
@@ -35,6 +36,10 @@ function memberId() {
 export default async function (input = {}, ctx) {
   // Telegram Serverless validates Mini App initData before exposing its user here.
   const user = ctx?.initData?.user;
+  if (input?.action === 'traffic') {
+    if(!user?.id)return {recorded:false};
+    return {recorded:await recordTraffic('Shopfront',input.event,user,input.area)};
+  }
   const telegramId = user?.id == null ? '' : String(user.id);
   if (!/^[0-9]+$/.test(telegramId)) {
     return { authenticated: false, error: 'A verified Telegram user is required.' };

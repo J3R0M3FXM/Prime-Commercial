@@ -1,4 +1,5 @@
 "use client";
+import { volumePrice, volumeOffer } from "@/tgcloud/lib/volume-pricing.js";
 import {watchCatalogUpdates} from "@/lib/catalog-revision";
 import {normalizePosRecipient,resolvePosRecipient} from "@/lib/pos-recipient";
 
@@ -56,7 +57,14 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const variantDialogRef = useRef<HTMLElement>(null);
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [rawCart, setCart] = useState<CartLine[]>([]);
+  const cart=useMemo(()=>rawCart.map(line=>{
+    const product=products.find(p=>p.id===line.productId);
+    if(!product||!volumeOffer(product.bundleConfig))return line;
+    const option=productVariants(product).find(v=>String(v.id)===line.variantId);
+    const combined=rawCart.reduce((n,r)=>n+(r.productId===line.productId?r.quantity:0),0);
+    return {...line,price:volumePrice(option?.price??product.price,product.bundleConfig,line.quantity,combined)};
+  }),[products,rawCart]);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
@@ -389,7 +397,7 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
               return <button type="button" key={product.id} className="pos-product" disabled={!variants.length && stock < 1} onClick={() => variants.length ? setSelectedProductId(product.id) : addItem(product)}>
                 <TelegramMediaImage src={productImage(product)} fallbackSrc={unavailableImage} alt={product.name} loading="lazy" className="pos-product-image"/>
                 <span className="pos-product-copy"><strong>{product.name}</strong><small>{variants.length ? `${variants.length} options` : stock ? `${stock} available` : 'Out of stock'}</small></span>
-                <span className="pos-product-price">{variants.length ? 'Choose' : formatPHP(Number(product.price) || 0)}{variants.length ? <ChevronRight/> : <Plus/>}</span>
+                {volumeOffer(product.bundleConfig)&&<small>Buy More, Save More</small>}<span className="pos-product-price">{variants.length ? 'Choose' : formatPHP(Number(product.price) || 0)}{variants.length ? <ChevronRight/> : <Plus/>}</span>
               </button>;
             })}</div>
             {!matchingProducts.length && <p className="pos-hint pos-empty">No matching products.</p>}
@@ -491,8 +499,8 @@ export default function TelegramServerlessPosPanel({ onBack }: { onBack: () => v
         </div>
         {workspaceTab === 'catalog' && activeProduct && productVariants(activeProduct).length > 0 && <div className="pos-dialog-backdrop" onClick={event => { if (event.target === event.currentTarget) setSelectedProductId(null); }}>
           <section ref={variantDialogRef} className="pos-dialog pos-variant-dialog" role="dialog" aria-modal="true" aria-labelledby="pos-variant-title">
-            <header className="pos-card-heading"><h2 id="pos-variant-title">{activeProduct.name}</h2><button type="button" className="pos-icon" onClick={() => setSelectedProductId(null)} aria-label="Close variant selector"><X/></button></header>
-            <p className="pos-hint">Select a variant to add to the ticket</p>
+            <header className="pos-card-heading"><h2 id="pos-variant-title">{activeProduct.name}</h2><button type="button" className="pos-icon" onClick={() => setSelectedProductId(null)} aria-label="Close option selector"><X/></button></header>
+            <p className="pos-hint">Select an option to add to the ticket</p>
             <div className="pos-product-list">{productVariants(activeProduct).map(variant => {
               const stock = Math.max(0, Number(variant.stock) || 0);
               return <button key={String(variant.id)} type="button" className="pos-product" disabled={stock < 1} onClick={() => { addItem(activeProduct, variant); setSelectedProductId(null); }}><TelegramMediaImage src={productImage(activeProduct, variant)} fallbackSrc={unavailableImage} alt={`${activeProduct.name} · ${String(variant.name || variant.id)}`} loading="lazy" className="pos-product-image"/><span className="pos-product-copy"><strong>{String(variant.name || variant.id)}</strong><small>{stock ? `${stock} available` : 'Out of stock'}</small></span><span className="pos-product-price">{formatPHP(Number(variant.price ?? activeProduct.price) || 0)}<Plus/></span></button>;

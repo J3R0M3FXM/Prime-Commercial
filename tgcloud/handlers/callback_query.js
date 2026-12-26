@@ -1,3 +1,4 @@
+import { recordTraffic } from '../lib/visitor-traffic.js';
 import {
   answerSecretaryCallback,
   buildSecretaryAction,
@@ -18,6 +19,7 @@ export default async function (callback) {
   // Always close Telegram's loading indicator first, including ignored callbacks.
   await answerSecretaryCallback(callback.id);
 
+  await recordTraffic(parseSecretaryCallback(data)||data.startsWith('auto:')?'Secretary':'Bot','Button Click',callback.from);
   const message = callback.message;
   if (!message) return;
   const secretary = parseSecretaryCallback(data);

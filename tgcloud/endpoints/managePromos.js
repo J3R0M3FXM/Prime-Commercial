@@ -48,7 +48,7 @@ function normalize(input, current = {}) {
         if (!rule || typeof rule !== 'object' || Array.isArray(rule) ||
             typeof rule.productId !== 'string' || !rule.productId.trim() || rule.productId.length > 128 ||
             (rule.variantId != null && (typeof rule.variantId !== 'string' || rule.variantId.length > 128))) {
-          throw new EndpointError('Choose a valid required product and variant.', { code: 'INVALID_INPUT' });
+          throw new EndpointError('Choose a valid required product and option.', { code: 'INVALID_INPUT' });
         }
         const productId = rule.productId.trim(), variantId = String(rule.variantId || '').trim();
         const key = JSON.stringify([productId, variantId]);
@@ -107,7 +107,7 @@ function normalize(input, current = {}) {
     if (!['delivery','charges','both'].includes(promo.feeTarget) || !['fixed','percentage'].includes(promo.feeDiscountMode)) throw new EndpointError('Choose the fees and discount method.', {code:'INVALID_INPUT'});
     if (promo.feeDiscountMode === 'percentage' && Number(promo.discountValue)>100) throw new EndpointError('Percentage cannot exceed 100.', {code:'INVALID_INPUT'});
   }
-  if (promo.discountType === 'free_product' && !(promo.freeItems?.length || promo.freeProductId)) throw new EndpointError('Select at least one free item and variant.', {code:'INVALID_INPUT'});
+  if (promo.discountType === 'free_product' && !(promo.freeItems?.length || promo.freeProductId)) throw new EndpointError('Select at least one free item and option.', {code:'INVALID_INPUT'});
 
   if (promo.isActive !== false && promo.customerEligibility === 'specific_customer' && !String(promo.eligibleCustomerId || '').trim()) {
     throw new EndpointError('Enter the eligible customer’s PRIME Member ID or Telegram ID.', { code: 'INVALID_INPUT' });

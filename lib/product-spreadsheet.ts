@@ -5,26 +5,27 @@ export type ProductSheetPreview = {plan:ProductSheetPlan[];errors:{row:number;me
 export const XLSX_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export const SHEET_INSTRUCTIONS = [
   'Use Excel or Google Sheets. Import .xlsx or UTF-8 CSV; export Google Sheets as .xlsx or CSV.',
-  'For mass edits, export first. Keep product_id, revision and variant_id unchanged. A stale export is rejected.',
+  'For mass edits, export first. Keep product_id, revision and option_id unchanged. A stale export is rejected.',
   'For new products, leave product_id/revision blank and set a unique product_key (for example BRAND-ITEM-10ML). Reusing a key does not create another copy.',
-  'Repeat product_key or product_id on every variant row. Repeat common product fields consistently or leave repeated cells blank.',
-  'For new variants, leave variant_id blank. Set variant_key when adding to an existing product. For new products variant_name can serve as the key.',
-  'Simple products: fill name, price and stock. Products with variants: leave price/stock blank and fill variant_name, variant_price and variant_stock instead.',
-  'Variant totals and minimum price are calculated automatically. Omitted variants and unlisted product metadata are preserved; imports do not delete products or variants.',
-  'Blank cells preserve existing values. Use [CLEAR] to clear description, category, image_url, variant_image, tags or gallery. Use 0 for zero stock or price.',
+  'Repeat product_key or product_id on every option row. Repeat common product fields consistently or leave repeated cells blank.',
+  'For new options, leave option_id blank. Set option_key when adding to an existing product. For new products option_name can serve as the key.',
+  'Simple products: fill name, price and stock. Products with options: leave price/stock blank and fill option_name, option_price and option_stock instead.',
+  'Option totals and minimum price are calculated automatically. Omitted options and unlisted product metadata are preserved; imports do not delete products or options.',
+  'Blank cells preserve existing values. Use [CLEAR] to clear description, category, image_url, option_image, tags or gallery. Use 0 for zero stock or price.',
   'active and featured accept TRUE/FALSE, YES/NO or 1/0. Newly created products default to hidden unless active is TRUE.',
   'Use image URLs or existing tgmedia: asset references. Local photos must first be uploaded through Assets; embedded spreadsheet images are not imported.',
-  'tags/gallery use JSON arrays of text, such as ["New","Premium"]. Keep 10 ml / 20 ml products and different formulas on distinct keys or variant rows.',
+  'tags/gallery use JSON arrays of text, such as ["New","Premium"]. Keep 10 ml / 20 ml products and different formulas on distinct keys or option rows.',
   'Use the Products worksheet. A single-sheet workbook is also accepted. Hidden rows are included. Do not use formulas.',
   'Import limits: 1000 rows, 200 products, 5 MB file, 20 MB expanded workbook. All rows must pass preview before any changes are applied.',
   'CSV export prefixes formula-like text with an apostrophe for Excel safety; import reverses this export escape. XLSX stores text as literal strings.',
 ];
 const sheetLibrary=()=>import('xlsx');
+const displayColumns=PRODUCT_COLUMNS.map(key=>key.replace(/^variant_/,'option_'));
 const validHeaders=new Set<string>(PRODUCT_COLUMNS);
 function rowsFromGrid(grid:unknown[][]):ProductSheetRow[]{
   if(grid.length>1001)throw new Error('Import at most 1000 data rows per file.');
   if(!grid.length)throw new Error('The spreadsheet is empty.');
-  const headers=grid[0].map(value=>String(value??'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[\s-]+/g,'_'));
+  const headers=grid[0].map(value=>String(value??'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[\s-]+/g,'_').replace(/^option_/,'variant_'));
   const seen=new Set<string>();for(const header of headers){if(!validHeaders.has(header))throw new Error(`Unknown or blank column: ${header||'(blank)'}. Use the template headers.`);if(seen.has(header))throw new Error(`Duplicate column: ${header}.`);seen.add(header);}
   if(!seen.has('product_key')&&!seen.has('product_id'))throw new Error('Include product_key for new products, or product_id and revision for edits.');
   const rows:ProductSheetRow[]=[];
@@ -86,7 +87,7 @@ export async function readProductSpreadsheet(file:File):Promise<ProductSheetRow[
   return rowsFromGrid(XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,defval:'',raw:true}));
 }
 export function productExportGrid(products:any[]):unknown[][]{
-  const rows:unknown[][]=[Array.from(PRODUCT_COLUMNS)];
+  const rows:unknown[][]=[Array.from(displayColumns)];
   for(const p of products){
     const variants=Array.isArray(p.bundleConfig?.variants)?p.bundleConfig.variants:Array.isArray(p.variants)?p.variants:[];
     for(const v of variants.length?variants:[null]){
@@ -97,7 +98,7 @@ export function productExportGrid(products:any[]):unknown[][]{
 }
 export function productCsv(grid:unknown[][]):string{return '\uFEFF'+grid.map(row=>row.map(value=>{let text=String(value??'');if(typeof value==='string'&&(text.startsWith("'")||/^[\s]*[=+\-@\t\r]/.test(text)))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';}).join(',')).join('\r\n');}
 export async function productSpreadsheetBlob(products:any[],format:'xlsx'|'csv',template=false):Promise<Blob>{
-  const grid=template?[Array.from(PRODUCT_COLUMNS)]:productExportGrid(products);
+  const grid=template?[Array.from(displayColumns)]:productExportGrid(products);
   if(format==='csv')return new Blob([productCsv(grid)],{type:'text/csv'});
   const XLSX=await sheetLibrary();const book=XLSX.utils.book_new();const sheet=XLSX.utils.aoa_to_sheet(grid);sheet['!cols']=PRODUCT_COLUMNS.map(column=>({wch:['name','description','image_url','variant_image'].includes(column)?35:18}));
   XLSX.utils.book_append_sheet(book,sheet,'Products');XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['PRIME Product Spreadsheet'],...SHEET_INSTRUCTIONS.map(text=>[text])]),'Instructions');

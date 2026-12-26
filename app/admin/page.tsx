@@ -127,7 +127,7 @@ export default function AdminPage() {
   ];
   const searchTerms: Record<ModuleId, string> = {
     orders: "receipt payment review dispatch refunds tracking", pos: "sale ticket invoice customer delivery billing",
-    products: "catalog variant photo", inventory: "stock reservations", warehouse: "address map dispatch",
+    products: "catalog option photo", inventory: "stock reservations", warehouse: "address map dispatch",
     couriers: "delivery pricing distance rate bands", customers: "account points credit tiers device fingerprints",
     visitors: "enrollment identity device", payments: "methods bank wallet qr payment links sms bridge",
     expenses: "expense income cash flow receipt categories ledger export", charges: "fees schedule", promos: "voucher discounts eligibility rewards", assets: "upload image video files",

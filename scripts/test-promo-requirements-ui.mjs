@@ -29,7 +29,7 @@ assert.match(document.querySelector('.promo-requirements [role="alert"]').textCo
 assert.equal(document.querySelector('[aria-label="Required product 1"]').value,'coffee','Failed catalog load preserves saved IDs');
 assert.equal(document.querySelector('input[type="date"]').value,'2026-11-20','PHT date survives editing outside PHT');
 failProducts=false;await act(async()=>button('Retry products').click());
-assert.equal(document.querySelector('[aria-label="Required variant 1"]').value,'large');
+assert.equal(document.querySelector('[aria-label="Required option 1"]').value,'large');
 const quantity=document.querySelector('[aria-label="Required quantity 1"]');
 await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(quantity,'3');quantity.dispatchEvent(new Event('input',{bubbles:true}));});
 await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
@@ -42,7 +42,7 @@ assert.match(document.querySelector('.promo-requirements p').textContent,/every 
 await act(async()=>button('Add product requirement').click());
 const product=document.querySelector('[aria-label="Required product 2"]');
 await act(async()=>{product.value='tea';product.dispatchEvent(new Event('change',{bubbles:true}));});
-assert.equal(document.querySelector('[aria-label="Required variant 2"]').value,'');
+assert.equal(document.querySelector('[aria-label="Required option 2"]').value,'');
 await act(async()=>document.querySelector('[aria-label="Remove requirement 1"]').click());
 assert.equal(document.querySelectorAll('.promo-requirement').length,1);
 await act(async()=>button('Cancel').click());
@@ -67,14 +67,14 @@ assert.ok(document.querySelector('[aria-label="Free item rewards"]'));
 assert.equal(document.querySelector('[aria-label="Free Item Application"]').value,'cart_items');
 await act(async()=>button('Add Free Item').click());
 await change('[aria-label="Free product 1"]','coffee');
-await change('[aria-label="Free variant 1"]','large');
+await change('[aria-label="Free option 1"]','large');
 await act(async()=>{const node=document.querySelector('[aria-label="Free quantity 1"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(node,'2');node.dispatchEvent(new Event('input',{bubbles:true}));});
 await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
 const giftPayload=calls.at(-2).input; // save then refreshed list
 assert.equal(giftPayload.freeItemMode,'cart_items');assert.equal(giftPayload.discountType,'free_product');assert.deepEqual(giftPayload.freeItems,[{productId:'coffee',variantId:'large',quantity:2}]);
 await act(async()=>document.querySelector('[aria-label="Edit configuration"]').click());
 assert.equal(document.querySelector('[aria-label="Free Item Application"]').value,'cart_items');
-assert.equal(document.querySelector('[aria-label="Free variant 1"]').value,'large');
+assert.equal(document.querySelector('[aria-label="Free option 1"]').value,'large');
 await change('[aria-label="Reward Type"]','fee_waiver');
 assert.equal(document.querySelector('[aria-label="Free item rewards"]'),null);
 assert.ok(document.querySelector('[aria-label="Fee Target"]'));

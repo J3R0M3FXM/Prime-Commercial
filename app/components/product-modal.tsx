@@ -1,4 +1,6 @@
 "use client";
+import {trackShop} from "./shop-traffic";
+import { volumePrice, volumeOffer } from "@/tgcloud/lib/volume-pricing.js";
 import React, { useState, useEffect } from 'react';
 import { useCart } from './cart-context';
 import TelegramMediaImage from './telegram-media-image';
@@ -69,7 +71,7 @@ export default function ProductModal({ product, onClose }: { product: any, onClo
 
   const lowStockThreshold = Number(product.lowStockThreshold) ?? 10;
   const isOutOfStock = selectedVariant ? (selectedVariant.stock ?? 0) <= 0 : false;
-  const hasBundle = product.bundleConfig?.enabled;
+  const offer = volumeOffer(product.bundleConfig);
   
   // Base price
   const basePrice = selectedVariant 
@@ -77,9 +79,8 @@ export default function ProductModal({ product, onClose }: { product: any, onClo
     : (variants.length > 0 ? Math.min(...variants.map((v: any) => Number(v.price) || 0)) : (Number(product.price) || 0));
 
   const currentQuantity = isInCart ? quantityInCart : localQuantity;
-  const finalPrice = hasBundle && currentQuantity > 1 
-    ? basePrice * (1 - (product.bundleConfig.discount / 100))
-    : basePrice;
+  const combined = currentQuantity + cart.filter((r:any)=>r.productId===product.id && r.id!==cartItemId && r.selected!==false && !r.catalogUnavailable).reduce((n:number,r:any)=>n+Number(r.quantity),0);
+  const finalPrice = volumePrice(basePrice,product.bundleConfig,currentQuantity,combined);
 
   // Glossy chip rendering
   const renderGlossyChip = () => {
@@ -182,10 +183,10 @@ export default function ProductModal({ product, onClose }: { product: any, onClo
 
           <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
             <div className="relative min-w-0 font-mono text-[10px] font-bold uppercase tracking-wide text-slate-600">
-              <span className="mb-1 block">Variant</span>
+              <span className="mb-1 block">Option</span>
               <button type="button" aria-haspopup="dialog" aria-expanded={variantMenuOpen} onClick={() => setVariantMenuOpen(true)} className="flex h-10 w-full touch-manipulation items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-left text-xs font-semibold normal-case text-slate-800 shadow-sm">
-                <span className="min-w-0 truncate">{selectedVariant?.name || "Choose a variant"}</span>
-                {selectedVariant && <span className="shrink-0 font-mono">{formatPHP(Number(selectedVariant.price) || 0)}</span>}
+                <span className="min-w-0 truncate">{selectedVariant?.name || "Choose an option"}</span>
+                {selectedVariant && <span className="shrink-0 font-mono">{formatPHP(finalPrice)}</span>}
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" />
               </button>
             </div>
@@ -215,10 +216,19 @@ export default function ProductModal({ product, onClose }: { product: any, onClo
           {selectedVariant && (
             <div className="mt-1 flex min-h-4 items-center justify-between gap-2 text-[10px] font-mono text-slate-600">
               <span>{isOutOfStock ? <span className="font-bold text-red-600">Unavailable</span> : `Stock: ${selectedVariant.stock}`}</span>
-              {hasBundle && !isOutOfStock && <span className="truncate text-right text-emerald-700">Buy 2+ · {product.bundleConfig.discount}% off</span>}
+              {finalPrice < basePrice && <span className="text-emerald-700">Save {formatPHP((basePrice-finalPrice)*currentQuantity)}</span>}
             </div>
           )}
 
+          {selectedVariant && offer?.tiers?.length > 0 && !isOutOfStock && (
+            <section className="border-y py-2 text-xs">
+              <h3 className="font-heading font-normal">Buy More, Save More</h3>
+              <p>{offer.scope==="product"?"Combine options of this product.":"Quantities apply to this option."}</p>
+              {offer.tiers.map((t:any)=><div className="flex justify-between" key={t.min}>
+                <span>{t.min}+ units</span><span>{formatPHP(volumePrice(basePrice,product.bundleConfig,t.min))} each</span>
+              </div>)}
+            </section>
+          )}
           {selectedVariant && (
             <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 font-mono">
               <span className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Total amount</span>
@@ -263,23 +273,23 @@ export default function ProductModal({ product, onClose }: { product: any, onClo
           <section role="dialog" aria-modal="true" aria-labelledby="variant-picker-title" className="flex max-h-[min(70dvh,520px)] w-full max-w-[430px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
             <header className="flex items-center justify-between border-b border-slate-100 px-3 py-2.5">
               <div className="min-w-0">
-                <h3 id="variant-picker-title" className="prime-variant-picker__title font-heading text-sm font-normal text-slate-900">Select Variant</h3>
+                <h3 id="variant-picker-title" className="prime-variant-picker__title font-heading text-sm font-normal text-slate-900">Select Option</h3>
                 <p className="truncate font-mono text-[10px] font-bold uppercase tracking-wide text-slate-600">{product.name}</p>
               </div>
-              <button type="button" onClick={() => setVariantMenuOpen(false)} aria-label="Close variant selector" className="rounded-full p-2 text-slate-600 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setVariantMenuOpen(false)} aria-label="Close option selector" className="rounded-full p-2 text-slate-600 hover:bg-slate-100"><X className="h-4 w-4" /></button>
             </header>
             <div aria-hidden="true" className="grid grid-cols-3 items-center gap-1 border-b border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[9px] font-bold uppercase tracking-wide text-slate-500">
-              <span className="text-center">Variant</span>
+              <span className="text-center">Option</span>
               <span className="text-center">Price</span>
               <span className="text-center">Stock</span>
             </div>
-            <div role="listbox" aria-label="Choose product variant" className="min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
+            <div role="listbox" aria-label="Choose product option" className="min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
               {variants.map((variant: any) => {
                 const stock = Math.max(0, Number(variant.stock) || 0);
                 const unavailable = stock <= 0;
                 const selected = String(selectedVariant?.id || "") === String(variant.id);
-                return <button key={variant.id} type="button" role="option" aria-selected={selected} disabled={unavailable} onClick={() => { setSelectedVariant(variant); setLocalQuantity(1); setVariantFeedbackTick((tick) => tick + 1); setVariantMenuOpen(false); }} className={`grid w-full grid-cols-3 items-center gap-1 border-b border-slate-100 px-3 py-3 text-center text-xs last:border-b-0 ${unavailable ? "cursor-not-allowed bg-slate-100 text-slate-400" : selected ? "bg-amber-50 text-slate-950" : "bg-white text-slate-800 hover:bg-slate-100"}`}>
-                  <span className="truncate font-semibold normal-case">{variant.name || "Variant"}</span><span className="whitespace-nowrap font-mono">{formatPHP(Number(variant.price) || 0)}</span><span className={`whitespace-nowrap font-mono ${unavailable ? "text-slate-400" : "text-slate-500"}`}>{unavailable ? "Out of stock" : `${stock} in stock`}</span>
+                return <button key={variant.id} type="button" role="option" aria-selected={selected} disabled={unavailable} onClick={() => { trackShop("Option Selected"); setSelectedVariant(variant); setLocalQuantity(1); setVariantFeedbackTick((tick) => tick + 1); setVariantMenuOpen(false); }} className={`grid w-full grid-cols-3 items-center gap-1 border-b border-slate-100 px-3 py-3 text-center text-xs last:border-b-0 ${unavailable ? "cursor-not-allowed bg-slate-100 text-slate-400" : selected ? "bg-amber-50 text-slate-950" : "bg-white text-slate-800 hover:bg-slate-100"}`}>
+                  <span className="truncate font-semibold normal-case">{variant.name || "Option"}</span><span className="whitespace-nowrap font-mono">{formatPHP(Number(variant.price) || 0)}</span><span className={`whitespace-nowrap font-mono ${unavailable ? "text-slate-400" : "text-slate-500"}`}>{unavailable ? "Out of stock" : `${stock} in stock`}</span>
                 </button>;
               })}
             </div>

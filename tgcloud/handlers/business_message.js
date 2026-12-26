@@ -1,3 +1,4 @@
+import { recordTraffic } from '../lib/visitor-traffic.js';
 import { api } from 'sdk';
 import {
   findAutomationResponse,
@@ -34,6 +35,7 @@ export default async function (message) {
   // The only welcome throttle is lastBotMessageAt inside findWelcomeResponse.
   if (!channel && isBusinessOwner && !isBotGenerated) return;
   if (isBotGenerated) return;
+  await recordTraffic('Secretary',channel?'Channel Message':message.text?'Message':'Media or Other',message.from);
 
   const now = new Date();
   const state = await getAutomationChatState(connectionId, Number(chatId));

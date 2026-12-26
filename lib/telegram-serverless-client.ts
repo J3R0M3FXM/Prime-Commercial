@@ -91,7 +91,7 @@ function visualPreviewResponse(name: string, input: Record<string, unknown>): un
     { id: 'preview-product-1', name: 'Ergonomic Wireless Mouse', category: 'Electronics', price: 2499, stock: 18, lowStockThreshold: 5, isActive: true, variants: [{ id: 'preview-v1', name: 'Matte Black', price: 2499, stock: 12, tag: 'BEST SELLER' }, { id: 'preview-v2', name: 'Arctic White', price: 2699, stock: 6, tag: 'NEW' }] },
     { id: 'preview-product-2', name: 'Mechanical Keyboard', category: 'Electronics', price: 5999, stock: 8, lowStockThreshold: 3, isActive: true, variants: [] },
   ];
-  if (name === 'manageProducts' || name === 'getCatalog') return action === 'list' || !action ? products : { success: true, product: products[0] };
+  if (name === 'manageProducts' || name === 'getCatalog') return action === 'journal' ? [] : action === 'catalog' || action === 'list' || !action ? products : { success: true, product: products[0] };
   if (name === 'managePaymentMethods') return action === 'list' ? [{ id: 'preview-gcash', name: 'GCash', isActive: true, type: 'ewallet', instructions: 'Preview payment method' }] : { success: true };
   if (name === 'getPublicPaymentMethods') return [{ id: 'preview-gcash', name: 'GCash', paymentType: 'qr_code', isActive: true, qrCodeImage: '', accountName: 'Preview Account', accountNumber: '0000 0000' }];
   if (name === 'manageCouriers') return action === 'list' ? [{ id: 'preview-courier', name: 'Express Delivery', isActive: true, baseFee: 60, perKmFee: 12 }] : { success: true };

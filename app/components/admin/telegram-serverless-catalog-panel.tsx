@@ -1,4 +1,6 @@
 "use client";
+import VolumeEditor from "./volume-editor";
+import {validateVolume} from "@/tgcloud/lib/volume-pricing.js";
 import JsBarcode from "jsbarcode";
 import { announceCatalogUpdate } from "@/lib/catalog-revision";
 
@@ -305,7 +307,7 @@ function QuickProduct({
         <div className="space-y-2 bg-slate-50 p-2">
           {productVariants(p).length > 0 && (
             <label className="serverless-field">
-              Variant
+              Option
               <select
                 value={index}
                 onChange={(e) => {
@@ -618,7 +620,7 @@ export default function TelegramServerlessCatalogPanel({
     for (const id of ids) {
       const value = next.find((v) => String(v.id) === id),
         old = original.find((v) => String(v.id) === id);
-      if (!value) throw Error("A selected variant is missing.");
+      if (!value) throw Error("A selected option is missing.");
       if (old)
         variantPrices.push({
           id,
@@ -677,7 +679,7 @@ export default function TelegramServerlessCatalogPanel({
       setOriginal(saved);
       setProducts(rows);
       setVariants(actual.map((v) => ({ ...v })));
-      setDraftBundleConfig(saved.bundleConfig || {});
+      setDraftBundleConfig(draft=>({...saved.bundleConfig, ...(draft.volumePricing !== undefined ? {volumePricing:draft.volumePricing,enabled:false}:{})}));
       setForm((form) => ({
         ...form,
         price: String(saved.price),
@@ -721,6 +723,7 @@ export default function TelegramServerlessCatalogPanel({
         },
       };
 
+      validateVolume(draftBundleConfig,variants.length?variants.map(v=>Number(v.price)):[Number(profile.special==null||profile.special===""?price:profile.special)]);
       const payload = {
         action: "saveCatalog",
         values,
@@ -774,7 +777,7 @@ export default function TelegramServerlessCatalogPanel({
       setNotice(
         variantIndex === null
           ? "Product image uploaded and ready to save."
-          : "Variant image uploaded and ready to save.",
+          : "Option image uploaded and ready to save.",
       );
     } catch (err: any) {
       setError(err?.message || "Could not upload product image.");
@@ -866,7 +869,7 @@ export default function TelegramServerlessCatalogPanel({
   const setDemoVariant = async (product: CatalogProduct, add: boolean) => {
     if (!product.name.startsWith("SERVERLESS CATALOG TEST")) {
       setError(
-        "Test variant changes are limited to the clearly labeled Serverless catalog test item.",
+        "Test option changes are limited to the clearly labeled Serverless catalog test item.",
       );
       return;
     }
@@ -886,7 +889,7 @@ export default function TelegramServerlessCatalogPanel({
         ? [
             {
               id: "serverless-test-variant",
-              name: "Serverless Test Variant",
+              name: "Serverless Test Option",
               price: Number(product.price) || 0,
               stock: Number(product.stock) || 0,
               imageUrl: "",
@@ -903,15 +906,15 @@ export default function TelegramServerlessCatalogPanel({
         30_000,
       );
       if (!result?.success)
-        throw new Error("The test variant update was not confirmed.");
+        throw new Error("The test option update was not confirmed.");
       setNotice(
         add
-          ? "Added a removable test variant to the demo product."
-          : "Removed the test variant from the demo product.",
+          ? "Added a removable test option to the demo product."
+          : "Removed the test option from the demo product.",
       );
       await loadProducts();
     } catch (err: any) {
-      setError(err?.message || "Could not update the test variant.");
+      setError(err?.message || "Could not update the test option.");
     } finally {
       setSaving(false);
     }
@@ -1032,7 +1035,7 @@ export default function TelegramServerlessCatalogPanel({
             </label>
           </div>
           </div>
-          {!visibleProducts.length && products.length > 0 && (
+          {!loading && !visibleProducts.length && products.length > 0 && (
             <button
               className="serverless-action"
               onClick={() => {
@@ -1045,7 +1048,7 @@ export default function TelegramServerlessCatalogPanel({
             </button>
           )}{" "}
           <div className="product-tools flex items-center justify-between text-slate-600">
-            <span>{visibleProducts.length} {inventoryMode ? (visibleProducts.length === 1 ? "Stock Record" : "Stock Records") : (visibleProducts.length === 1 ? "Product" : "Products")} {loading?"…":""}</span>
+            <span>{!products.length && (error || loading) ? "—" : visibleProducts.length} {inventoryMode ? (visibleProducts.length === 1 ? "Stock Record" : "Stock Records") : (visibleProducts.length === 1 ? "Product" : "Products")} {loading?"…":""}</span>
             <div className="flex gap-4">
               {["Report","Spreadsheet"].map(key=><button className="min-h-10 text-teal-800" key={key}
                 aria-expanded={tools===key} onClick={()=>showTools(tools===key?"":key)}>{key}</button>)}
@@ -1059,7 +1062,7 @@ export default function TelegramServerlessCatalogPanel({
             onApplied={loadProducts}
           />
           </div>
-          {products.length === 0 ? (
+          {products.length === 0 && (loading || error) ? null : products.length === 0 ? (
             <p className="border bg-white p-4 text-center text-xs text-slate-600">
               No products yet. Select Add to create one.
             </p>
@@ -1089,7 +1092,7 @@ export default function TelegramServerlessCatalogPanel({
                           {formatPHP(Number(product.price) || 0)} ·{" "}
                           Stock {Number(product.stock) || 0}
                           {units(product).some((v) => +v.stock === 0)
-                            ? (itemVariants.length ? " · Variant Out of Stock" : " · Out of Stock")
+                            ? (itemVariants.length ? " · Option Out of Stock" : " · Out of Stock")
                             : product.profile?.alerts === false
                           ? ""
                               : units(product).some(
@@ -1098,6 +1101,7 @@ export default function TelegramServerlessCatalogPanel({
                           ? " · Low Stock"
                           : ""}
                           {product.profile?.special != null ? " · Special" : ""}
+                          {product.bundleConfig?.volumePricing && " · Buy More, Save More"}
                         </small>
                       </span>
                       <ChevronDown className={"h-4 w-4 shrink-0 "+(expanded===product.id?"rotate-180":"")}/>
@@ -1144,7 +1148,7 @@ export default function TelegramServerlessCatalogPanel({
                       {itemVariants.length > 0 && (
                         <details className="serverless-disclosure flex-1">
                           <summary className="flex items-center justify-between">
-                            {itemVariants.length} {itemVariants.length === 1 ? "Variant" : "Variants"}{" "}
+                            {itemVariants.length} {itemVariants.length === 1 ? "Option" : "Options"}{" "}
                             <ChevronDown className="h-4 w-4" />
                           </summary>
                           <div className="serverless-disclosure__body space-y-1">
@@ -1157,10 +1161,10 @@ export default function TelegramServerlessCatalogPanel({
                                   reference={
                                     variant.imageUrl || variant.image_url || ""
                                   }
-                                  alt={variant.name || `Variant ${index + 1}`}
+                                  alt={variant.name || `Option ${index + 1}`}
                                 />
                                 <span className="min-w-0 flex-1 break-words text-[11px]">
-                                  {variant.name || `Variant ${index + 1}`} ·{" "}
+                                  {variant.name || `Option ${index + 1}`} ·{" "}
                                   {formatPHP(Number(variant.price) || 0)} ·{" "}
                                   Stock {Number(variant.stock) || 0}
                                 </span>
@@ -1261,9 +1265,9 @@ export default function TelegramServerlessCatalogPanel({
                   </p>
                 )}
                 <div className="grid grid-cols-3 border-b text-sm" role="group" aria-label="Product sections">
-                  {["Details","Pricing","Variants"].map(key=><button key={key} type="button"
+                  {["Details","Pricing","Options"].map(key=><button key={key} type="button"
                     className={"min-h-11 border-b-2 "+(key===section?"border-teal-700 text-teal-800":"border-transparent text-slate-500")}
-                    aria-pressed={section===key} onClick={()=>selectSection(key)}>{key}{key==="Variants"&&variants.length?" ("+variants.length+")":""}</button>)}
+                    aria-pressed={section===key} onClick={()=>selectSection(key)}>{key}{key==="Options"&&variants.length?" ("+variants.length+")":""}</button>)}
                 </div>
                 <div hidden={section!=="Details"} onInvalidCapture={()=>selectSection("Details")}>
                 <div className="serverless-fields">
@@ -1390,7 +1394,7 @@ export default function TelegramServerlessCatalogPanel({
                   </div>
                   {variants.length > 0 && (
                     <p className="text-xs">
-                      Unit cost applies to all variants. Edit prices and stock in the Variants tab.
+                      Unit cost applies to all options. Edit prices and stock in the Options tab.
                     </p>
                   )}
                   {profile.cost != null && profile.cost !== "" && (
@@ -1418,6 +1422,8 @@ export default function TelegramServerlessCatalogPanel({
                     />
                   </label>
                 </section>
+                <VolumeEditor bundle={draftBundleConfig} update={setDraftBundleConfig}
+                  prices={variants.length ? variants.map(v=>Number(v.price)) : [Number(profile.special==null||profile.special==="" ? form.price : profile.special)]}/>
                 </div>
                 <div hidden={section!=="Details"} onInvalidCapture={()=>selectSection("Details")}>
                 <details className="serverless-disclosure">
@@ -1527,7 +1533,7 @@ export default function TelegramServerlessCatalogPanel({
                   </div>
                 </details>
                 </div>
-                <div hidden={section!=="Variants"} onInvalidCapture={()=>selectSection("Variants")}>
+                <div hidden={section!=="Options"} onInvalidCapture={()=>selectSection("Options")}>
                 <PricingMatrixPanel
                   variants={variants}
                   disabled={saving || Boolean(uploadingTarget)}
@@ -1537,7 +1543,7 @@ export default function TelegramServerlessCatalogPanel({
                 <div className="serverless-disclosure">
                   <div className="flex items-center gap-2 p-2">
                     <strong className="min-w-0 flex-1 text-sm">
-                      Variants · {variants.length}
+                      Options · {variants.length}
                     </strong>
                     <button
                       type="button"
@@ -1563,7 +1569,7 @@ export default function TelegramServerlessCatalogPanel({
                   <div className="serverless-disclosure__body space-y-2">
                     {variants.length === 0 && (
                       <p className="text-[10px] text-slate-500">
-                        No variants. Product price and stock apply to one item.
+                        No options. Product price and stock apply to one item.
                       </p>
                     )}
                     {variants.map((variant, index) => (
@@ -1573,13 +1579,13 @@ export default function TelegramServerlessCatalogPanel({
                         open={!original || !productVariants(original).some((item) => item.id === variant.id)}
                       >
                         <summary className="flex items-center justify-between">
-                          {variant.name || `Variant ${index + 1}`}
+                          {variant.name || `Option ${index + 1}`}
                           <ChevronDown className="h-4 w-4" />
                         </summary>
                         <div className="serverless-disclosure__body space-y-2">
                           <div className="serverless-fields">
                             <label className="serverless-field">
-                              Variant Name
+                              Option Name
                               <input
                                 required
                                 value={variant.name || ""}
@@ -1664,7 +1670,7 @@ export default function TelegramServerlessCatalogPanel({
                               reference={
                                 variant.imageUrl || variant.image_url || ""
                               }
-                              alt={`${variant.name || "Variant"} image preview`}
+                              alt={`${variant.name || "Option"} image preview`}
                               large
                             />
                             <label className="serverless-action min-w-0 cursor-pointer justify-center">

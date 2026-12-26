@@ -1,3 +1,4 @@
+import { validateVolume } from '../lib/volume-pricing.js';
 import { db, EndpointError } from 'sdk';
 import { asc, eq } from 'sdk/db';
 import { products } from '../schema.js';
@@ -16,22 +17,22 @@ function validateBundle(bundleConfig, parentStock) {
   }
   const variants = bundleConfig.variants;
   if (variants === undefined) return;
-  if (!Array.isArray(variants)) throw new EndpointError('bundleConfig.variants must be an array.', { code: 'INVALID_INPUT' });
+  if (!Array.isArray(variants)) throw new EndpointError('Options must be a list.', { code: 'INVALID_INPUT' });
   if (variants.length === 0) return;
 
   let total = 0;
   for (const variant of variants) {
     if (!variant || typeof variant !== 'object' || Array.isArray(variant)) {
-      throw new EndpointError('Each bundle variant must be an object.', { code: 'INVALID_INPUT' });
+      throw new EndpointError('Each bundle option must be an object.', { code: 'INVALID_INPUT' });
     }
     const stock = Number(variant.stock);
     if (!Number.isSafeInteger(stock) || stock < 0) {
-      throw new EndpointError('Bundle variant stock must be a non-negative integer.', { code: 'INVALID_INPUT' });
+      throw new EndpointError('Bundle option stock must be a non-negative integer.', { code: 'INVALID_INPUT' });
     }
     total += stock;
   }
   if (!Number.isSafeInteger(parentStock) || parentStock < 0 || total !== parentStock) {
-    throw new EndpointError('Product stock must equal the sum of bundle variant stock.', { code: 'BUNDLE_STOCK_MISMATCH' });
+    throw new EndpointError('Product stock must equal the sum of bundle option stock.', { code: 'BUNDLE_STOCK_MISMATCH' });
   }
 }
 
@@ -73,7 +74,7 @@ function normalize(input, creating, current = null) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) throw new EndpointError('bundleConfig must be an object.', { code: 'INVALID_INPUT' });
       output.bundleConfig = value;
     } else if (key === 'variants') {
-      if (!Array.isArray(value)) throw new EndpointError('variants must be an array.', { code: 'INVALID_INPUT' });
+      if (!Array.isArray(value)) throw new EndpointError('options must be an array.', { code: 'INVALID_INPUT' });
     } else if (key === 'lowStockThreshold') {
       numeric(value, 'lowStockThreshold', true);
     }
@@ -95,6 +96,8 @@ function normalize(input, creating, current = null) {
   const finalStock = output.stock !== undefined ? output.stock : Number(current?.stock ?? 0);
   const finalBundle = output.bundleConfig !== undefined ? output.bundleConfig : currentBundle;
   validateBundle(finalBundle, finalStock);
+  if (input.action!=='saveCatalog' && finalBundle.volumePricing && (input.price!==undefined || input.bundleConfig || input.variants))
+    validateVolume(finalBundle, finalBundle.variants?.length?finalBundle.variants.map(v=>v.price):[output.price??current?.price]);
 
   if (creating && (!output.name || output.price === undefined || output.stock === undefined)) {
     throw new EndpointError('name, price, and stock are required.', { code: 'INVALID_INPUT' });
@@ -139,7 +142,7 @@ function sheetPatch(field,value){
 }
 function sheetValidateVariants(values){
   const variants=values.bundleConfig?.variants;if(!Array.isArray(variants)||!variants.length)return;
-  const seen=new Set();for(const v of variants){if(!v||typeof v.id!=='string'||!v.id||seen.has(v.id)||typeof v.name!=='string'||!v.name.trim())throw new Error('Every variant needs a unique ID and non-empty name.');seen.add(v.id);numeric(v.price,'variant_price');numeric(v.stock,'variant_stock',true);}
+  const seen=new Set();for(const v of variants){if(!v||typeof v.id!=='string'||!v.id||seen.has(v.id)||typeof v.name!=='string'||!v.name.trim())throw new Error('Every option needs a unique ID and non-empty name.');seen.add(v.id);numeric(v.price,'variant_price');numeric(v.stock,'variant_stock',true);}
   validateBundle(values.bundleConfig,values.stock);
 }
 async function sheetPreview(input){
@@ -155,7 +158,7 @@ async function sheetPreview(input){
       if(!id&&!key)throw new Error('Set product_key for a new product, or retain product_id and revision for an edit.');
       const groupKey=id?'id:'+id:'key:'+key;
       if(!groups.has(groupKey))groups.set(groupKey,{id,key,records:[]});groups.get(groupKey).records.push({row,cells});
-    }catch(error){errors.push({row,message:String(error.message||error)});}
+    }catch(error){errors.push({row,message:String(error.message||error).replace(/variant_/g,'option_')});}
   }
   if(groups.size>200)throw new EndpointError('Import at most 200 products per file.',{code:'INVALID_INPUT'});
   const plan=[];
@@ -180,11 +183,11 @@ async function sheetPreview(input){
         hasVariantRows=true;
         const suppliedId=sheetHas(cells.variant_id)?sheetText(cells.variant_id,'variant_id',120):'';
         const vkey=sheetHas(cells.variant_key)?sheetText(cells.variant_key,'variant_key',120):!group.id&&sheetHas(cells.variant_name)?sheetText(cells.variant_name,'variant_name',240):'';
-        if(!suppliedId&&!vkey)throw new Error('Row '+row+': retain variant_id for an edit, or set variant_key to add a variant.');
+        if(!suppliedId&&!vkey)throw new Error('Row '+row+': retain variant_id for an edit, or set variant_key to add an option.');
         const vid=suppliedId||'sv-'+(await sheetHash(id+':'+vkey)).slice(0,36);
-        if(seenVariants.has(vid))throw new Error('Row '+row+': duplicate variant ID/key in this product.');seenVariants.add(vid);
+        if(seenVariants.has(vid))throw new Error('Row '+row+': duplicate option ID/key in this product.');seenVariants.add(vid);
         const at=variants.findIndex(v=>String(v.id)===vid);
-        if(suppliedId&&at<0)throw new Error('Row '+row+': unknown variant_id; clear it and supply variant_key to add a variant.');
+        if(suppliedId&&at<0)throw new Error('Row '+row+': unknown variant_id; clear it and supply variant_key to add an option.');
         const old=at>=0?variants[at]:null;const next=old?{...old}:{id:vid,name:'',price:0,stock:0,tag:'NONE',imageUrl:''};
         for(const [column,field] of [['variant_name','name'],['variant_price','price'],['variant_stock','stock'],['variant_tag','tag'],['variant_image','imageUrl']])if(sheetHas(cells[column])){
           const cell=cells[column];let value;
@@ -193,21 +196,21 @@ async function sheetPreview(input){
           else value=sheetText(cell,column,240);
           next[field]=value;if(field==='imageUrl'&&Object.prototype.hasOwnProperty.call(next,'image_url'))next.image_url=value;
         }
-        if(!old&&(!sheetHas(cells.variant_name)||!sheetHas(cells.variant_price)||!sheetHas(cells.variant_stock)))throw new Error('Row '+row+': new variants need variant_name, variant_price and variant_stock (0 is allowed).');
+        if(!old&&(!sheetHas(cells.variant_name)||!sheetHas(cells.variant_price)||!sheetHas(cells.variant_stock)))throw new Error('Row '+row+': new options need variant_name, variant_price and variant_stock (0 is allowed).');
         if(!next.name)throw new Error('Row '+row+': variant_name is required.');
         if(at>=0)variants[at]=next;else variants.push(next);variantChanged=true;
       }
       if(variants.length){
-        if(common.price!==undefined||common.stock!==undefined)throw new Error('For products with variants, leave price/stock blank and edit variant_price/variant_stock.');
+        if(common.price!==undefined||common.stock!==undefined)throw new Error('For products with options, leave price/stock blank and edit variant_price/variant_stock.');
         if(variantChanged){values.bundleConfig={...values.bundleConfig,variants};values.stock=variants.reduce((n,v)=>n+Number(v.stock),0);values.price=Math.min(...variants.map(v=>Number(v.price)));}
-      }else if(!group.id&&(common.price===undefined||common.stock===undefined))throw new Error('New products without variants need price and stock (0 is allowed).');
+      }else if(!group.id&&(common.price===undefined||common.stock===undefined))throw new Error('New products without options need price and stock (0 is allowed).');
       if(!values.name)throw new Error('name is required for a new product.');
       const normalized=normalize(values,true,current);delete normalized.updatedAt;sheetValidateVariants(normalized);
       const desired=sheetState(normalized);const unchanged=current&&await sheetHash(expected)===await sheetHash(desired);
       if(!group.id&&current&&!unchanged)throw new Error('product_key already belongs to an imported product. Export it and use product_id/revision to edit; use a new key for a different size/product.');
       if(!group.id&&!current&&catalog.some(p=>String(p.name).toLowerCase()===values.name.toLowerCase()))warnings.push({row:first,message:'Another product has this name. This will be a separate product; check sizes and product_key.'});
       plan.push({id,expected,values:desired,rows:group.records.map(r=>r.row),kind:unchanged?'unchanged':current?'update':'create',name:desired.name});
-    }catch(error){errors.push({row:first,message:String(error.message||error)});}
+    }catch(error){errors.push({row:first,message:String(error.message||error).replace(/variant_/g,'option_')});}
   }
   return {plan,errors,warnings,createCount:plan.filter(p=>p.kind==='create').length,updateCount:plan.filter(p=>p.kind==='update').length,unchangedCount:plan.filter(p=>p.kind==='unchanged').length};
 }
@@ -274,7 +277,9 @@ function merchandisingError(message) {
   throw new EndpointError(message, { code: "PRODUCT_CONFLICT" });
 }
 async function manageCatalog(input, staff) {
-  await ensureMerchandising();
+  // Existing installations require no schema writes during catalog reads.
+  const schema = await db.all("SELECT name FROM sqlite_master WHERE name IN ('product_journal','product_journal_lookup','product_codes','product_commit_v1','product_clear_codes_v1')");
+  if (schema.length !== 5) await ensureMerchandising();
   if (input.action === "journal") {
     const result = await db.all(
       `SELECT seq,staff,stamp,operation,note,json_extract(previous,'$.stock') AS oldStock,json_extract(desired,'$.stock') AS stock,json_extract(previous,'$.price') AS oldPrice,json_extract(desired,'$.price') AS price FROM product_journal WHERE product=:id ORDER BY seq DESC LIMIT 50`,
@@ -313,7 +318,7 @@ async function manageCatalog(input, staff) {
       (await sheetHash(input.expected ? sheetState(input.expected) : null))
   )
     merchandisingError("This product changed. Refresh before saving.");
-  const values = normalize(input.values, !current, current);
+  const values = normalize({...input.values,action:"saveCatalog"}, !current, current);
   const desired = sheetState({ ...current, ...values });
   sheetValidateVariants(desired);
   const info = input.profile || {};
@@ -358,6 +363,8 @@ async function manageCatalog(input, staff) {
       merchandisingError("Special price must be lower than regular price.");
     desired.price = profile.special;
   } else desired.price = money(desired.price);
+  try { validateVolume(desired.bundleConfig,variants.length?variants.map(v=>v.price):[desired.price]); }
+  catch(error){merchandisingError(error.message);}
   const operation = input.operation || "Edit";
   if (
     !["Edit", "Receive", "Deduct", "Set", "Price", "Visibility"].includes(
