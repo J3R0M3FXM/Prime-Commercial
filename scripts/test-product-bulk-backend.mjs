@@ -9,10 +9,10 @@ function seed(p){const fields=Object.keys(p);sql.prepare(`INSERT INTO products($
 seed(initial);seed({id:'simple',name:'Simple',price:50,stock:2});
 function decode(row){return row?Object.fromEntries(Object.entries(row).map(([key,value])=>[key.replace(/_([a-z])/g,(_,c)=>c.toUpperCase()),['bundle_config','tags','gallery'].includes(key)?JSON.parse(value||'null'):['is_active','is_featured'].includes(key)?Boolean(value):value])):null;}
 let writes=0;let beforeWrite=null;
-const db={select(){let id;return {from(){return this;},where(value){id=value;return this;},orderBy(){return this;},async get(){return decode(sql.prepare('SELECT * FROM products WHERE id=?').get(id));},async all(){return sql.prepare('SELECT * FROM products').all().map(decode);}};},async run(statement,bindings){writes++;if(beforeWrite){const hook=beforeWrite;beforeWrite=null;hook();}const rows=sql.prepare(statement).all(bindings);return {rows,rowsAffected:rows.length};}};
+const db={async all(statement,bindings){return sql.prepare(statement).all(bindings||{});},select(){let id;return {from(){return this;},where(value){id=value;return this;},orderBy(){return this;},async get(){return decode(sql.prepare('SELECT * FROM products WHERE id=?').get(id));},async all(){return sql.prepare('SELECT * FROM products').all().map(decode);}};},async run(statement,bindings){writes++;if(beforeWrite){const hook=beforeWrite;beforeWrite=null;hook();}const rows=sql.prepare(statement).all(bindings||{});return {rows,rowsAffected:rows.length};}};
 class EndpointError extends Error{constructor(message,options){super(message);this.code=options?.code;}}
 const source=readFileSync('tgcloud/endpoints/manageProducts.js','utf8').replace(/^import[\s\S]*?;\n/gm,'').replace('export default async function','async function handler');
-const handler=new Function('db','EndpointError','eq','asc','products','requireAdmin',source+'\nreturn handler;')(db,EndpointError,(_,id)=>id,x=>x,{},async ctx=>{if(!ctx?.admin)throw new EndpointError('Admin required',{code:'ADMIN_REQUIRED'});});
+const handler=new Function('db','EndpointError','eq','asc','products','requireAdmin',source+'\nreturn handler;')(db,EndpointError,(_,id)=>id,x=>x,{},async ctx=>{if(!ctx?.admin)throw new EndpointError('Admin required',{code:'ADMIN_REQUIRED'});return {id:"staff-1"};});
 const run=input=>handler(input,{admin:true});
 await assert.rejects(handler({action:'bulkApply',plan:[]},{}),{code:'ADMIN_REQUIRED'});
 await assert.rejects(handler({action:'bulkExport'},{}),{code:'ADMIN_REQUIRED'});
@@ -35,3 +35,29 @@ await assert.rejects(run({action:'bulkApply',plan:[two.plan[0],two.plan[0]]}),{c
 const noRevision=await preview([record({product_id:'simple',stock:12})]);assert.ok(noRevision.errors.length);
 const clear=await preview([record({product_id:'existing',revision:existing.sheetRevision,description:'[CLEAR]',tags:'[CLEAR]'})]);assert.equal(clear.errors.length,0);assert.equal(clear.plan[0].values.description,'');assert.deepEqual(clear.plan[0].values.tags,[]);assert.equal(clear.plan[0].values.bundleConfig.variants.length,2);
 console.log('PASS: verified Admin access, revision exports, zero-write preview, variant size/formula identity, metadata/image preservation, strict row errors, derived totals, stable new keys, atomic SQLite conflict guard, explicit clears and idempotent retries.');
+
+sql.exec("CREATE TABLE inventory_reservations(product_id TEXT,variant_id TEXT,order_id TEXT,status TEXT,quantity INTEGER,expires_at INTEGER);CREATE TABLE orders(id TEXT,status TEXT)");
+const adminCall = data => handler(data,{admin:true});
+const listCatalog = () => adminCall({action:'catalog'});
+await assert.rejects(handler({action:'catalog'},{}),/Admin required/);
+const created = await adminCall({action:'saveCatalog',values:{name:'Tea',price:45,stock:3},profile:{sku:'tea',barcode:'123',cost:20,regular:45,special:39}});
+const tea = (await listCatalog()).find(p=>p.id===created.product.id);
+assert.equal(tea.price,39);
+assert.equal(tea.profile.cost,20);
+assert.ok(!JSON.stringify(await adminCall({action:'list'})).includes('"cost":20'));
+await assert.rejects(adminCall({action:'saveCatalog',values:{name:'Conflict',price:3,stock:1},profile:{barcode:'TEA'}}),/already used/);
+const receipt={action:'saveCatalog',operation:'Receive',id:tea.id,revision:tea.revision,expected:tea,values:{stock:7},profile:tea.profile};
+await adminCall(receipt);
+await assert.rejects(adminCall(receipt),/changed/);
+const journal=await adminCall({action:'journal',id:tea.id});
+assert.deepEqual([journal.length,journal[0].oldStock,journal[0].stock,journal[0].staff],[2,3,7,'staff-1']);
+console.log('Private catalog, guarded stock, journal and duplicate checks passed');
+const updatedTea=(await listCatalog()).find(p=>p.id===tea.id);
+sql.prepare("INSERT INTO inventory_reservations VALUES(?,'default','abc','held',5,unixepoch()+30)").run(tea.id);
+await assert.rejects(adminCall({...receipt,operation:'Deduct',expected:updatedTea,revision:updatedTea.revision,values:{stock:4}}),/reserved/);
+await assert.rejects(adminCall({action:'delete',id:tea.id}),/reserved/);
+assert.equal((await adminCall({action:'journal',id:tea.id})).length,2);
+sql.exec("UPDATE inventory_reservations SET status='released'");
+await adminCall({action:'delete',id:tea.id});
+assert.equal(sql.prepare('SELECT count(*) AS n FROM product_codes').get().n,0);
+console.log('Reservation and release checks passed');

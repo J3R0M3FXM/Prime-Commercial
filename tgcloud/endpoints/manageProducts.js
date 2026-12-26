@@ -236,8 +236,170 @@ async function sheetApply(input){
   return {success:true,count:plan.length,changed:Number(result?.rowsAffected??result?.rows?.length??0),ids:plan.map(p=>p.id)};
 }
 
+// Matches activeReservationTotals. Evaluate inside the write to close the checkout race.
+const reservedLines = `SELECT r.variant_id FROM inventory_reservations r
+ LEFT JOIN orders o ON o.id=r.order_id
+ WHERE r.product_id=:id AND r.status<>'released'
+ AND ((o.id IS NULL AND r.status='held' AND r.expires_at>unixepoch())
+ OR (o.id IS NOT NULL AND lower(coalesce(o.status,'')) NOT IN ('cancelled','canceled','expired','rejected')))
+ GROUP BY r.variant_id`;
+
+// Staff-only data stays outside the public catalog and spreadsheet payloads.
+// A single guarded ledger insert commits stock, pricing and codes together.
+async function ensureMerchandising() {
+  await db.run(
+    "CREATE TABLE IF NOT EXISTS product_journal(seq INTEGER PRIMARY KEY, product TEXT NOT NULL, staff TEXT NOT NULL, stamp INTEGER NOT NULL, operation TEXT NOT NULL, note TEXT, previous TEXT, desired TEXT NOT NULL, profile TEXT NOT NULL)",
+  );
+  await db.run(
+    "CREATE INDEX IF NOT EXISTS product_journal_lookup ON product_journal(product,seq)",
+  );
+  await db.run(
+    "CREATE TABLE IF NOT EXISTS product_codes(code TEXT PRIMARY KEY COLLATE NOCASE, product TEXT NOT NULL)",
+  );
+  const cols = Object.values(sheetSqlColumns);
+  await db.run(`CREATE TRIGGER IF NOT EXISTS product_commit_v1 AFTER INSERT ON product_journal BEGIN
+ DELETE FROM product_codes WHERE product=NEW.product;
+ INSERT INTO product_codes SELECT value,NEW.product FROM json_each(NEW.profile) WHERE key IN ('sku','barcode') AND value<>'';
+ INSERT INTO products(id,${cols.join(",")},created_at,updated_at)
+ VALUES(NEW.product,${Object.keys(sheetSqlColumns)
+   .map((k) => "json_extract(NEW.desired,'$." + k + "')")
+   .join(",")},NEW.stamp,NEW.stamp)
+ ON CONFLICT(id) DO UPDATE SET ${cols.map((c) => c + "=excluded." + c).join(",")},updated_at=excluded.updated_at;
+ END`);
+  await db.run(
+    "CREATE TRIGGER IF NOT EXISTS product_clear_codes_v1 AFTER DELETE ON products BEGIN DELETE FROM product_codes WHERE product=OLD.id; END",
+  );
+}
+function merchandisingError(message) {
+  throw new EndpointError(message, { code: "PRODUCT_CONFLICT" });
+}
+async function manageCatalog(input, staff) {
+  await ensureMerchandising();
+  if (input.action === "journal") {
+    const result = await db.all(
+      `SELECT seq,staff,stamp,operation,note,json_extract(previous,'$.stock') AS oldStock,json_extract(desired,'$.stock') AS stock,json_extract(previous,'$.price') AS oldPrice,json_extract(desired,'$.price') AS price FROM product_journal WHERE product=:id ORDER BY seq DESC LIMIT 50`,
+      { ":id": input.id },
+    );
+    return result;
+  }
+  if (input.action === "catalog") {
+    const rows = await db
+      .select()
+      .from(products)
+      .orderBy(asc(products.sortOrder))
+      .all();
+    const meta = await db.all(
+      `SELECT product,profile,seq,(SELECT max(stamp) FROM product_journal b WHERE b.product=a.product AND (operation='Receive' OR json_extract(desired,'$.stock')>coalesce(json_extract(previous,'$.stock'),0))) AS received FROM product_journal a WHERE seq=(SELECT max(seq) FROM product_journal WHERE product=a.product)`,
+    );
+    const profiles = new Map(meta.map((r) => [r.product, r]));
+    return rows.map((p) => {
+      const m = profiles.get(p.id),
+        profile = JSON.parse(m?.profile || "{}");
+      if (profile.special != null && Number(p.price) !== profile.special) {
+        delete profile.special;
+        delete profile.regular;
+      }
+      return { ...p, profile, revision: m?.seq || 0, received: m?.received };
+    });
+  }
+  const id = input.id || crypto.randomUUID();
+  const current = input.id
+    ? await db.select().from(products).where(eq(products.id, id)).get()
+    : null;
+  const expected = current ? sheetState(current) : null;
+  if (
+    Boolean(input.id) !== Boolean(current) ||
+    (await sheetHash(expected)) !==
+      (await sheetHash(input.expected ? sheetState(input.expected) : null))
+  )
+    merchandisingError("This product changed. Refresh before saving.");
+  const values = normalize(input.values, !current, current);
+  const desired = sheetState({ ...current, ...values });
+  sheetValidateVariants(desired);
+  const info = input.profile || {};
+  const profile = {
+    sku: String(info.sku || "").trim(),
+    barcode: String(info.barcode || "").trim(),
+    unit: String(info.unit || "pc").trim(),
+    alerts: info.alerts !== false,
+    categories: info.categories || [],
+  };
+  if (
+    !Array.isArray(profile.categories) ||
+    profile.categories.some((c) => typeof c !== "string" || c.length > 100) ||
+    profile.unit.length > 24 ||
+    [profile.sku, profile.barcode].some((c) => !/^[ -~]{0,64}$/.test(c))
+  )
+    merchandisingError(
+      "Check unit, categories and codes. Use up to 64 printable ASCII characters per code.",
+    );
+  if (
+    profile.sku &&
+    profile.sku.toLowerCase() === profile.barcode.toLowerCase()
+  )
+    merchandisingError("Choose different SKU and barcode values.");
+  const money = (n) => {
+    if (
+      !sheetHas(n) ||
+      !Number.isSafeInteger(Math.round(Number(n) * 100)) ||
+      Math.abs(n * 100 - Math.round(n * 100)) > 0.000001
+    )
+      merchandisingError("Enter a price with up to two decimals.");
+    return numeric(n, "Amount");
+  };
+  if (sheetHas(info.cost)) profile.cost = money(info.cost);
+  const variants = desired.bundleConfig.variants || [];
+  if (variants.length)
+    desired.price = Math.min(...variants.map((v) => money(v.price)));
+  else if (sheetHas(info.special)) {
+    profile.special = money(info.special);
+    profile.regular = money(info.regular);
+    if (profile.special >= profile.regular)
+      merchandisingError("Special price must be lower than regular price.");
+    desired.price = profile.special;
+  } else desired.price = money(desired.price);
+  const operation = input.operation || "Edit";
+  if (
+    !["Edit", "Receive", "Deduct", "Set", "Price", "Visibility"].includes(
+      operation,
+    )
+  )
+    merchandisingError("Unknown operation.");
+  const result = await db.run(
+    `INSERT INTO product_journal(product,staff,stamp,operation,note,previous,desired,profile)
+ SELECT :id,:staff,unixepoch(),:operation,:note,json_extract(x.value,'$.expected'),:desired,:profile
+ FROM json_each(:plan) x LEFT JOIN products p ON p.id=:id
+ WHERE ((p.id IS NULL AND json_type(x.value,'$.expected')='null') OR (p.id IS NOT NULL AND ${sheetSqlMatch("p", "expected")}))
+ AND NOT EXISTS(${reservedLines} HAVING SUM(r.quantity)>CASE
+ WHEN coalesce(json_array_length(:desired,'$.bundleConfig.variants'),0)>0 THEN
+ coalesce((SELECT CAST(json_extract(v.value,'$.stock') AS INTEGER) FROM json_each(:desired,'$.bundleConfig.variants') v WHERE json_extract(v.value,'$.id')=r.variant_id),0)
+ WHEN r.variant_id='default' THEN json_extract(:desired,'$.stock') ELSE 0 END)
+ AND coalesce((SELECT max(seq) FROM product_journal WHERE product=:id),0)=:revision
+ AND NOT EXISTS(SELECT 1 FROM product_codes WHERE product<>:id AND code IN (:sku,:barcode))
+ RETURNING seq`,
+    {
+      ":id": id,
+      ":staff": String(staff.id),
+      ":operation": operation,
+      ":note": String(input.note || "").slice(0, 240),
+      ":desired": JSON.stringify(desired),
+      ":profile": JSON.stringify(profile),
+      ":plan": JSON.stringify([{ expected }]),
+      ":revision": input.revision || 0,
+      ":sku": profile.sku,
+      ":barcode": profile.barcode,
+    },
+  );
+  if (!result.rows?.length && !result.rowsAffected)
+    merchandisingError(
+      "SKU or barcode already used, stock reserved, or product changed. Refresh and check the entry.",
+    );
+  return { success: true, product: { id } };
+}
+
 export default async function (input, ctx) {
-  await requireAdmin(ctx);
+  const staff=await requireAdmin(ctx);
+  if (["catalog","journal","saveCatalog"].includes(input?.action)) return manageCatalog(input, staff);
   const action = input?.action;
   if(action==='updateVariantPrices')return await updateVariantPrices(input);
 
@@ -296,9 +458,9 @@ export default async function (input, ctx) {
 
   if (action === 'delete') {
     if (typeof input?.id !== 'string' || !input.id.trim()) throw new EndpointError('A product ID is required.', { code: 'INVALID_INPUT' });
-    const [deleted] = await db.delete(products).where(eq(products.id, input.id)).returning().run();
-    if (!deleted) throw new EndpointError('Product not found.', { code: 'NOT_FOUND' });
-    return { success: true, id: deleted.id };
+    const deleted = await db.run(`DELETE FROM products WHERE id=:id AND NOT EXISTS(${reservedLines}) RETURNING id`, {':id':input.id});
+    if (!deleted.rows?.length && !deleted.rowsAffected) merchandisingError('Product missing or reserved by an order. Hide it from the shop instead.');
+    return { success: true, id: input.id };
   }
 
   throw new EndpointError('Unsupported product action.', { code: 'INVALID_ACTION' });
