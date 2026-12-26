@@ -3034,3 +3034,76 @@ html, body { background-color: #020617 !important; }
 .prime-store-clock { min-width: 0; flex: 1; text-align: right; }
 /* Fit the clock and ordering status together inside the existing portrait header. */
 #mobile-portrait-viewport .prime-store-clock .prime-live-clock { height: 16px; min-height: 16px; }
+
+/* Product management uses a continuous list, including inside the native shell. */
+.serverless-admin-panel.product-manager {
+  --product-rule: #d8e0e9;
+  max-width: 430px;
+  margin-inline: auto;
+  background: white;
+}
+.product-manager :is(button, input, textarea, select, label, article, details, summary, section, div, img) {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.product-manager :is(button, input, select, summary, textarea):focus-visible {
+  outline: 2px solid #0755b8;
+  outline-offset: -2px;
+}
+.product-manager .serverless-panel-header { padding-block: 6px; margin-bottom: 8px; }
+.product-manager .serverless-record-list { gap: 0; border-top: 1px solid var(--product-rule); }
+.product-manager .serverless-record {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--product-rule);
+}
+.product-manager .serverless-record__summary { min-height: 56px; gap: 4px; }
+.product-manager .serverless-record__summary > button { min-height: 56px; gap: 9px; padding: 6px 0; }
+.product-manager .serverless-record__copy { gap: 2px; }
+.product-manager .serverless-record__copy strong { font-size: 14px; }
+.product-manager .serverless-record__copy small { font-size: 12px; }
+.product-manager .serverless-record__actions button { border: none; width: 42px; height: 44px; }
+.product-manager .serverless-record > div:nth-child(2) { margin: 0; padding-bottom: 8px; }
+.product-manager .serverless-dialog { max-width: 430px; margin-inline: auto; }
+.product-manager .serverless-disclosure { border-inline: 0; }
+.product-manager .serverless-disclosure > summary { padding: 10px 4px; }
+.product-manager .serverless-disclosure__body { padding-inline: 4px; }
+.product-manager .serverless-dialog__body { min-width: 0; }
+.product-manager .serverless-dialog__form { grid-template-columns: minmax(0, 1fr); }
+.product-manager .serverless-action { min-height: 42px; font-size: 13px; }
+.product-manager .serverless-switch input { appearance: auto; }
+.product-manager .product-tools { min-height: 42px; font-size: 13px; }
+.product-manager .product-tools button { min-height: 42px; }
+.product-manager .product-tools button[aria-expanded=true] { color: #0755b8; text-decoration: underline; text-underline-offset: 4px; }
+#mobile-portrait-viewport.admin-viewport .product-manager :is(h1, h2, h3, summary) {
+  font-family: 'Roboto Condensed', sans-serif !important;
+  font-weight: 400 !important;
+  text-transform: none;
+}
+#mobile-portrait-viewport.admin-viewport .product-manager :is(button, label, input, select, small, strong) {
+  font-family: 'Lato Condensed', 'Lato', sans-serif !important;
+  text-transform: none;
+}
+#mobile-portrait-viewport.admin-viewport .product-manager .serverless-action--danger { color: #a52118 !important; }
+#mobile-portrait-viewport.admin-viewport .serverless-admin-panel.product-manager {
+  background: #fff !important;
+}
+#mobile-portrait-viewport.admin-viewport .product-manager :is(.serverless-panel-header, .serverless-disclosure, .serverless-record, .serverless-dialog) {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+#mobile-portrait-viewport.admin-viewport .product-manager .serverless-panel-header {
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--product-rule);
+  margin: 0 0 8px;
+}
+#mobile-portrait-viewport.admin-viewport .product-manager .serverless-record-list { gap: 0 !important; }
+#mobile-portrait-viewport.admin-viewport .product-manager .serverless-record-list article.serverless-record {
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--product-rule) !important;
+}
+#mobile-portrait-viewport.admin-viewport .product-manager .serverless-record__summary > button { gap: 8px; }
+#mobile-portrait-viewport.admin-viewport .product-manager .serverless-switch { justify-content: space-between; }

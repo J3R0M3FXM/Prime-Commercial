@@ -13,7 +13,6 @@ import {
   PackagePlus,
   Plus,
   RefreshCw,
-  ShieldCheck,
   Trash2,
   X,
 } from "lucide-react";
@@ -102,7 +101,7 @@ function Scan({ onRead }: { onRead: (s: string) => void }) {
               image.close();
             }
           } catch {
-            setMessage("Enter code manually");
+            setMessage("Enter the code manually.");
           }
         }}
       />
@@ -117,7 +116,7 @@ function printItems(items: CatalogProduct[], label = false) {
     return;
   }
   const doc = page.document;
-  doc.title = label ? "Product label" : "Inventory report";
+  doc.title = label ? "Product Label" : "Inventory Report";
   const line = (s: string) => {
     const el = doc.createElement("div");
     el.textContent = s;
@@ -127,7 +126,7 @@ function printItems(items: CatalogProduct[], label = false) {
     "font:14px 'Lato Condensed', Lato, sans-serif;line-height:1.6";
   if (!label) line("Inventory · " + new Date().toLocaleString());
   for (const p of items) {
-    line(p.name + " · " + (p.profile?.sku || ""));
+    line(p.name + (p.profile?.sku ? " · " + p.profile.sku : ""));
     if (label) {
       const canvas = doc.createElement("canvas");
       JsBarcode(canvas, p.profile!.barcode!, {
@@ -160,16 +159,16 @@ function printItems(items: CatalogProduct[], label = false) {
 function Valuation({ items }: { items: CatalogProduct[] }) {
   const unknown = items.filter((p) => p.stock && !hasCost(p)).length;
   return (
-    <section className="my-3 rounded-xl bg-slate-900 p-3 text-xs text-white">
+    <section className="my-3 bg-slate-900 p-3 text-xs text-white">
       <div className="grid grid-cols-2 gap-2">
         <div>
-          Purchase value
+          Purchase Value
           <strong className="block break-all text-base">
             {formatPHP(items.reduce((a, p) => a + purchase(p), 0))}
           </strong>
         </div>
         <div>
-          Retail value
+          Retail Value
           <strong className="block break-all text-base">
             {formatPHP(items.reduce((a, p) => a + retail(p), 0))}
           </strong>
@@ -177,20 +176,20 @@ function Valuation({ items }: { items: CatalogProduct[] }) {
       </div>
       <div className="mt-2 flex items-center justify-between border-t border-slate-600 pt-2">
         <span>
-          {items.reduce((a, p) => a + Number(p.stock), 0)} units ·{" "}
-          {items.length} products
+          {items.reduce((a, p) => a + Number(p.stock), 0)} {items.reduce((a, p) => a + Number(p.stock), 0) === 1 ? "unit" : "units"} ·{" "}
+          {items.length} {items.length === 1 ? "product" : "products"}
           {unknown > 0 && (
             <small className="block text-amber-200">
-              {unknown} missing costs excluded from purchase value
+              {unknown} {unknown === 1 ? "product excluded" : "products excluded"} from purchase value due to missing costs.
             </small>
           )}
         </span>
         <button
           disabled={!items.length}
           onClick={() => printItems(items)}
-          className="rounded border border-slate-500 px-3 py-2"
+          className="border border-slate-500 px-3 py-2"
         >
-          Print report
+          Print Report
         </button>
       </div>
     </section>
@@ -270,7 +269,7 @@ function QuickProduct({
     }
   };
   return (
-    <div className="mt-2 space-y-2 text-xs">
+    <div className="mt-2 space-y-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-1 text-slate-600">
         <span>
           {profile.sku || p.category || "General"} · {profile.unit || "pc"}
@@ -286,7 +285,7 @@ function QuickProduct({
             disabled={busy}
             aria-pressed={mode === key}
             className={
-              "min-h-10 rounded-md font-bold " +
+              "min-h-10 font-bold " +
               (key === mode
                 ? "bg-teal-800 text-white"
                 : "bg-slate-100 text-slate-800")
@@ -303,7 +302,7 @@ function QuickProduct({
         ))}
       </div>
       {mode && mode !== "History" && (
-        <div className="space-y-2 rounded-lg bg-slate-50 p-2">
+        <div className="space-y-2 bg-slate-50 p-2">
           {productVariants(p).length > 0 && (
             <label className="serverless-field">
               Variant
@@ -323,7 +322,7 @@ function QuickProduct({
             </label>
           )}
           <label className="serverless-field">
-            {price ? "Selling price (PHP)" : mode + " quantity"} ·{" "}
+            {price ? "Selling Price (PHP)" : mode === "Set" ? "New Stock Level" : mode === "Receive" ? "Quantity Received" : "Quantity Deducted"} ·{" "}
             {price ? formatPHP(v.price) : v.stock}
             {!invalid && " → " + (price ? formatPHP(next) : next)}
             <input
@@ -337,9 +336,9 @@ function QuickProduct({
           {price && profile.special != null && (
             <p>Saving replaces the current special and regular prices.</p>
           )}
-          {next < 0 && <p role="alert">Insufficient stock</p>}
+          {next < 0 && <p role="alert">Insufficient Stock</p>}
           <label className="serverless-field">
-            Reason (optional)
+            Reason (Optional)
             <input
               maxLength={120}
               value={note}
@@ -351,7 +350,7 @@ function QuickProduct({
             disabled={busy || invalid}
             onClick={commit}
           >
-            Save {price ? "price" : "stock"}
+            Save {price ? "Price" : "Stock"}
           </button>
         </div>
       )}
@@ -365,6 +364,10 @@ function QuickProduct({
               return;
             }
             setMode("History");
+            if (p.revision === 0) {
+              setHistory([]);
+              return;
+            }
             setHistory(null);
             try {
               setHistory(
@@ -385,16 +388,16 @@ function QuickProduct({
           Duplicate
         </button>
         {profile.barcode && (
-          <button onClick={() => printItems([p], true)}>Print label</button>
+          <button onClick={() => printItems([p], true)}>Print Label</button>
         )}
       </div>
       {mode === "History" && (
         <section>
-          <strong>Latest staff edits</strong>
+          <strong>Recent Staff Changes</strong>
           {!history && !error
             ? " Loading…"
             : history?.length === 0
-              ? " No edits yet"
+              ? " No edits yet."
               : history?.map((h) => (
                   <p className="border-t py-2" key={h.seq}>
                     {h.operation} · {h.staff} ·{" "}
@@ -460,6 +463,11 @@ export default function TelegramServerlessCatalogPanel({
     [groups, setGroups] = useState(""),
     [category, setCategory] = useState("");
   const [original, setOriginal] = useState<CatalogProduct>();
+
+  const [expanded, expand] = useState("");
+  const [tools, showTools] = useState("");
+  const [section, selectSection] = useState("Details");
+  useEffect(() => { expand(""); }, [category, inventorySearch, inventoryFilter]);
   const split = (s: string) =>
     Array.from(
       new Set(
@@ -480,10 +488,10 @@ export default function TelegramServerlessCatalogPanel({
         30_000,
       );
       if (!Array.isArray(rows))
-        throw new Error("The Serverless product list response was invalid.");
+        throw new Error("The product list could not be read.");
       setProducts(rows);
     } catch (err: any) {
-      setError(err?.message || "Could not load Serverless products.");
+      setError(err?.message || "Could not load products.");
     } finally {
       setLoading(false);
     }
@@ -546,6 +554,7 @@ export default function TelegramServerlessCatalogPanel({
     setVariants([]);
     setError("");
     setNotice("");
+    selectSection("Details");
     setProfile({});
     setOriginal(undefined);
     setTags("");
@@ -567,6 +576,7 @@ export default function TelegramServerlessCatalogPanel({
 
   const editProduct = (product: CatalogProduct) => {
     setEditingId(product.id);
+    selectSection("Details");
     setOriginal(product);
     setProfile(product.profile || {});
     setTags((product.tags || []).join(", "));
@@ -729,13 +739,13 @@ export default function TelegramServerlessCatalogPanel({
         product?: CatalogProduct;
       }>("manageProducts", payload, 30_000);
       if (!result?.success || (!editingId && !result.product?.id))
-        throw new Error("The Serverless product save was not confirmed.");
+        throw new Error("We could not confirm that the product was saved.");
       setNotice(editingId ? "Product updated." : "Product created.");
       announceCatalogUpdate();
       resetForm();
       await loadProducts();
     } catch (err: any) {
-      setError(err?.message || "Could not save the Serverless product.");
+      setError(err?.message || "Could not save the product.");
     } finally {
       setSaving(false);
     }
@@ -832,7 +842,7 @@ export default function TelegramServerlessCatalogPanel({
   });
 
   const deleteProduct = async (product: CatalogProduct) => {
-    if (!window.confirm(`Delete ${product.name} from the Serverless catalog?`))
+    if (!window.confirm(`Delete ${product.name} from the catalog?`))
       return;
     setSaving(true);
     setError("");
@@ -909,8 +919,8 @@ export default function TelegramServerlessCatalogPanel({
 
   return (
     <main
-      className="serverless-admin-panel"
-      aria-label={`Telegram Serverless ${inventoryMode ? "inventory" : "product"} management`}
+      className="serverless-admin-panel product-manager"
+      aria-label={`PRIME ${inventoryMode ? "inventory" : "product"} management`}
     >
       <header className="serverless-panel-header">
         <button
@@ -923,10 +933,6 @@ export default function TelegramServerlessCatalogPanel({
         </button>
         <div className="serverless-panel-header__copy">
           <h1>{inventoryMode ? "Inventory" : "Products"}</h1>
-          <p>
-            <ShieldCheck className="mr-1 inline h-3 w-3 text-emerald-700" />
-            Verified Telegram staff
-          </p>
         </div>
         {
           <button
@@ -974,16 +980,15 @@ export default function TelegramServerlessCatalogPanel({
 
       {authorized && (
         <>
-          <Valuation items={visibleProducts} />
           <div className="flex items-end gap-2">
             <label className="serverless-field flex-1">
-              Find products
+              <span className="sr-only">Find Products</span>
               <input
                 type="search"
                 list="catalog-suggestions"
                 value={inventorySearch}
                 onChange={(e) => setInventorySearch(e.target.value)}
-                placeholder="Name, SKU, barcode or tag"
+                placeholder="Search Products"
               />
             </label>
             <datalist id="catalog-suggestions">
@@ -992,7 +997,11 @@ export default function TelegramServerlessCatalogPanel({
               ))}
             </datalist>
             <Scan onRead={setInventorySearch} />
+            <button className="serverless-action" aria-expanded={tools==="Filters"} onClick={()=>showTools(tools==="Filters"?"":"Filters")}>
+              Filters{category || inventoryFilter !== "all" ? " (On)" : ""}
+            </button>
           </div>
+          <div hidden={tools!=="Filters"}>
           <div className="my-2 grid grid-cols-2 gap-2">
             <label className="serverless-field">
               Category
@@ -1000,7 +1009,7 @@ export default function TelegramServerlessCatalogPanel({
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >
-                <option value="">All categories</option>
+                <option value="">All Categories</option>
                 {Array.from(new Set(products.flatMap(categories)))
                   .sort()
                   .map((c) => (
@@ -1022,6 +1031,7 @@ export default function TelegramServerlessCatalogPanel({
               </select>
             </label>
           </div>
+          </div>
           {!visibleProducts.length && products.length > 0 && (
             <button
               className="serverless-action"
@@ -1031,24 +1041,27 @@ export default function TelegramServerlessCatalogPanel({
                 setInventoryFilter("all");
               }}
             >
-              No matches · Clear filters
+              No Matches · Clear Filters
             </button>
           )}{" "}
+          <div className="product-tools flex items-center justify-between text-slate-600">
+            <span>{visibleProducts.length} {inventoryMode ? (visibleProducts.length === 1 ? "Stock Record" : "Stock Records") : (visibleProducts.length === 1 ? "Product" : "Products")} {loading?"…":""}</span>
+            <div className="flex gap-4">
+              {["Report","Spreadsheet"].map(key=><button className="min-h-10 text-teal-800" key={key}
+                aria-expanded={tools===key} onClick={()=>showTools(tools===key?"":key)}>{key}</button>)}
+            </div>
+          </div>
+          {tools==="Report" && <Valuation items={visibleProducts} />}
+          <div hidden={tools!=="Spreadsheet"}>
           <ProductSpreadsheetPanel
             disabled={loading || saving}
             onBusyChange={setSaving}
             onApplied={loadProducts}
           />
-          <div className="serverless-panel-toolbar">
-            <strong className="min-w-0 flex-1 text-xs uppercase">
-              {inventoryMode ? "Stock Records" : "Saved Products"} ·{" "}
-              {visibleProducts.length}
-            </strong>
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
           </div>
           {products.length === 0 ? (
             <p className="border bg-white p-4 text-center text-xs text-slate-600">
-              No products have been added to the Serverless catalog.
+              No products yet. Select Add to create one.
             </p>
           ) : (
             <div className="serverless-record-list">
@@ -1062,29 +1075,33 @@ export default function TelegramServerlessCatalogPanel({
                 return (
                   <article key={product.id} className="serverless-record">
                     <div className="serverless-record__summary">
+                      <button className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                        aria-expanded={expanded===product.id} aria-label={"Manage "+product.name}
+                        disabled={saving} onClick={()=>expand(expanded===product.id?"":product.id)}>
                       <ProductImagePreview
                         reference={product.imageUrl || ""}
                         alt={product.name}
                       />
-                      <div className="serverless-record__copy">
+                      <span className="serverless-record__copy">
                         <strong>{product.name}</strong>
                         <small>
-                          {product.category || "General"} ·{" "}
+                          {!active?"Hidden · ":""}{itemVariants.length ? "From " : ""}
                           {formatPHP(Number(product.price) || 0)} ·{" "}
-                          {Number(product.stock) || 0} stock ·{" "}
+                          Stock {Number(product.stock) || 0}
                           {units(product).some((v) => +v.stock === 0)
-                            ? "Sold out" +
-                              (itemVariants.length ? " option" : "")
+                            ? (itemVariants.length ? " · Variant Out of Stock" : " · Out of Stock")
                             : product.profile?.alerts === false
-                              ? "Alerts off"
+                          ? ""
                               : units(product).some(
                                     (v) => +v.stock <= threshold,
                                   )
-                                ? "Low stock"
-                                : "In stock"}
+                          ? " · Low Stock"
+                          : ""}
                           {product.profile?.special != null ? " · Special" : ""}
                         </small>
-                      </div>
+                      </span>
+                      <ChevronDown className={"h-4 w-4 shrink-0 "+(expanded===product.id?"rotate-180":"")}/>
+                      </button>
                       {
                         <div className="serverless-record__actions">
                           <button
@@ -1096,22 +1113,14 @@ export default function TelegramServerlessCatalogPanel({
                           >
                             <Edit2 className="h-4 w-4" />
                           </button>
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => void deleteProduct(product)}
-                            className="serverless-action serverless-action--danger"
-                            aria-label={`Delete ${product.name}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+
                         </div>
                       }
                     </div>
-                    <div className="serverless-record__summary border-t border-slate-100">
+                    {expanded===product.id && <div className="mt-2 border-t border-slate-100">
                       <label className="serverless-switch flex-1">
                         <span>
-                          {active ? "Visible in shop" : "Hidden from shop"}
+                          {active ? "Visible in Shop" : "Hidden from Shop"}
                         </span>
                         <input
                           type="checkbox"
@@ -1131,12 +1140,11 @@ export default function TelegramServerlessCatalogPanel({
                             )
                           }
                         />
-                        <span className="serverless-switch__track" />
                       </label>
                       {itemVariants.length > 0 && (
                         <details className="serverless-disclosure flex-1">
                           <summary className="flex items-center justify-between">
-                            {itemVariants.length} Variants{" "}
+                            {itemVariants.length} {itemVariants.length === 1 ? "Variant" : "Variants"}{" "}
                             <ChevronDown className="h-4 w-4" />
                           </summary>
                           <div className="serverless-disclosure__body space-y-1">
@@ -1154,14 +1162,13 @@ export default function TelegramServerlessCatalogPanel({
                                 <span className="min-w-0 flex-1 break-words text-[11px]">
                                   {variant.name || `Variant ${index + 1}`} ·{" "}
                                   {formatPHP(Number(variant.price) || 0)} ·{" "}
-                                  {Number(variant.stock) || 0} Stock
+                                  Stock {Number(variant.stock) || 0}
                                 </span>
                               </div>
                             ))}
                           </div>
                         </details>
                       )}
-                    </div>
                     <QuickProduct
                       key={JSON.stringify([
                         product.revision,
@@ -1191,6 +1198,18 @@ export default function TelegramServerlessCatalogPanel({
                         setOriginal(undefined);
                       }}
                     />
+                      <div className="mt-3 flex justify-end border-t pt-2">
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => void deleteProduct(product)}
+                            className="serverless-action serverless-action--danger"
+                            aria-label={`Delete ${product.name}`}
+                          >
+                            <Trash2 className="h-4 w-4" /> Delete
+                          </button>
+                      </div>
+                    </div>}
                   </article>
                 );
               })}
@@ -1241,6 +1260,12 @@ export default function TelegramServerlessCatalogPanel({
                     {error}
                   </p>
                 )}
+                <div className="grid grid-cols-3 border-b text-sm" role="group" aria-label="Product sections">
+                  {["Details","Pricing","Variants"].map(key=><button key={key} type="button"
+                    className={"min-h-11 border-b-2 "+(key===section?"border-teal-700 text-teal-800":"border-transparent text-slate-500")}
+                    aria-pressed={section===key} onClick={()=>selectSection(key)}>{key}{key==="Variants"&&variants.length?" ("+variants.length+")":""}</button>)}
+                </div>
+                <div hidden={section!=="Details"} onInvalidCapture={()=>selectSection("Details")}>
                 <div className="serverless-fields">
                   <label className="serverless-field">
                     Product Name
@@ -1262,9 +1287,12 @@ export default function TelegramServerlessCatalogPanel({
                       }
                     />
                   </label>
+                </div></div>
+                <div hidden={section!=="Pricing"} onInvalidCapture={()=>selectSection("Pricing")}>
+                <div className="serverless-fields">
                   {!variants.length && (
                     <label className="serverless-field">
-                      Regular price (PHP)
+                      Regular Price (PHP)
                       <input
                         required
                         type="number"
@@ -1319,11 +1347,10 @@ export default function TelegramServerlessCatalogPanel({
                     />
                   </label>
                 </div>
-                <section className="space-y-2 rounded-lg border bg-white p-3">
-                  <h3 style={{fontFamily:"Roboto Condensed, sans-serif",fontWeight:400}} className="text-base">Pricing & inventory</h3>
+                <section className="space-y-2 border-t bg-white pt-2">
                   <div className="grid grid-cols-2 gap-2">
                     <label className="serverless-field">
-                      Unit cost (PHP)
+                      Unit Cost (PHP)
                       <input
                         type="number"
                         step="0.01"
@@ -1335,7 +1362,7 @@ export default function TelegramServerlessCatalogPanel({
                       />
                     </label>
                     <label className="serverless-field">
-                      Selling unit
+                      Selling Unit
                       <input
                         maxLength={24}
                         placeholder="pc"
@@ -1347,7 +1374,7 @@ export default function TelegramServerlessCatalogPanel({
                     </label>
                     {!variants.length && (
                       <label className="serverless-field">
-                        Special price (PHP)
+                        Special Price (PHP)
                         <input
                           placeholder="Optional"
                           type="number"
@@ -1363,13 +1390,12 @@ export default function TelegramServerlessCatalogPanel({
                   </div>
                   {variants.length > 0 && (
                     <p className="text-xs">
-                      One unit cost applies across variants. Set selling prices
-                      and stock below.
+                      Unit cost applies to all variants. Edit prices and stock in the Variants tab.
                     </p>
                   )}
                   {profile.cost != null && profile.cost !== "" && (
-                    <p className="rounded bg-teal-50 p-2 text-xs text-teal-900">
-                      Gross profit per unit {variants.length ? "from " : ""}
+                    <p className="bg-teal-50 p-2 text-xs text-teal-900">
+                      Gross Profit per Unit {variants.length ? "from " : ""}
                       {formatPHP(
                         (variants.length
                           ? Math.min(...variants.map((v) => Number(v.price)))
@@ -1382,6 +1408,7 @@ export default function TelegramServerlessCatalogPanel({
                     </p>
                   )}
                   <label className="serverless-switch">
+                    <span>Monitor Low Stock</span>
                     <input
                       type="checkbox"
                       checked={profile.alerts !== false}
@@ -1389,11 +1416,12 @@ export default function TelegramServerlessCatalogPanel({
                         setProfile({ ...profile, alerts: e.target.checked })
                       }
                     />
-                    Monitor low stock
                   </label>
                 </section>
-                <details className="serverless-disclosure" open>
-                  <summary>Identification & organization</summary>
+                </div>
+                <div hidden={section!=="Details"} onInvalidCapture={()=>selectSection("Details")}>
+                <details className="serverless-disclosure">
+                  <summary>Product Codes and Tags</summary>
                   <div className="serverless-disclosure__body space-y-2">
                     <label className="serverless-field">
                       SKU
@@ -1435,7 +1463,7 @@ export default function TelegramServerlessCatalogPanel({
                       </button>
                     </div>
                     <label className="serverless-field">
-                      Additional admin categories
+                      Additional Categories
                       <input
                         placeholder="Separate with commas"
                         value={groups}
@@ -1452,7 +1480,7 @@ export default function TelegramServerlessCatalogPanel({
                     </label>
                   </div>
                 </details>
-                <details className="serverless-disclosure" open>
+                <details className="serverless-disclosure">
                   <summary>Product Photo</summary>
                   <label className="serverless-action">
                     Camera
@@ -1466,7 +1494,7 @@ export default function TelegramServerlessCatalogPanel({
                       }
                     />
                   </label>
-                  <div className="serverless-disclosure__body flex items-center gap-2">
+                  <div className="serverless-disclosure__body flex flex-wrap items-center gap-2">
                     <ProductImagePreview
                       reference={form.imageUrl}
                       alt="Product image preview"
@@ -1498,6 +1526,8 @@ export default function TelegramServerlessCatalogPanel({
                     />
                   </div>
                 </details>
+                </div>
+                <div hidden={section!=="Variants"} onInvalidCapture={()=>selectSection("Variants")}>
                 <PricingMatrixPanel
                   variants={variants}
                   disabled={saving || Boolean(uploadingTarget)}
@@ -1506,7 +1536,7 @@ export default function TelegramServerlessCatalogPanel({
                 />
                 <div className="serverless-disclosure">
                   <div className="flex items-center gap-2 p-2">
-                    <strong className="min-w-0 flex-1 text-[11px] uppercase">
+                    <strong className="min-w-0 flex-1 text-sm">
                       Variants · {variants.length}
                     </strong>
                     <button
@@ -1540,7 +1570,7 @@ export default function TelegramServerlessCatalogPanel({
                       <details
                         key={variant.id || index}
                         className="serverless-disclosure"
-                        open
+                        open={!original || !productVariants(original).some((item) => item.id === variant.id)}
                       >
                         <summary className="flex items-center justify-between">
                           {variant.name || `Variant ${index + 1}`}
@@ -1580,7 +1610,7 @@ export default function TelegramServerlessCatalogPanel({
                               >
                                 <option value="NONE">None</option>
                                 <option value="NEW">New</option>
-                                <option value="LOW STOCKS">Low Stocks</option>
+                                <option value="LOW STOCKS">Low Stock</option>
                                 <option value="UNAVAILABLE">Unavailable</option>
                                 <option value="BEST SELLER">Best Seller</option>
                                 <option value="SALE">Sale</option>
@@ -1629,7 +1659,7 @@ export default function TelegramServerlessCatalogPanel({
                               />
                             </label>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="grid grid-cols-2 items-center gap-2">
                             <ProductImagePreview
                               reference={
                                 variant.imageUrl || variant.image_url || ""
@@ -1637,7 +1667,7 @@ export default function TelegramServerlessCatalogPanel({
                               alt={`${variant.name || "Variant"} image preview`}
                               large
                             />
-                            <label className="serverless-action flex-1 cursor-pointer justify-center">
+                            <label className="serverless-action min-w-0 cursor-pointer justify-center">
                               {uploadingTarget === `draft:variant:${index}`
                                 ? "Uploading…"
                                 : variant.imageUrl || variant.image_url
@@ -1682,6 +1712,8 @@ export default function TelegramServerlessCatalogPanel({
                     ))}
                   </div>
                 </div>
+                </div>
+                <div hidden={section!=="Details"}>
                 <details className="serverless-disclosure">
                   <summary>Description</summary>
                   <div className="serverless-disclosure__body">
@@ -1697,6 +1729,7 @@ export default function TelegramServerlessCatalogPanel({
                     </label>
                   </div>
                 </details>
+                </div>
                 <div className="serverless-fields">
                   <label className="serverless-switch">
                     <span>Visible in Shop</span>
@@ -1707,7 +1740,6 @@ export default function TelegramServerlessCatalogPanel({
                         setForm({ ...form, isActive: e.target.checked })
                       }
                     />
-                    <span className="serverless-switch__track" />
                   </label>
                   <label className="serverless-switch">
                     <span>Featured Product</span>
@@ -1718,7 +1750,6 @@ export default function TelegramServerlessCatalogPanel({
                         setForm({ ...form, isFeatured: e.target.checked })
                       }
                     />
-                    <span className="serverless-switch__track" />
                   </label>
                 </div>
               </div>
