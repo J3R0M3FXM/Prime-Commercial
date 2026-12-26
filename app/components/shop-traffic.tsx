@@ -41,7 +41,7 @@ export function TrafficPreference(){
   const [value,setValue]=useState(area);
   return <details className="my-3 border-y py-2 text-xs text-slate-700">
     <summary className="cursor-pointer py-2">Promotion Area and Analytics</summary>
-    <p>We count shop activity and Telegram interface languages to plan promotions. We estimate country from your time zone when available. You can choose a broad area or disable these counts. No GPS location or search text is collected for these reports.</p>
+    <p>Staff can see your Telegram name, account ID, actions and visit times for up to 30 days. Language and area are reported separately as totals. We estimate country from your time zone when available. You can choose a broad area or disable these counts. No GPS location or search text is collected for these reports.</p>
     <label className="serverless-field mt-2">Promotion Area
       <select value={value} onChange={e=>{
         const next=e.target.value;

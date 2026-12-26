@@ -224,9 +224,15 @@ export default function ProductModal({ product, onClose }: { product: any, onClo
             <section className="border-y py-2 text-xs">
               <h3 className="font-heading font-normal">Buy More, Save More</h3>
               <p>{offer.scope==="product"?"Combine options of this product.":"Quantities apply to this option."}</p>
-              {offer.tiers.map((t:any)=><div className="flex justify-between" key={t.min}>
-                <span>{t.min}+ units</span><span>{formatPHP(volumePrice(basePrice,product.bundleConfig,t.min))} each</span>
-              </div>)}
+              {offer.tiers.map((t:any)=>{
+                const unit=volumePrice(basePrice,product.bundleConfig,t.min);
+                return <button type="button" key={t.min} disabled={t.min>Number(selectedVariant.stock)}
+                  className="flex min-h-11 w-full items-center justify-between border-b text-left disabled:opacity-50"
+                  onClick={()=>isInCart?updateQuantity(cartItemId!,t.min):setLocalQuantity(t.min)}>
+                  <span>{t.min} for {formatPHP(t.min*unit)}<small className="block">{formatPHP(unit)} each at {t.min}+ units</small></span>
+                  <span>{t.min>Number(selectedVariant.stock)?"Unavailable":"Select Bundle"}</span>
+                </button>;
+              })}
             </section>
           )}
           {selectedVariant && (

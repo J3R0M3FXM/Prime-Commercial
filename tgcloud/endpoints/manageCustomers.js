@@ -1,4 +1,4 @@
-import { trafficReport } from '../lib/visitor-traffic.js';
+import { trafficReport, visitorActivity } from '../lib/visitor-traffic.js';
 import { db, EndpointError } from 'sdk';
 import { desc, eq, or } from 'sdk/db';
 import { accountHistory, customers, orders, pointTransactions } from '../schema.js';
@@ -241,7 +241,15 @@ async function reverseIssuedCredit(input,admin) {
 export default async function (input = {}, ctx) {
   const admin = await requireAdmin(ctx);
   const action = String(input.action || 'list');
+  if(action==='recentSessions'){
+    return db.all(`SELECT id,tg_user_id AS tgUserId,tg_name AS tgName,tg_username AS tgUsername,
+      prime_member_id AS primeMemberId,total_orders AS totalOrders,lifetime_spent AS lifetimeSpent,
+      json_extract(fingerprints,'$[0].lastSeen') AS lastSession
+      FROM customers WHERE json_valid(fingerprints) AND json_extract(fingerprints,'$[0].lastSeen') IS NOT NULL
+      ORDER BY lastSession DESC LIMIT 500`);
+  }
   if(action==='traffic')return trafficReport(input.days);
+  if(action==='visitorActivity')return visitorActivity(input);
   if (action === 'reverseIssuedCredit') return reverseIssuedCredit(input,admin);
   if (action === 'addCompensation') return addCompensation(input, admin);
   if (action === 'posList') {

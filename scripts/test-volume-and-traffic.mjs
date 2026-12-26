@@ -31,7 +31,7 @@ offer.scope='option';
 assert.equal((await canonical(lines)).subtotal,300);
 assert.equal((await canonical([...lines,lines[0]])).subtotal,380);
 const sql=new DatabaseSync(':memory:');
-const traffic=load('tgcloud/lib/visitor-traffic.js','{recordTraffic,trafficReport}',{db:{
+const traffic=load('tgcloud/lib/visitor-traffic.js','{recordTraffic,trafficReport,visitorActivity}',{db:{
  get:(q,p)=>sql.prepare(q).get(p||{}),all:(q,p)=>sql.prepare(q).all(p||{}),run:(q,p)=>sql.prepare(q).run(p||{})
 }});
 const user={id:543210123,language_code:'en-US'};
@@ -48,3 +48,21 @@ assert(!JSON.stringify(sql.prepare('SELECT * FROM visitor_traffic_v1').all()).in
 sql.exec("UPDATE visitor_traffic_v1 SET day='2000-01-01'");
 assert.equal((await traffic.trafficReport(30)).interactions,0);
 console.log('PASS quantity breaks, mixed options, price validation, checkout repricing and aggregated traffic');
+sql.exec("CREATE TABLE customers(id TEXT,tg_user_id TEXT,tg_name TEXT,tg_username TEXT,prime_member_id TEXT); INSERT INTO customers VALUES('a','543210123','Customer','sample','P001')");
+const visitors=await traffic.visitorActivity({days:7});
+assert.equal(visitors.total,1);
+assert.equal(visitors.people[0].interactions,4);
+assert.equal(visitors.people[0].memberId,'P001');
+assert.equal((await traffic.visitorActivity({query:'@sample'})).total,1);
+assert.equal((await traffic.visitorActivity({query:'missing'})).total,0);
+const person=await traffic.visitorActivity({source:'Shopfront',actor:user.id});
+assert.equal(person.events.length,1);
+assert.equal(person.events[0].hits,2);
+assert.equal(person.events[0].event,'Shop Open');
+await traffic.recordTraffic('Bot','Start',{id:123456789,first_name:'Test'});
+assert.equal((await traffic.visitorActivity({source:'Bot'})).total,2);
+assert.equal((await traffic.visitorActivity({event:'Start'})).people[0].name,'Test');
+sql.exec("UPDATE visitor_activity_v2 SET day='2000-01-01'");
+await traffic.recordTraffic('Secretary','Message',{id:123456789,first_name:'Test'});
+assert.equal(sql.prepare("SELECT count(*) AS n FROM visitor_activity_v2").get().n,1);
+console.log('PASS identified visitors, membership, search, sources, expandable events and cleanup');

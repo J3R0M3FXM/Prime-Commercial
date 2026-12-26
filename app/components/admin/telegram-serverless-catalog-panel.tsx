@@ -468,6 +468,7 @@ export default function TelegramServerlessCatalogPanel({
 
   const [expanded, expand] = useState("");
   const [tools, showTools] = useState("");
+  const [bundleMode,setBundleMode]=useState(false);
   const [section, selectSection] = useState("Details");
   useEffect(() => { expand(""); }, [category, inventorySearch, inventoryFilter]);
   const split = (s: string) =>
@@ -723,7 +724,7 @@ export default function TelegramServerlessCatalogPanel({
         },
       };
 
-      validateVolume(draftBundleConfig,variants.length?variants.map(v=>Number(v.price)):[Number(profile.special==null||profile.special===""?price:profile.special)]);
+      try { validateVolume(draftBundleConfig,variants.length?variants.map(v=>Number(v.price)):[Number(profile.special==null||profile.special===""?price:profile.special)]); } catch(e){selectSection("Bundles");throw e;}
       const payload = {
         action: "saveCatalog",
         values,
@@ -1047,6 +1048,11 @@ export default function TelegramServerlessCatalogPanel({
               No Matches · Clear Filters
             </button>
           )}{" "}
+          <button type="button" className="flex min-h-11 w-full items-center justify-between border-b text-left text-sm font-semibold text-blue-800"
+            aria-pressed={bundleMode} onClick={()=>{setBundleMode(!bundleMode);expand("");showTools("");}}>
+            {bundleMode?"← All Products":"Bundles · Buy More, Save More"}<span aria-hidden="true">{bundleMode?"":"›"}</span>
+          </button>
+          {bundleMode&&<p className="py-2 text-xs">Select a product to set bundle quantities and prices. Combine options of one product or price each option separately.</p>}
           <div className="product-tools flex items-center justify-between text-slate-600">
             <span>{!products.length && (error || loading) ? "—" : visibleProducts.length} {inventoryMode ? (visibleProducts.length === 1 ? "Stock Record" : "Stock Records") : (visibleProducts.length === 1 ? "Product" : "Products")} {loading?"…":""}</span>
             <div className="flex gap-4">
@@ -1079,8 +1085,8 @@ export default function TelegramServerlessCatalogPanel({
                   <article key={product.id} className="serverless-record">
                     <div className="serverless-record__summary">
                       <button className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                        aria-expanded={expanded===product.id} aria-label={"Manage "+product.name}
-                        disabled={saving} onClick={()=>expand(expanded===product.id?"":product.id)}>
+                        aria-expanded={bundleMode?undefined:expanded===product.id} aria-label={(bundleMode?"Manage Bundles for ":"Manage ")+product.name}
+                        disabled={saving} onClick={()=>{if(bundleMode){editProduct(product);selectSection("Bundles");}else expand(expanded===product.id?"":product.id)}}>
                       <ProductImagePreview
                         reference={product.imageUrl || ""}
                         alt={product.name}
@@ -1101,7 +1107,7 @@ export default function TelegramServerlessCatalogPanel({
                           ? " · Low Stock"
                           : ""}
                           {product.profile?.special != null ? " · Special" : ""}
-                          {product.bundleConfig?.volumePricing && " · Buy More, Save More"}
+                          {bundleMode ? (product.bundleConfig?.volumePricing?.tiers?.length ? " · "+product.bundleConfig.volumePricing.tiers.length+" Pricing Levels" : " · Set Up") : product.bundleConfig?.volumePricing && " · Buy More, Save More"}
                         </small>
                       </span>
                       <ChevronDown className={"h-4 w-4 shrink-0 "+(expanded===product.id?"rotate-180":"")}/>
@@ -1111,7 +1117,7 @@ export default function TelegramServerlessCatalogPanel({
                           <button
                             type="button"
                             disabled={saving}
-                            onClick={() => editProduct(product)}
+                            onClick={() => {editProduct(product);if(bundleMode)selectSection("Bundles");}}
                             className="serverless-action"
                             aria-label={`Edit ${product.name}`}
                           >
@@ -1264,8 +1270,8 @@ export default function TelegramServerlessCatalogPanel({
                     {error}
                   </p>
                 )}
-                <div className="grid grid-cols-3 border-b text-sm" role="group" aria-label="Product sections">
-                  {["Details","Pricing","Options"].map(key=><button key={key} type="button"
+                <div className="grid grid-cols-4 border-b text-xs" role="group" aria-label="Product sections">
+                  {["Details","Pricing","Options","Bundles"].map(key=><button key={key} type="button"
                     className={"min-h-11 border-b-2 "+(key===section?"border-teal-700 text-teal-800":"border-transparent text-slate-500")}
                     aria-pressed={section===key} onClick={()=>selectSection(key)}>{key}{key==="Options"&&variants.length?" ("+variants.length+")":""}</button>)}
                 </div>
@@ -1422,6 +1428,9 @@ export default function TelegramServerlessCatalogPanel({
                     />
                   </label>
                 </section>
+                  <button className="serverless-action w-full" type="button" onClick={()=>selectSection("Bundles")}>Bundles · Buy More, Save More</button>
+                </div>
+                <div hidden={section!=="Bundles"} onInvalidCapture={()=>selectSection("Bundles")}>
                 <VolumeEditor bundle={draftBundleConfig} update={setDraftBundleConfig}
                   prices={variants.length ? variants.map(v=>Number(v.price)) : [Number(profile.special==null||profile.special==="" ? form.price : profile.special)]}/>
                 </div>

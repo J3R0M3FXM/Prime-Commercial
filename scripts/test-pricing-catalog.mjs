@@ -12,8 +12,9 @@ assert.equal(field('0.10 reference price').closest('[hidden]')!==null,true);
 await act(async()=>button('Options (1)').click());
 assert.equal(field('0.10 reference price').closest('[hidden]'),null);
 await change('0.10 reference price','100');await change('1.00 reference price','500');await change('Pricing unit','ml');await act(async()=>button('Generate Preview').click());await change('Option for 0.20 ml','variant:0');await change('Option for 0.30 ml','new');await act(async()=>field('Confirm new options').click());await act(async()=>button('Apply and Save Prices').click());assert.equal(calls.filter(c=>c.input.action==='saveCatalog').length,0,'Matrix saves must not overwrite the general product draft');assert.equal(calls.filter(c=>c.input.action==='updateVariantPrices').length,1,'Apply saves selected prices immediately');assert.equal(product.bundleConfig.variants[0].price,calls.find(c=>c.input.action==='updateVariantPrices').input.variantPrices[0].price);assert.match(document.body.textContent,/Prices saved and verified/);assert.deepEqual(product.bundleConfig.customSetting,{keep:true});assert.equal(product.stock,7);assert.equal(product.bundleConfig.variants[0].imageUrl,'tgmedia:original');
-await act(async()=>button('Pricing').click());
+await act(async()=>button('Bundles').click());
 const offerField=text=>[...document.querySelectorAll('label')].find(n=>n.textContent.startsWith(text)).querySelector('input');
+assert.equal(offerField('Buy More, Save More').closest('[hidden]'),null);
 await act(async()=>offerField('Buy More, Save More').click());
 assert.equal(offerField('Minimum Quantity').value,'2');
 await act(async()=>{

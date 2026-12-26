@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {pathToFileURL} from 'node:url';import {build} from 'rolldown';import {JSDOM} from 'jsdom';
+const require=createRequire(import.meta.url),dom=new JSDOM('<div id="root"></div>',{url:'https://example.test/admin'});for(const key of ['window','document','navigator','HTMLElement','Event','MouseEvent'])Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true});globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+const calls=[];
+globalThis.__catalog={session:async()=>({authenticated:true,isAdmin:true}),call:async(name,input)=>{
+  calls.push(input);
+  if(input.action==='traffic')return {interactions:3,totals:[{group:'sources',name:'Shopfront',count:3}]};
+  if(input.action==='recentSessions')return [{id:'c1',tgName:'Existing Member',primeMemberId:'P001',lastSession:'2026-12-26T00:00:00Z'}];
+  if(input.action==='visitorActivity'&&input.actor)return {events:[{day:'2026-12-26',source:'Shopfront',event:'Product View',hits:3,firstSeen:1700000000,lastSeen:1700000010}]};
+  if(input.action==='visitorActivity')return {total:1,people:[{actor:'55',customerId:'c1',name:'Sample User',memberId:'P001',sources:'Shopfront',interactions:3,firstSeen:1700000000,lastSeen:1700000010}]};
+  if(input.action==='detail')return {id:'c1',tgName:'Existing Member',primeMemberId:'P001'};
+  throw Error('Unexpected action');
+}};
+const output=await build({input:'app/components/admin/telegram-serverless-visitors-panel.tsx',write:false,platform:'node',tsconfig:false,resolve:{alias:{'@':process.cwd()}},transform:{jsx:{runtime:'automatic'}},onLog(level,log,handler){if(log.code!=='MODULE_LEVEL_DIRECTIVE')handler(level,log);},plugins:[{name:'catalog',resolveId(id){if(id==='react'||id.startsWith('react/')||id==='lucide-react')return {id:pathToFileURL(require.resolve(id)).href,external:true};if(id.includes('telegram-serverless-client'))return '\0rpc';if(id.includes('asset-library-panel')||id.includes('telegram-media-image')||id.includes('product-spreadsheet-panel'))return '\0empty';},load(id){if(id==='\0rpc')return 'export const callServerless=(n,i)=>globalThis.__catalog.call(n,i);export const getTelegramServerlessSession=()=>globalThis.__catalog.session();export const uploadProductImage=()=>{throw Error("Unexpected upload")};';if(id==='\0empty')return 'export default function Empty(){return null};export const AssetPickerButton=Empty;';}}],output:{format:'esm'}});
+const Panel=(await import('data:text/javascript;base64,'+Buffer.from(output.output[0].code).toString('base64'))).default;const {createElement,act}=await import('react'),{createRoot}=await import('react-dom/client');const root=createRoot(document.getElementById('root'));
+const settle=()=>act(async()=>new Promise(resolve=>setTimeout(resolve,30)));
+const click=text=>act(async()=>[...document.querySelectorAll('button')].find(n=>n.textContent.includes(text)).click());
+await act(async()=>root.render(createElement(Panel,{onBack(){}})));
+await settle();
+assert.match(document.body.textContent,/Existing Member/);
+await click('Shopfront');await settle();
+assert(calls.some(c=>c.source==='Shopfront'));
+await click('Sample User');await settle();
+assert.match(document.body.textContent,/Product View/);
+assert.match(document.body.textContent,/Telegram ID 55/);
+await click('View Customer and Orders');
+assert.match(document.body.textContent,/Member P001/);
+await act(async()=>root.unmount());
+console.log('PASS Visitors source selection, activity expansion and customer details');
