@@ -16,8 +16,17 @@ window.clearInterval=id=>refreshTimers.delete(id);
 let finishMutation;let mutationPending=false;
 let failList=false,failDetail=false;
 globalThis.__ordersBridge=async(name,input)=>{calls.push({name,input});if(name==='getPublicOrderQueue')return {};if(name==='manageSmsEvidence')return {receipt:null,result:{matched:false}};if(name!=='manageOrders')throw Error('Unexpected endpoint');if(input.action==='list'){if(failList)throw Error('Server Error');return {orders:summary};}if(input.action==='markPaid'){mutationPending=true;await new Promise(resolve=>{finishMutation=resolve;});return {};}if(input.action==='get'){if(failDetail)throw Error('Server Error');return {orders:[{...summary.find(row=>row.id===input.orderId),items:[{id:'coffee',name:'Coffee',quantity:1,price:100}],subtotal:100,chargesBreakdown:[{name:'Packing',computedAmount:5}],paymentMethodName:'Bank',paymentProofImage:'tgmedia:receipt',workflow:{stage:'Pending',actions:['review','modify','cancel'],receiptFailures:0,editState:'',refundedCredits:0}}]};}throw Error('A UI test must not perform an order mutation');};
-const built=await build({input:'app/components/admin/telegram-serverless-orders-panel.tsx',write:false,platform:'node',tsconfig:false,resolve:{alias:{'@':process.cwd()}},transform:{jsx:{runtime:'automatic'}},onLog(level,log,handler){if(log.code!=='MODULE_LEVEL_DIRECTIVE')handler(level,log);},plugins:[{name:'orders-test',resolveId(id){if(id==='lucide-react'||id==='react'||id.startsWith('react/'))return {id:pathToFileURL(require.resolve(id)).href,external:true};if(id.includes('telegram-serverless-client'))return '\0orders-bridge';},load(id){if(id==='\0orders-bridge')return 'export const callServerless=(name,input)=>globalThis.__ordersBridge(name,input);export const getTelegramServerlessSession=async()=>({authenticated:true,isAdmin:true});export const resolveTelegramMedia=(...args)=>globalThis.__loadReceipt(...args);';}}],output:{format:'esm'}});
-const Component=(await import('data:text/javascript;base64,'+Buffer.from(built.output[0].code).toString('base64'))).default;
+const built=await build({input:'app/components/admin/telegram-serverless-orders-panel.tsx',write:false,platform:'node',tsconfig:false,resolve:{alias:{'@':process.cwd()}},transform:{jsx:{runtime:'automatic'}},onLog(level,log,handler){if(log.code!=='MODULE_LEVEL_DIRECTIVE')handler(level,log);},plugins:[{name:'orders-test',resolveId(id){if(id.endsWith('.css'))return {id:'data:text/javascript,export default {}',external:true};if(id==='lucide-react'||id==='react'||id.startsWith('react/'))return {id:require.resolve(id),external:true};if(id.includes('telegram-serverless-client'))return '\0orders-bridge';},load(id){if(id==='\0orders-bridge')return 'export const callServerless=(name,input)=>globalThis.__ordersBridge(name,input);export const getTelegramServerlessSession=async()=>({authenticated:true,isAdmin:true});export const resolveTelegramMedia=(...args)=>globalThis.__loadReceipt(...args);';}}],output:{format:'esm'}});
+const fs = await import('node:fs');
+const temp = fs.mkdtempSync(process.cwd() + '/.orders-test-');
+let Component;
+try {
+  fs.writeFileSync(temp + '/panel.mjs', built.output[0].code);
+  Component = (await import(pathToFileURL(temp + '/panel.mjs').href)).default;
+} finally {
+  fs.rmSync(temp,{recursive:true,force:true});
+}
+window.HTMLDialogElement.prototype.showModal ??= function(){ this.open=true; };
 const {createElement,act}=await import('react'),{createRoot}=await import('react-dom/client');
 const style=document.createElement('style');style.textContent=readFileSync('app/admin/admin-portrait.css','utf8');document.head.append(style);
 let root=createRoot(document.getElementById('root'));
@@ -36,7 +45,9 @@ await act(async()=>document.querySelector('[aria-label="Open order SALE0"]').cli
 assert.equal(calls.find(call=>call.input.action==='get').input.orderId,'order-0');
 assert.equal(refreshTimers.size,0,'An open transaction cannot be interrupted by queue polling');
 assert.match(document.querySelector('[aria-label="Order summary"]').textContent,/Customer 0/);
-assert.match(document.querySelector('.om-ticket-total').textContent,/105/);
+assert.ok(document.querySelector('.od-docs'));
+assert.equal(document.querySelectorAll('.od-progress').length,1);
+assert.match(document.querySelector('.od-amount').textContent,/105/);
 assert.deepEqual([...document.querySelectorAll('[role="tab"]')].map(tab=>tab.textContent),['Items','Fulfillment','Snapshot','Flags']);
 assert.ok(document.querySelector('[aria-label="Order actions"]'));
 await act(async()=>button('Fulfillment').click());
@@ -63,7 +74,7 @@ await act(async()=>document.querySelector('[aria-label="Payment receipt viewer"]
 assert.ok(button('Retry Receipt'));await act(async()=>button('Retry Receipt').click());assert.equal(receiptLoads,3);
 await act(async()=>document.querySelector('[aria-label="Close receipt viewer"]').click());
 await act(async()=>button('Modify').click());
-const editor=[...document.querySelectorAll('details')].find(details=>details.querySelector('summary')?.textContent.includes('Change Order Items'));
+const editor=[...document.querySelectorAll('details')].find(details=>details.querySelector('summary')?.textContent.includes('Edit Items and Charges'));
 assert.equal(editor.open,true,'Modify reveals the order edit draft');
 await act(async()=>document.querySelector('[aria-label="Edit Coffee"]').click());assert.ok(document.querySelector('[aria-label="Close item editor"]'));
 await act(async()=>document.querySelector('[aria-label="Close item editor"]').click());
