@@ -4,7 +4,7 @@ android {
     namespace = "ph.primenetwork.prime"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "ph.primenetwork.prime"
+        applicationId "ph.primenetwork.prime.preview"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 34
@@ -17,6 +17,7 @@ android {
         }
     }
     buildTypes {
+        debug { debuggable false }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
