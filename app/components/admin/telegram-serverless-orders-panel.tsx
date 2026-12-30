@@ -1,5 +1,7 @@
 "use client";
 
+import "../../admin/order-details.css";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy, Clock3, Download, ExternalLink, Loader2, Minus, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { formatPHP, formatPHPWhole } from "@/lib/currency";
@@ -611,7 +613,7 @@ export default function TelegramServerlessOrdersPanel({
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div className="min-w-0">
-              <h1 className="font-heading font-normal text-base sm:text-lg truncate">Orders</h1>
+              <h1 className="font-heading font-normal text-base sm:text-lg truncate">{selectedId ? "Order Details" : "Orders"}</h1>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -652,15 +654,15 @@ export default function TelegramServerlessOrdersPanel({
               {slipOpen && slip && <DeliverySlipDialog slip={slip} onClose={() => setSlipOpen(false)}/>}
             </div>
             {selectedOrder.notes.startsWith('POS ·') && <section aria-label="Order invoice" className="om-invoice-actions-section border-b border-slate-200 py-2 space-y-2">
-              <div className="grid grid-cols-2 gap-2"><button type="button" className="serverless-action" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||['cancelled','expired','rejected'].includes(selectedOrder.status.toLowerCase())} onClick={()=>setInvoiceOrder({orderNumber:selectedOrder.orderNumber,paymentMethodId:selectedOrder.paymentMethodId})}>Invoice image</button>
-              {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<button type="button" className="serverless-action serverless-action--primary" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||invoiceExpired||selectedOrder.workflow?.editState==='pending'||selectedOrder.workflow?.cancellationRequested===true} onClick={()=>void runAction(selectedOrder,'confirmPosPayment')}>Confirm payment received</button>}</div>
-              {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<p className="text-xs font-mono">Due now: {formatPHP(selectedOrder.payableNow)} · {!invoiceExpired?`Payment deadline: ${displayDate(selectedOrder.paymentDeadlineAt)}`:'Expired or missing deadline — cancel this invoice before creating another.'}</p>}
+              <div className="grid grid-cols-2 gap-2"><button type="button" className="serverless-action" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||['cancelled','expired','rejected'].includes(selectedOrder.status.toLowerCase())} onClick={()=>setInvoiceOrder({orderNumber:selectedOrder.orderNumber,paymentMethodId:selectedOrder.paymentMethodId})}>Invoice Image</button>
+              {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<button type="button" className="serverless-action serverless-action--primary" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||invoiceExpired||selectedOrder.workflow?.editState==='pending'||selectedOrder.workflow?.cancellationRequested===true} onClick={()=>void runAction(selectedOrder,'confirmPosPayment')}>Confirm Payment Received</button>}</div>
+              {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<p className="text-xs font-mono">Due Now: {formatPHP(selectedOrder.payableNow)} · {!invoiceExpired?`Payment deadline: ${displayDate(selectedOrder.paymentDeadlineAt)}`:'Expired or missing deadline — cancel this invoice before creating another.'}</p>}
             </section>}
             {invoiceOrder&&<PosInvoiceDialog {...invoiceOrder} onClose={()=>setInvoiceOrder(null)}/>}
             <OrderWorkflowController key={selectedOrder.id} order={selectedOrder} busy={busyAction!=='' || detailLoading || Boolean(detailError)} receiptReady={!receiptLoading} onAction={(action,extra)=>runAction(selectedOrder,action,extra)} onModify={()=>{beginEdit(selectedOrder);setOrderDetailTab('items');}} onReceipt={()=>{void openReceipt();}}/>
             <nav className="prime-order-tabs" role="tablist" aria-label="Order details">
               {(["items", "fulfillment", "snapshot", "flags"] as const).map((tab) => <button key={tab} type="button" role="tab"
-                aria-selected={orderDetailTab === tab} onClick={() => setOrderDetailTab(tab)}>{tab[0].toUpperCase() + tab.slice(1)}</button>)}
+                aria-selected={orderDetailTab === tab} onClick={() => { setEditingItemIndex(null); setItemDraft(null); setOrderDetailTab(tab); }}>{tab[0].toUpperCase() + tab.slice(1)}</button>)}
             </nav>
             <section hidden={orderDetailTab !== "flags"}>
             {identifierMatches.map((match, index) => <div key={`${match.orderNumber}-${index}`} className="border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950">{match.signals.join(', ')} match · Order #{match.orderNumber}</div>)}
@@ -843,8 +845,11 @@ export default function TelegramServerlessOrdersPanel({
           </div>
         )}
 
-        {editing && editingItemIndex !== null && itemDraft && editItems[editingItemIndex] && <div className="serverless-item-edit-backdrop" role="presentation">
-          <section className="serverless-item-edit-sheet" role="dialog" aria-modal="true" aria-labelledby="serverless-item-edit-title">
+        {selectedOrder && orderDetailTab === "items" && editing && editingItemIndex !== null && itemDraft && editItems[editingItemIndex] && (
+          <dialog id="prime-item-dialog" className="serverless-item-edit-backdrop" aria-labelledby="serverless-item-edit-title"
+            ref={node => { if (node && !node.open) node.showModal(); }}
+            onCancel={() => { setEditingItemIndex(null); setItemDraft(null); }}>
+          <section className="serverless-item-edit-sheet">
             <header className="serverless-item-edit-sheet__header">
               <div className="min-w-0"><span>Order Item</span><h2 id="serverless-item-edit-title">Edit {editItems[editingItemIndex].name}</h2></div>
               <button type="button" onClick={() => { setEditingItemIndex(null); setItemDraft(null); }} aria-label="Close item editor"><X /></button>
@@ -877,7 +882,8 @@ export default function TelegramServerlessOrdersPanel({
             </div>
             <footer className="serverless-item-edit-sheet__footer"><button type="button" onClick={() => { setEditingItemIndex(null); setItemDraft(null); }}>Cancel</button><button type="button" onClick={saveItemDraft}>Update Item</button></footer>
           </section>
-        </div>}
+          </dialog>
+        )}
 
         {receiptOpen && <div className="serverless-receipt-modal" role="dialog" aria-modal="true" aria-label="Payment receipt viewer" onClick={() => setReceiptOpen(false)}>
           <div className="serverless-receipt-modal__panel" onClick={(event) => event.stopPropagation()}>
