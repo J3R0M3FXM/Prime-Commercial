@@ -4,7 +4,7 @@ import { formatPHP } from '@/lib/currency';
 
 export type OrderWorkflow={stage:string;actions?:string[];receiptFailures:number;replacementUploaded:boolean;canResubmit:boolean;resubmitExpiresAt:number|null;editState:string;editRequest?:any;cancellationRequested:boolean;refundedCredits:number;externalRefundState:string;externalRefundReference:string;refundMethod:string};
 type Props={order:{id:string;status:string;paymentStatus:string;payableNow:number;paymentProofImage:string;workflow?:OrderWorkflow};busy:boolean;receiptReady?:boolean;onAction:(action:string,extra?:Record<string,any>)=>Promise<boolean>;onModify:()=>void;onReceipt:()=>void};
-export default function OrderWorkflowController({order,busy,receiptReady=true,onAction,onModify,onReceipt}:Props) {
+export default function OrderWorkflowController({order,busy,onAction,onModify}:Props) {
   const [review,setReview]=useState(false),[cancelling,setCancelling]=useState(false),[overpayment,setOverpayment]=useState(false),[amount,setAmount]=useState(''),[reason,setReason]=useState(''),[tracking,setTracking]=useState(''),[verified,setVerified]=useState(false),[refundMethod,setRefundMethod]=useState('credits'),[reference,setReference]=useState('');
   const flow=order.workflow,actions=flow?.actions||[],stage=flow?.stage||order.status,paid=order.paymentStatus.toLowerCase()==='paid';
   const closed=['completed','delivered'].includes(String(order.status).toLowerCase());
@@ -21,12 +21,10 @@ export default function OrderWorkflowController({order,busy,receiptReady=true,on
       <button type="button" className={button+' prime-workflow-button--modify'} disabled={!available('modify')} onClick={onModify}>Modify</button>
       <button type="button" className={button+' prime-workflow-button--danger'} disabled={!available('cancel')} onClick={()=>setCancelling(value=>!value)}>Cancel</button>
     </div>}
-    {order.paymentProofImage&&<button type="button" className={button+' w-full'} disabled={!receiptReady} onClick={onReceipt}>View Receipt</button>}
     {stage==='Held'&&<div className="space-y-2"><button type="button" className={button+' prime-workflow-button--hold w-full'} disabled={!available('resubmit')||Boolean(flow.resubmitExpiresAt)} onClick={()=>void submit('resubmitOrder')}>Request Resubmit · One Hour</button><p className="text-xs text-slate-600">{flow.resubmitExpiresAt?`Receipt Deadline: ${new Date(flow.resubmitExpiresAt).toLocaleString('en-PH',{timeZone:'Asia/Manila'})}. Repeating The Request Does Not Extend It.`:'The one-hour deadline starts when staff requests Resubmit.'}</p></div>}
     {review&&actions.includes('review')&&<div className="space-y-2 border-t pt-2">
       <p className="text-xs">{order.payableNow <= 0 && !order.paymentProofImage ? 'Review the zero upfront balance.' : 'Verify the transaction with the provider before confirming.'}</p>
       {stage==='Held'?<p className="text-xs">Waiting For The Customer’s Replacement Receipt.</p>:<>
-      <p className="text-xs">Due now: {formatPHP(order.payableNow)}</p>
       {order.payableNow <= 0 && !order.paymentProofImage && <button className={button+' prime-workflow-button--success w-full'} type="button" onClick={()=>void submit('approveZeroDue')}>Approve Zero Due</button>}
       {order.paymentProofImage&&<div className="grid grid-cols-2 gap-2"><button className={button+' prime-workflow-button--success'} type="button" disabled={busy||overpayment} onClick={()=>void submit('markPaid',{confirmedAmount:order.payableNow,expectedPayableNow:order.payableNow,providerVerified:true})}>Confirm Payment</button><button className={button+' prime-workflow-button--danger'} type="button" disabled={busy} onClick={()=>void submit('failReceipt')}>Failed</button></div>}
       {order.paymentProofImage&&<button className={button+' prime-workflow-button--modify w-full'} type="button" disabled={busy} aria-expanded={overpayment} onClick={()=>{setOverpayment(value=>!value);setAmount('');}}>Overpayment</button>}

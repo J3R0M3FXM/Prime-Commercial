@@ -571,7 +571,7 @@ export default function TelegramServerlessOrdersPanel({
   const lifecycle = selectedOrder ? lifecycleInfo(selectedOrder) : null;
   const receiverName = String(selectedOrder?.deliveryAddress?.receiverName || selectedOrder?.customerName || "");
   const receiverPhone = String(selectedOrder?.deliveryAddress?.receiverPhone || selectedOrder?.customerPhone || "");
-  const deliveryNotes = String(selectedOrder?.deliveryAddress?.deliveryNotes || selectedOrder?.deliveryAddress?.notes || selectedOrder?.notes || "");
+  const deliveryNotes = String(selectedOrder?.deliveryAddress?.deliveryNotes || selectedOrder?.deliveryAddress?.notes || "");
   const copyField = (label: string, value: string, key: string) => <div className={`serverless-order-copy-field ${['delivery-address', 'delivery-notes'].includes(key) ? 'om-field-wide' : ''}`}><span>{label}</span>{value ? <div className="om-copy-line"><strong className="serverless-order-copy-value">{value}</strong><button type="button" className="om-copy-action" onClick={() => void copyValue(value, key)} aria-label={`Copy ${label}`} title={copiedKey === key ? "Copied" : "Copy"}>{copiedKey === key ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}</button></div> : <strong>—</strong>}</div>;
   const itemSubtotal = selectedOrder?.subtotal || selectedOrder?.items.reduce((sum, item) =>
     sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0) || 0;
@@ -643,23 +643,30 @@ export default function TelegramServerlessOrdersPanel({
             <section className="prime-order-summary om-ticket" aria-label="Order summary">
               <div className="om-ticket-heading"><div><small>Transaction</small><strong className="font-mono">#{selectedOrder.orderNumber || selectedOrder.id}</strong></div><span className="om-status" data-status={String(selectedOrder.workflow?.stage || selectedOrder.status).toLowerCase()}>{selectedOrder.workflow?.stage || selectedOrder.status}</span></div>
               <div className="om-ticket-customer"><h2>{selectedOrder.customerName || selectedOrder.telegramName || 'Customer'}</h2><small>{displayDate(selectedOrder.createdAt)}</small></div>
-              <div className="om-ticket-total"><span>Order Total</span><strong>{formatPHP(selectedOrder.totalAmount)}</strong></div>
-              <div className="om-payment-state"><span>{selectedOrder.paymentMethodName || 'Payment'}</span><strong>{selectedOrder.paymentStatus}</strong></div>
+              <div className="od-amount"><strong>{formatPHP(selectedOrder.totalAmount)}</strong><small>{selectedOrder.paymentMethodName || "Payment"} · {selectedOrder.paymentStatus}</small></div>
+              <div className="od-split">
+                {["unpaid","pending review"].includes(selectedOrder.paymentStatus.toLowerCase()) && <span>Due Now · {formatPHP(selectedOrder.payableNow)}</span>}
+                {selectedOrder.payableOnDelivery>0 && <span>On Delivery · {formatPHP(selectedOrder.payableOnDelivery)}</span>}
+              </div>
               {selectedOrder.paymentProofImage && <p className={`text-xs font-mono ${selectedOrder.analysisStatus === 'ANALYSIS PASSED' ? 'text-emerald-700' : 'text-slate-500'}`}>{selectedOrder.analysisStatus} · Staff payment approval required</p>}
-              {selectedOrder.payableOnDelivery>0 && <div className="om-courier-due"><span>Pay Courier on Delivery</span><strong>{formatPHP(selectedOrder.payableOnDelivery)}</strong></div>}
+              <div className="od-docs">
+                <button type="button" className="serverless-action" disabled={!selectedOrder.paymentProofImage || receiptLoading || Boolean(busyAction) || detailLoading || Boolean(detailError) || !selectedOrder.workflow || ["completed","delivered"].includes(selectedOrder.status.toLowerCase())} onClick={()=>{void openReceipt();}}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M5 3H19V21L16 19L12 21L8 19L5 21ZM9 8H15M9 12H14"/></svg>View Receipt</button>
+                {selectedOrder.notes.startsWith('POS ·') && <button type="button" className="serverless-action" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||['cancelled','expired','rejected'].includes(selectedOrder.status.toLowerCase())} onClick={()=>setInvoiceOrder({orderNumber:selectedOrder.orderNumber,paymentMethodId:selectedOrder.paymentMethodId})}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M5 2H14L20 8V22H5ZM14 2V8H20M9 13H16M9 17H14"/></svg>Invoice</button>}
+                <button type="button" disabled={detailLoading || Boolean(detailError)} onClick={() => setSlipOpen(true)} className="serverless-action"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V3H18V9M6 17H3V9H21V17H18M6 14H18V22H6ZM17 11H18"/></svg>Delivery Slip</button>
+              </div>
+              {!selectedOrder.paymentProofImage && <small className="od-hint">No payment receipt attached.</small>}
               <small className="om-action-feedback" role="status" aria-live="polite">{busyAction ? "Saving action…" : detailLoading ? "Refreshing transaction…" : ""}</small>
             </section>
-            <div className="px-3 py-2">
-              <button type="button" disabled={detailLoading || Boolean(detailError)} onClick={() => setSlipOpen(true)} className="serverless-action w-full disabled:opacity-50">Print Delivery Slip · 58 mm</button>
-              {slipOpen && slip && <DeliverySlipDialog slip={slip} onClose={() => setSlipOpen(false)}/>}
-            </div>
-            {selectedOrder.notes.startsWith('POS ·') && <section aria-label="Order invoice" className="om-invoice-actions-section border-b border-slate-200 py-2 space-y-2">
-              <div className="grid grid-cols-2 gap-2"><button type="button" className="serverless-action" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||['cancelled','expired','rejected'].includes(selectedOrder.status.toLowerCase())} onClick={()=>setInvoiceOrder({orderNumber:selectedOrder.orderNumber,paymentMethodId:selectedOrder.paymentMethodId})}>Invoice Image</button>
-              {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<button type="button" className="serverless-action serverless-action--primary" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||invoiceExpired||selectedOrder.workflow?.editState==='pending'||selectedOrder.workflow?.cancellationRequested===true} onClick={()=>void runAction(selectedOrder,'confirmPosPayment')}>Confirm Payment Received</button>}</div>
-              {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<p className="text-xs font-mono">Due Now: {formatPHP(selectedOrder.payableNow)} · {!invoiceExpired?`Payment deadline: ${displayDate(selectedOrder.paymentDeadlineAt)}`:'Expired or missing deadline — cancel this invoice before creating another.'}</p>}
-            </section>}
+            {slipOpen && slip && <DeliverySlipDialog slip={slip} onClose={() => setSlipOpen(false)}/>}
             {invoiceOrder&&<PosInvoiceDialog {...invoiceOrder} onClose={()=>setInvoiceOrder(null)}/>}
+            <section className="od-progress">
+              <h2>Order Progress</h2>
+              {selectedOrder.notes.startsWith('POS ·') && <div className="od-pos">
+                {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<button type="button" className="serverless-action serverless-action--primary" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||invoiceExpired||selectedOrder.workflow?.editState==='pending'||selectedOrder.workflow?.cancellationRequested===true} onClick={()=>void runAction(selectedOrder,'confirmPosPayment')}>Confirm Payment Received</button>}
+                {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<p className="text-xs font-mono">{!invoiceExpired?`Payment deadline: ${displayDate(selectedOrder.paymentDeadlineAt)}`:'Expired or missing deadline — cancel this invoice before creating another.'}</p>}
+              </div>}
             <OrderWorkflowController key={selectedOrder.id} order={selectedOrder} busy={busyAction!=='' || detailLoading || Boolean(detailError)} receiptReady={!receiptLoading} onAction={(action,extra)=>runAction(selectedOrder,action,extra)} onModify={()=>{beginEdit(selectedOrder);setOrderDetailTab('items');}} onReceipt={()=>{void openReceipt();}}/>
+            </section>
             <nav className="prime-order-tabs" role="tablist" aria-label="Order details">
               {(["items", "fulfillment", "snapshot", "flags"] as const).map((tab) => <button key={tab} type="button" role="tab"
                 aria-selected={orderDetailTab === tab} onClick={() => { setEditingItemIndex(null); setItemDraft(null); setOrderDetailTab(tab); }}>{tab[0].toUpperCase() + tab.slice(1)}</button>)}
@@ -675,7 +682,7 @@ export default function TelegramServerlessOrdersPanel({
             <section hidden={orderDetailTab !== "flags"}>{identifierMatches.length === 0 && !selectedOrder.ocrAnalysis?.forensicsFlags?.length && !selectedOrder.fingerprintSnapshot?.ipLocation?.privacy?.isVpn && !selectedOrder.fingerprintSnapshot?.ipLocation?.privacy?.isProxy && <p className="p-3 text-xs text-slate-500">No matching identifiers or receipt flags found.</p>}</section>
             <section hidden={orderDetailTab !== "items"}>
             {selectedOrder.workflow?.actions?.includes("modify") && <details className="serverless-disclosure" open={editing || undefined}>
-              <summary>Change Order Items, Discount, or Delivery Fee</summary>
+              <summary>Edit Items and Charges</summary>
               <div className="serverless-disclosure__body space-y-2">
                 <strong className="text-xs uppercase">Staff Changes · {selectedOrder.status} / {selectedOrder.paymentStatus}</strong>
                 {!editing ? <button type="button" onClick={() => beginEdit(selectedOrder)} className="px-3 py-2 bg-slate-900 text-white text-xs font-bold uppercase">Edit Items and Charges</button> : <div className="space-y-3">
@@ -706,8 +713,12 @@ export default function TelegramServerlessOrdersPanel({
             </section>
 
             <section hidden={orderDetailTab !== "snapshot"}>
-            <details className="serverless-disclosure" open>
-              <summary>Device and Location</summary>
+            <section className="od-device">
+              <h2>Device &amp; Location</h2>
+              {!Object.values(selectedOrder.fingerprintSnapshot || {}).some(value => value && (typeof value !== "object" || Object.keys(value).length)) ?
+                <p className="od-hint">No device or network data recorded.</p> :
+                <details className="od-technical">
+              <summary>Technical Details</summary>
               <div className="serverless-disclosure__body space-y-3 text-xs">
                 <p className="text-slate-600">Use these details only when an order needs extra review. Device and location signals can be incomplete or inaccurate; they do not prove fraud.</p>
                 {(() => {
@@ -725,11 +736,12 @@ export default function TelegramServerlessOrdersPanel({
                   </>;
                 })()}
               </div>
-            </details>
+            </details>}
+              </section>
             </section>
 
             <section hidden={orderDetailTab !== "snapshot"}>
-            <details className="serverless-disclosure" open>
+            <details className="serverless-disclosure">
               <summary>Customer Identity</summary>
               <div className="serverless-disclosure__body"><div className="serverless-fields text-xs">
                 <div><span>Telegram Name</span><strong>{selectedOrder.telegramName || "Name unavailable"}</strong></div>
@@ -761,14 +773,14 @@ export default function TelegramServerlessOrdersPanel({
             <details className="serverless-disclosure" open>
               <summary>Delivery Details</summary>
               <div className="serverless-disclosure__body"><div className="serverless-fields text-xs">
-                {copyField("Telegram Name", selectedOrder.telegramName, "telegram-name")}
-                {copyField("Telegram Handle", selectedOrder.telegramUsername ? `@${selectedOrder.telegramUsername}` : "", "telegram-handle")}
-                {copyField("PRIME™ Member ID", selectedOrder.primeMemberId, "member-id")}
-                <div><span>Tier</span><strong>{selectedOrder.tierLevel || "—"}</strong></div>
+                {selectedOrder.telegramName && copyField("Telegram Name", selectedOrder.telegramName, "telegram-name")}
+                {selectedOrder.telegramUsername && copyField("Telegram Handle", selectedOrder.telegramUsername ? `@${selectedOrder.telegramUsername}` : "", "telegram-handle")}
+                {selectedOrder.primeMemberId && copyField("PRIME™ Member ID", selectedOrder.primeMemberId, "member-id")}
+                {selectedOrder.tierLevel && <div><span>Tier</span><strong>{selectedOrder.tierLevel || "—"}</strong></div>}
                 {copyField("Receiver Name", receiverName, "receiver-name")}
                 {copyField("Receiver Phone", receiverPhone, "receiver-phone")}
                 {copyField("Delivery Address", [addressText(selectedOrder.deliveryAddress), selectedOrder.deliveryAddress?.unitDetails].filter(Boolean).join(" · "), "delivery-address")}
-                {copyField("Delivery Notes / Instructions", deliveryNotes, "delivery-notes")}
+                {deliveryNotes && copyField("Delivery Instructions", deliveryNotes, "delivery-notes")}
                 <div><span>Courier</span><strong>{selectedOrder.courierName || "—"}</strong></div>
                 <div><span>Courier Payment</span><strong>{selectedOrder.deliveryAddress?.courierPaymentMode === "upon_delivery" || (!selectedOrder.deliveryAddress?.courierPaymentMode && selectedOrder.payableOnDelivery > 0) ? "PUD · pay on arrival" : "PUC · paid at checkout"}</strong></div>
                 <div className="om-route-metrics om-field-wide">
@@ -807,7 +819,7 @@ export default function TelegramServerlessOrdersPanel({
                   {selectedOrder.readyCreditDue > 0 && <div><dt>Store Credits at Ready</dt><dd>{formatPHP(selectedOrder.readyCreditDue)}</dd></div>}
                 </dl>
                 {(selectedOrder.chargesBreakdown.length > 0 || selectedOrder.deliveryFee > 0 || discountsTotal > 0 || selectedOrder.storeCreditsUsed > 0) && <details className="serverless-order-breakdown">
-                  <summary>View Fee and Discount Breakdown</summary>
+                  <summary>Fees and Discounts</summary>
                   <div>
                     {selectedOrder.chargesBreakdown.map((charge: any, index) => <p key={`${charge.id || charge.name || "charge"}-${index}`}><span>{charge.name || "Additional charge"}</span><b>{formatPHP(Number(charge.computedAmount ?? charge.amount) || 0)}</b></p>)}
                     {selectedOrder.deliveryFee > 0 && <p><span>Delivery Fee</span><b>{formatPHPWhole(selectedOrder.deliveryFee)}</b></p>}
@@ -838,7 +850,7 @@ export default function TelegramServerlessOrdersPanel({
             </div></details>}
             </section>
             <section hidden={orderDetailTab !== "fulfillment"}>
-            {selectedOrder.notes && <details className="serverless-disclosure"><summary>Order Notes</summary><div className="serverless-disclosure__body text-xs">{selectedOrder.notes}</div></details>}
+            {selectedOrder.notes && selectedOrder.notes !== deliveryNotes && !/^POS\s*·\s*(Delivery|Pickup)$/i.test(selectedOrder.notes.trim()) && <details className="serverless-disclosure"><summary>Order Notes</summary><div className="serverless-disclosure__body text-xs">{selectedOrder.notes}</div></details>}
             </section>
 
 

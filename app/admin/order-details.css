@@ -449,3 +449,161 @@ dialog.serverless-item-edit-backdrop#prime-item-dialog .serverless-item-edit-she
 dialog.serverless-item-edit-backdrop#prime-item-dialog .serverless-item-edit-discount {
   align-items:end;
 }
+
+/* Order details: document strip and compact sections */
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .om-ticket-customer {
+  display:flex !important;
+  align-items:baseline !important;
+  justify-content:space-between !important;
+  flex-wrap:wrap !important;
+  gap:2px 8px !important;
+  padding:3px 0 !important;
+  border:none !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .om-ticket-customer h2 {
+  font-size:15px !important;
+  margin:0 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .om-ticket-customer small {
+  font-size:11px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-amount,
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-split {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  flex-wrap:wrap !important;
+  gap:2px 8px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-amount strong {
+  font-size:27px !important;
+  line-height:1.2 !important;
+  font-weight:500 !important;
+  letter-spacing:-.7px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-split,
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-hint,
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-amount small {
+  font-size:12px !important;
+  color:#556b82 !important;
+  line-height:1.4 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-hint {
+  display:block !important;
+  margin:5px 0 0 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-docs {
+  display:flex !important;
+  gap:5px !important;
+  margin-top:7px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-docs button {
+  flex:1 !important;
+  min-width:0 !important;
+  padding:6px 1px !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  flex-direction:column !important;
+  gap:4px !important;
+  color:#086ab5 !important;
+  background:#ecf5ff !important;
+  font-size:12px !important;
+  line-height:1.2 !important;
+  white-space:normal !important;
+  font-weight:600 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-docs button:disabled {
+  background:#f2f4f7 !important;
+  color:#627183 !important;
+  opacity:1 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-progress,
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-device {
+  background:#fff !important;
+  border:1px solid #dfe6ef !important;
+  border-radius:7px !important;
+  padding:9px 11px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-progress h2,
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-device h2 {
+  font-size:15px !important;
+  line-height:1.4 !important;
+  font-weight:600 !important;
+  letter-spacing:0 !important;
+  margin:0 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-progress h2 {
+  border-bottom:2px solid #ddebf7 !important;
+  padding-bottom:5px !important;
+  margin-bottom:6px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-progress .serverless-action {
+  width:100% !important;
+  margin-bottom:5px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-progress .prime-order-workflow {
+  padding:0 !important;
+  border:0 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-progress fieldset {
+  margin:0 !important;
+  padding:0 !important;
+  min-width:0 !important;
+  border:0 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-progress .prime-workflow-button {
+  border-radius:5px !important;
+  min-height:42px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-device .od-technical {
+  border:none !important;
+  box-shadow:none !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .od-technical summary {
+  color:#086ab5 !important;
+  padding:6px 0 !important;
+  font-size:13px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .serverless-order-items .serverless-order-item {
+  border:none !important;
+  border-bottom:1px solid #e8edf4 !important;
+  border-radius:0 !important;
+  padding:7px 0 !important;
+  margin:0 !important;
+  gap:4px !important;
+  background:transparent !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .serverless-order-item b {
+  font-size:14px !important;
+  font-weight:500 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .serverless-order-item small {
+  font-size:12px !important;
+  margin:0 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .serverless-fields>div {
+  padding:5px 0 !important;
+  min-height:0 !important;
+  gap:2px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .serverless-fields {
+  row-gap:2px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .serverless-order-copy-value {
+  white-space:normal !important;
+  overflow-wrap:anywhere !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .serverless-disclosure__body details {
+  box-shadow:none !important;
+  border:none !important;
+  border-top:1px solid #dfe6ef !important;
+  border-radius:0 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .serverless-disclosure__body details summary {
+  padding:8px 0 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .serverless-disclosure__body .uppercase {
+  text-transform:none !important;
+  letter-spacing:0 !important;
+}
