@@ -1,6 +1,7 @@
 "use client";
 
 import "../../admin/order-details.css";
+import { ListChecks, PackageOpen, ClipboardList } from "lucide-react";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy, Clock3, Download, ExternalLink, Loader2, Minus, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
@@ -604,7 +605,7 @@ export default function TelegramServerlessOrdersPanel({
     : status === "processing" ? 1 : 0;
 
   return (
-    <section ref={panelRef} className="serverless-admin-panel serverless-orders-panel orders-register mx-auto w-full max-w-[430px] text-slate-900" aria-label="Telegram Serverless order management">
+    <section ref={panelRef} className="serverless-admin-panel serverless-orders-panel orders-register mx-auto w-full text-slate-900" aria-label="Telegram Serverless order management">
       <div className="space-y-2">
         <header className="serverless-panel-header sticky top-0 z-20 bg-white">
           <div className="flex items-center gap-2 min-w-0">
@@ -641,7 +642,7 @@ export default function TelegramServerlessOrdersPanel({
         {authorized && selectedOrder && (
           <div className="serverless-record-list serverless-order-detail">
             <section className="prime-order-summary om-ticket" aria-label="Order summary">
-              <div className="om-ticket-heading"><div><small>Transaction</small><strong className="font-mono">#{selectedOrder.orderNumber || selectedOrder.id}</strong></div><span className="om-status" data-status={String(selectedOrder.workflow?.stage || selectedOrder.status).toLowerCase()}>{selectedOrder.workflow?.stage || selectedOrder.status}</span></div>
+              <div className="om-ticket-heading"><div><ClipboardList aria-hidden="true"/><strong>{selectedOrder.orderNumber || selectedOrder.id}</strong></div><span className="om-status" data-status={String(selectedOrder.workflow?.stage || selectedOrder.status).toLowerCase()}>{selectedOrder.workflow?.stage || selectedOrder.status}</span></div>
               <div className="om-ticket-customer"><h2>{selectedOrder.customerName || selectedOrder.telegramName || 'Customer'}</h2><small>{displayDate(selectedOrder.createdAt)}</small></div>
               <div className="od-amount"><strong>{formatPHP(selectedOrder.totalAmount)}</strong><small>{selectedOrder.paymentMethodName || "Payment"} · {selectedOrder.paymentStatus}</small></div>
               <div className="od-split">
@@ -658,9 +659,9 @@ export default function TelegramServerlessOrdersPanel({
               <small className="om-action-feedback" role="status" aria-live="polite">{busyAction ? "Saving action…" : detailLoading ? "Refreshing transaction…" : ""}</small>
             </section>
             {slipOpen && slip && <DeliverySlipDialog slip={slip} onClose={() => setSlipOpen(false)}/>}
-            {invoiceOrder&&<PosInvoiceDialog {...invoiceOrder} onClose={()=>setInvoiceOrder(null)}/>}
+            {invoiceOrder&&<PosInvoiceDialog compact {...invoiceOrder} onClose={()=>setInvoiceOrder(null)}/>}
             <section className="od-progress">
-              <h2>Order Progress</h2>
+              <h2><ListChecks aria-hidden="true"/>Order Progress</h2>
               {selectedOrder.notes.startsWith('POS ·') && <div className="od-pos">
                 {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<button type="button" className="serverless-action serverless-action--primary" disabled={Boolean(busyAction)||detailLoading||Boolean(detailError)||invoiceExpired||selectedOrder.workflow?.editState==='pending'||selectedOrder.workflow?.cancellationRequested===true} onClick={()=>void runAction(selectedOrder,'confirmPosPayment')}>Confirm Payment Received</button>}
                 {selectedOrder.status.toLowerCase()==='pending'&&selectedOrder.paymentStatus.toLowerCase()==='unpaid'&&<p className="text-xs font-mono">{!invoiceExpired?`Payment deadline: ${displayDate(selectedOrder.paymentDeadlineAt)}`:'Expired or missing deadline — cancel this invoice before creating another.'}</p>}
@@ -681,12 +682,10 @@ export default function TelegramServerlessOrdersPanel({
             </section>
             <section hidden={orderDetailTab !== "flags"}>{identifierMatches.length === 0 && !selectedOrder.ocrAnalysis?.forensicsFlags?.length && !selectedOrder.fingerprintSnapshot?.ipLocation?.privacy?.isVpn && !selectedOrder.fingerprintSnapshot?.ipLocation?.privacy?.isProxy && <p className="p-3 text-xs text-slate-500">No matching identifiers or receipt flags found.</p>}</section>
             <section hidden={orderDetailTab !== "items"}>
-            {selectedOrder.workflow?.actions?.includes("modify") && <details className="serverless-disclosure" open={editing || undefined}>
-              <summary>Edit Items and Charges</summary>
+            {editing && selectedOrder.workflow?.actions?.includes("modify") && <details className="serverless-disclosure" open={editing || undefined}>
+              <summary>Modify Order</summary>
               <div className="serverless-disclosure__body space-y-2">
-                <strong className="text-xs uppercase">Staff Changes · {selectedOrder.status} / {selectedOrder.paymentStatus}</strong>
-                {!editing ? <button type="button" onClick={() => beginEdit(selectedOrder)} className="px-3 py-2 bg-slate-900 text-white text-xs font-bold uppercase">Edit Items and Charges</button> : <div className="space-y-3">
-                  <p className="text-[11px] text-slate-600">Tap the edit button beside an item to change its unit price, reserved quantity, or offer. Item edits stay in this draft until you save the order.</p>
+                <div className="space-y-2">
                   <div className="divide-y border border-slate-200 bg-white">
                     {editItems.map((item, index) => {
                       const mode = String(item.offerMode || "none");
@@ -706,7 +705,7 @@ export default function TelegramServerlessOrdersPanel({
                   <div className="space-y-2"><b className="text-xs">Current and Additional Charges</b><p className="text-[11px] text-slate-600">The saved charge lines are prefilled below. Edit their name/amount, remove a line, or add tax and other charges.</p>{editCharges.map((charge, index) => <div key={index} className="admin-charge-editor"><input aria-label="Charge name" className="border p-2 text-xs" value={charge.name} onChange={(e) => setEditCharges((rows) => rows.map((row, i) => i === index ? { ...row, name: e.target.value } : row))} /><select aria-label="Charge type" className="border p-1 text-xs" value={charge.type} onChange={(e) => setEditCharges((rows) => rows.map((row, i) => i === index ? { ...row, type: e.target.value } : row))}><option value="fixed">Fixed PHP</option><option value="percentage">Percent</option></select><input aria-label="Charge amount" className="border p-2 text-xs" type="number" min="0" step="0.01" value={charge.value} onChange={(e) => setEditCharges((rows) => rows.map((row, i) => i === index ? { ...row, value: e.target.value } : row))} /><button type="button" aria-label="Remove charge" onClick={() => setEditCharges((rows) => rows.filter((_, i) => i !== index))}>×</button></div>)}<button type="button" className="border px-2 py-1 text-xs" onClick={() => setEditCharges((rows) => [...rows, { name: "", type: "fixed", value: "0" }])}>+ Add a charge</button></div>
                   <p className="text-[11px] text-amber-900">Only reductions are allowed. A higher bill requires a new order. Verify any remaining payment before processing.</p>
                   <div className="flex gap-2"><button type="button" disabled={busyAction !== "" || editItems.length === 0} onClick={() => void runAction(selectedOrder, "edit", { expectedVersion: selectedOrder.staffEditVersion, items: editItems, discountMode: editDiscountMode, discountValue: editDiscountValue, deliveryFee: editDeliveryFee, charges: editCharges }).then((saved) => { if (saved) setEditing(false); })} className="px-3 py-2 bg-emerald-700 text-white text-xs font-bold uppercase disabled:opacity-50">Save Order Changes</button><button type="button" onClick={() => setEditing(false)} className="px-3 py-2 border text-xs font-bold uppercase">Cancel</button></div>
-                </div>}
+                </div>
               </div>
             </details>}
 
@@ -795,9 +794,9 @@ export default function TelegramServerlessOrdersPanel({
             </details>
             </section>
 
-            <section hidden={orderDetailTab !== "items"}>
+            <section hidden={editing || orderDetailTab !== "items"}>
             <details className="serverless-disclosure" open>
-              <summary>Items and Totals</summary>
+              <summary><PackageOpen aria-hidden="true"/>Items and Totals</summary>
               <div className="serverless-disclosure__body">
                 <div className="serverless-order-items">
                   {selectedOrder.items.map((item: any, index) => (
@@ -812,9 +811,9 @@ export default function TelegramServerlessOrdersPanel({
                   <div><dt>Items Subtotal</dt><dd>{formatPHP(itemSubtotal)}</dd></div>
                   {discountsTotal > 0 && <div><dt>Discounts</dt><dd>−{formatPHP(discountsTotal)}</dd></div>}
                   {selectedOrder.storeCreditsUsed > 0 && <div><dt>Store Credits Used</dt><dd>−{formatPHP(selectedOrder.storeCreditsUsed)}</dd></div>}
-                  {(chargesTotal + selectedOrder.deliveryFee) > 0 && <div><dt>Fees &amp; delivery</dt><dd>{formatPHP(chargesTotal + selectedOrder.deliveryFee)}</dd></div>}
+                  {(chargesTotal + selectedOrder.deliveryFee) > 0 && <div><dt>Fees &amp; Delivery</dt><dd>{formatPHP(chargesTotal + selectedOrder.deliveryFee)}</dd></div>}
                   <div className="is-total"><dt>Order Total</dt><dd>{formatPHP(selectedOrder.totalAmount ?? selectedOrder.subtotal)}</dd></div>
-                  <div><dt>Payable Now</dt><dd>{formatPHP(selectedOrder.payableNow)}</dd></div>
+                  {selectedOrder.payableNow !== selectedOrder.totalAmount && <div><dt>Payable Now</dt><dd>{formatPHP(selectedOrder.payableNow)}</dd></div>}
                   {selectedOrder.payableOnDelivery > 0 && <div><dt>Due on Delivery</dt><dd>{formatPHP(selectedOrder.payableOnDelivery)}</dd></div>}
                   {selectedOrder.readyCreditDue > 0 && <div><dt>Store Credits at Ready</dt><dd>{formatPHP(selectedOrder.readyCreditDue)}</dd></div>}
                 </dl>
@@ -879,7 +878,7 @@ export default function TelegramServerlessOrdersPanel({
                 </button>
                 {itemDraft.offerEnabled && <div className="serverless-item-edit-offer__options">
                   <div className="serverless-item-edit-choice"><label><input type="radio" name="item-offer-mode" checked={itemDraft.offerMode !== "free"} onChange={() => setItemDraft((draft: any) => ({ ...draft, offerMode: "percent" }))} /> Give Discount</label><label><input type="radio" name="item-offer-mode" checked={itemDraft.offerMode === "free"} onChange={() => setItemDraft((draft: any) => ({ ...draft, offerMode: "free", offerValue: "0" }))} /> Give as Free</label></div>
-                  {itemDraft.offerMode !== "free" && <div className="serverless-item-edit-discount"><label>Discount Type<select value={itemDraft.offerMode === "fixed" ? "fixed" : "percent"} onChange={(event) => setItemDraft((draft: any) => ({ ...draft, offerMode: event.target.value }))}><option value="percent">By Percentage</option><option value="fixed">PHP Off Per Item</option></select></label><label>{itemDraft.offerMode === "fixed" ? "Amount Off Each" : "Percentage Off"}<span>{itemDraft.offerMode === "fixed" ? "₱" : "%"}<input type="number" min="0" max={itemDraft.offerMode === "fixed" ? undefined : "100"} step="0.01" inputMode="decimal" value={itemDraft.offerValue} onChange={(event) => setItemDraft((draft: any) => ({ ...draft, offerValue: event.target.value }))} /></span></label></div>}
+                  {itemDraft.offerMode !== "free" && <div className="serverless-item-edit-discount"><label>Discount Type<select value={itemDraft.offerMode === "fixed" ? "fixed" : "percent"} onChange={(event) => setItemDraft((draft: any) => ({ ...draft, offerMode: event.target.value }))}><option value="percent">By Percentage</option><option value="fixed">PHP Off Per Item</option></select></label><label>{itemDraft.offerMode === "fixed" ? "Amount Off Each" : "Percentage Off"}<span className="od-unit"><i>{itemDraft.offerMode === "fixed" ? "₱" : "%"}</i><input type="number" min="0" max={itemDraft.offerMode === "fixed" ? undefined : "100"} step="0.01" inputMode="decimal" value={itemDraft.offerValue} onChange={(event) => setItemDraft((draft: any) => ({ ...draft, offerValue: event.target.value }))} /></span></label></div>}
                 </div>}
               </div>
               {(() => {
@@ -924,7 +923,7 @@ export default function TelegramServerlessOrdersPanel({
             ) : pageOrders.map((order) => (
               <article key={order.id} className="serverless-record serverless-order-compact om-order" data-status={String(order.workflow?.stage || order.status).toLowerCase()}>
                 <button type="button" onClick={()=>setSelectedId(order.id)} className="om-order-button" aria-label={`Open order ${order.orderNumber || order.id}`}>
-                  <div className="om-order-top"><span className="font-mono">#{order.orderNumber || order.id}</span><span className="om-status" data-status={String(order.workflow?.stage || order.status).toLowerCase()}>{order.workflow?.stage || order.status}</span></div>
+                  <div className="om-order-top"><span className="font-mono">{order.orderNumber || order.id}</span><span className="om-status" data-status={String(order.workflow?.stage || order.status).toLowerCase()}>{order.workflow?.stage || order.status}</span></div>
                   {order.analysisStatus === 'ANALYSIS PASSED' && <p className="text-xs font-mono text-emerald-700">ANALYSIS PASSED</p>}
                   <div className="om-order-main"><strong>{order.customerName || order.telegramName || 'Customer'}</strong><span className="font-mono">{formatPHP(order.totalAmount)}</span></div>
                   <div className="om-order-bottom"><span>{order.courierName ? `${order.courierName} · ${order.deliveryAddress?.courierPaymentMode==='upon_delivery' || order.payableOnDelivery>0?'PUD':'PUC'}` : 'Store sale'} · {order.paymentStatus}</span><small>{timestampMs(order.createdAt)!==null ? new Date(timestampMs(order.createdAt)!).toLocaleDateString('en-PH',{timeZone:'Asia/Manila',month:'short',day:'numeric'}) : '—'}</small></div>

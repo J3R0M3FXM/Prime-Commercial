@@ -183,12 +183,12 @@ dialog.serverless-item-edit-backdrop#prime-item-dialog {
   position:fixed !important;
   inset:0 !important;
   margin:auto !important;
-  width:min(398px,92vw) !important;
-  max-width:92vw !important;
+  width:calc(100% - 8px) !important;
+  max-width:calc(100% - 8px) !important;
   max-height:88vh !important;
   padding:0 !important;
   border:none !important;
-  border-radius:22px !important;
+  border-radius:4px !important;
   background:white !important;
   color:#172739 !important;
   font:15px/1.4 'Lato Condensed',Lato,sans-serif !important;
@@ -218,7 +218,7 @@ dialog.serverless-item-edit-backdrop#prime-item-dialog .serverless-item-edit-tot
 }
 dialog.serverless-item-edit-backdrop#prime-item-dialog header,
 dialog.serverless-item-edit-backdrop#prime-item-dialog footer {
-  padding:12px 18px !important;
+  padding:8px !important;
   flex:none !important;
 }
 dialog.serverless-item-edit-backdrop#prime-item-dialog header {
@@ -241,7 +241,7 @@ dialog.serverless-item-edit-backdrop#prime-item-dialog small {
   font-weight:400 !important;
 }
 dialog.serverless-item-edit-backdrop#prime-item-dialog .serverless-item-edit-sheet__body {
-  padding:16px 18px !important;
+  padding:8px !important;
   display:grid !important;
   gap:16px !important;
   overflow:auto !important;
@@ -606,4 +606,287 @@ dialog.serverless-item-edit-backdrop#prime-item-dialog .serverless-item-edit-dis
 #mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail .serverless-disclosure__body .uppercase {
   text-transform:none !important;
   letter-spacing:0 !important;
+}
+/* Central Command – Order Management only */
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register.serverless-admin-panel  {
+  box-sizing:border-box !important;
+  width:100% !important;
+  max-width:none !important;
+  background:#f5f7fa !important;
+  padding:4px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-panel-header  {
+  background:linear-gradient(110deg,#063674,#075ab5) !important;
+  color:white !important;
+  border-radius:4px !important;
+  padding:0 2px !important;
+  min-height:42px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-panel-header h1,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-panel-header button  {
+  color:white !important;
+  font-weight:600 !important;
+  font-size:18px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-panel-header h1  {
+  position:absolute !important;
+  left:50% !important;
+  top:50% !important;
+  transform:translate(-50%,-50%) !important;
+  margin:0 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-panel-header  {
+  position:relative !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail  {
+  padding:0 !important;
+  margin:0 !important;
+  width:100% !important;
+  max-width:none !important;
+  gap:4px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-order,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-ticket,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail details,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-device  {
+  border:1px solid #d3dce7 !important;
+  border-radius:4px !important;
+  box-shadow:none !important;
+  background:white !important;
+  margin:0 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-order-button,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-ticket,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-device  {
+  padding:6px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-order-top>span:first-child,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-ticket-heading strong  {
+  color:#063974 !important;
+  font:600 23px/1.1 'Roboto Condensed',sans-serif !important;
+  letter-spacing:.3px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-order-top>span:first-child  {
+  font-size:18px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-ticket-heading>div,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress h2  {
+  display:flex !important;
+  align-items:center !important;
+  gap:4px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-ticket-heading svg,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress h2 svg,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register summary svg  {
+  color:#0955b1 !important;
+  width:18px !important;
+  height:18px !important;
+  vertical-align:middle !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-ticket-customer h2,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-order-main strong  {
+  font-size:15px !important;
+  color:#172f50 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-amount strong  {
+  font-size:21px !important;
+  color:#093872 !important;
+  font-weight:600 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress h2,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail summary,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-device h2  {
+  font-size:14px !important;
+  font-weight:700 !important;
+  color:#073e82 !important;
+  padding:5px 0 !important;
+  line-height:1.3 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail summary  {
+  padding:8px 6px !important;
+  list-style:none !important;
+  cursor:pointer !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail summary:after  {
+  content:'⌄' !important;
+  float:right !important;
+  color:#1459a2 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail details[open]>summary:after  {
+  transform:rotate(180deg) !important;
+}
+.orders-register summary svg {display:inline;margin-right:6px}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-disclosure__body  {
+  padding:0 8px 6px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .prime-order-workflow fieldset>.grid.grid-cols-4:has(>button>svg)  {
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:5px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-docs button,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress .prime-workflow-button,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-pos button,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .pos-invoice-dialog [aria-label="Invoice delivery actions"]>*  {
+  --ink:#0951aa !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:4px !important;
+  color:var(--ink) !important;
+  background:white !important;
+  border:1px solid var(--ink) !important;
+  border-radius:4px !important;
+  font-size:12px !important;
+  line-height:1.2 !important;
+  font-weight:600 !important;
+  min-height:40px !important;
+  padding:4px 1px !important;
+  white-space:normal !important;
+  box-shadow:none !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-docs button,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .pos-invoice-dialog [aria-label="Invoice delivery actions"]>*  {
+  flex-direction:column !important;
+  min-height:48px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress button svg,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .pos-invoice-dialog svg  {
+  width:16px !important;
+  height:16px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-docs button:first-child  {
+  --ink:#6538a2 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-docs button:last-child  {
+  --ink:#173b67 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress .prime-workflow-button--danger  {
+  --ink:#bb1c32 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress .prime-workflow-button--hold  {
+  --ink:#a15700 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress .prime-workflow-button--modify  {
+  --ink:#006e76 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-pos button,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress .prime-workflow-button--success  {
+  --ink:#007549 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress button:disabled,
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-docs button:disabled  {
+  color:#627183 !important;
+  background:#f4f6f9 !important;
+  border-color:#ced7e1 !important;
+  opacity:1 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress .prime-order-workflow  {
+  padding:0 !important;
+  margin-top:5px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .prime-order-tabs  {
+  border-radius:0 !important;
+  background:transparent !important;
+  border-bottom:1px solid #d1dae5 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .prime-order-tabs button[aria-selected=true]  {
+  color:#074aa7 !important;
+  border-bottom:2px solid #0758b8 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-totals .is-total  {
+  color:#073c7a !important;
+  background:#edf5ff !important;
+  padding:6px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-item-edit-discount .od-unit  {
+  display:block !important;
+  position:relative !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-unit i  {
+  position:absolute !important;
+  right:10px !important;
+  top:50% !important;
+  transform:translateY(-50%) !important;
+  font-style:normal !important;
+  pointer-events:none !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-unit input  {
+  padding-right:30px !important;
+  width:100% !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .prime-invoice-backdrop  {
+  background:#f5f7fa !important;
+  position:fixed !important;
+  inset:0 !important;
+  z-index:100 !important;
+  align-items:stretch !important;
+  padding:0 !important;
+  overflow:hidden !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .pos-invoice-dialog  {
+  display:flex !important;
+  flex-direction:column !important;
+  max-height:100% !important;
+  height:100% !important;
+  background:white !important;
+  gap:5px !important;
+  padding:6px !important;
+  border-radius:0 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .pos-invoice-dialog h2  {
+  font-size:18px !important;
+  color:#073c7a !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .pos-invoice-dialog .pos-invoice-preview  {
+  width:100% !important;
+  height:auto !important;
+  max-height:none !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .pos-invoice-dialog .pos-hint  {
+  margin:0 !important;
+  font-size:12px !important;
+}
+@media (max-width:359px) {
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-progress .prime-workflow-button  {
+  flex-direction:column !important;
+}
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .od-paper  {
+  flex:1 !important;
+  min-height:0 !important;
+  overflow:auto !important;
+  overscroll-behavior:contain !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .pos-invoice-dialog [aria-label="Invoice delivery actions"]>*  {
+  margin:0 !important;
+  min-width:0 !important;
+  font-size:11px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .pos-invoice-dialog [aria-label="Invoice delivery actions"] button:disabled  {
+  background:#f4f6fa !important;
+  border-color:#c4cfde !important;
+  color:#61728a !important;
+  opacity:1 !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-order+.om-order  {
+  margin-top:6px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .om-ticket-heading strong  {
+  font-size:26px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-detail details>summary  {
+  min-height:38px !important;
+}
+#mobile-portrait-viewport#mobile-portrait-viewport#mobile-portrait-viewport .orders-register .serverless-order-item  {
+  padding:6px 0 !important;
+}
+
+/* Expand the portrait shell only while Orders is mounted. */
+#mobile-portrait-viewport#mobile-portrait-viewport:has(.serverless-orders-panel.orders-register),
+#mobile-portrait-viewport#mobile-portrait-viewport .prime-admin-app:has(.serverless-orders-panel.orders-register) {
+  max-width:100% !important;
+  width:100% !important;
+  box-sizing:border-box !important;
 }

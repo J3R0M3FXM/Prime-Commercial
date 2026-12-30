@@ -1,4 +1,5 @@
 "use client";
+import { CircleCheck, CirclePause, SquarePen, CircleX } from 'lucide-react';
 import { useState } from 'react';
 import { formatPHP } from '@/lib/currency';
 
@@ -16,10 +17,10 @@ export default function OrderWorkflowController({order,busy,onAction,onModify}:P
     <fieldset disabled={busy||closed} className="min-w-0 space-y-2">
     {!flow?<p role="alert">Refresh To Load Available Order Actions.</p>:<>
     {['Pending','Failed','Held'].includes(stage) && <div className="grid grid-cols-4 gap-1">
-      <button type="button" className={button} disabled={!available('review')} onClick={()=>setReview(value=>!value)}>Validate</button>
-      <button type="button" className={button+' prime-workflow-button--hold'} disabled={!available('hold')} onClick={()=>void submit('holdOrder')}>Hold</button>
-      <button type="button" className={button+' prime-workflow-button--modify'} disabled={!available('modify')} onClick={onModify}>Modify</button>
-      <button type="button" className={button+' prime-workflow-button--danger'} disabled={!available('cancel')} onClick={()=>setCancelling(value=>!value)}>Cancel</button>
+      <button type="button" className={button} disabled={!available('review')} onClick={()=>setReview(value=>!value)}><CircleCheck aria-hidden="true"/>Validate</button>
+      <button type="button" className={button+' prime-workflow-button--hold'} disabled={!available('hold')} onClick={()=>void submit('holdOrder')}><CirclePause aria-hidden="true"/>Hold</button>
+      <button type="button" className={button+' prime-workflow-button--modify'} disabled={!available('modify')} onClick={onModify}><SquarePen aria-hidden="true"/>Modify</button>
+      <button type="button" className={button+' prime-workflow-button--danger'} disabled={!available('cancel')} onClick={()=>setCancelling(value=>!value)}><CircleX aria-hidden="true"/>Cancel</button>
     </div>}
     {stage==='Held'&&<div className="space-y-2"><button type="button" className={button+' prime-workflow-button--hold w-full'} disabled={!available('resubmit')||Boolean(flow.resubmitExpiresAt)} onClick={()=>void submit('resubmitOrder')}>Request Resubmit · One Hour</button><p className="text-xs text-slate-600">{flow.resubmitExpiresAt?`Receipt Deadline: ${new Date(flow.resubmitExpiresAt).toLocaleString('en-PH',{timeZone:'Asia/Manila'})}. Repeating The Request Does Not Extend It.`:'The one-hour deadline starts when staff requests Resubmit.'}</p></div>}
     {review&&actions.includes('review')&&<div className="space-y-2 border-t pt-2">

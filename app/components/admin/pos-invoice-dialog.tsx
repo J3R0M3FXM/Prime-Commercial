@@ -5,7 +5,7 @@ import { callServerless, resolveTelegramMedia } from '@/lib/telegram-serverless-
 import { createPosInvoiceImage, type PosInvoice } from '@/lib/pos-invoice-image';
 
 type Prepared = {sessionId:string;invoice:PosInvoice;route:'business'|'bot';sent:boolean;messageId?:number};
-export default function PosInvoiceDialog({orderNumber,paymentMethodId,onClose}:{orderNumber:string;paymentMethodId:string;onClose:()=>void}) {
+export default function PosInvoiceDialog({orderNumber,paymentMethodId,onClose,compact=false}:{compact?:boolean;orderNumber:string;paymentMethodId:string;onClose:()=>void}) {
   const [recipient,setRecipient]=useState<'customer'|'admin'|null>(null);
   const [preview,setPreview]=useState('');
   const [customerReachable,setCustomerReachable]=useState(true);
@@ -62,6 +62,23 @@ export default function PosInvoiceDialog({orderNumber,paymentMethodId,onClose}:{
   };
   return <div className="pos-dialog-backdrop prime-invoice-backdrop"><section className="pos-dialog pos-invoice-dialog max-w-[430px]" role="dialog" aria-modal="true" aria-label="Customer invoice">
     <button type="button" className="pos-icon pos-dialog-close" aria-label="Close invoice" disabled={busy} onClick={onClose}><X/></button>
+    {compact ? <>
+    <h2>Customer Invoice</h2>
+    {!preview&&error&&<p role="alert" className="pos-message pos-message--error">{error}</p>}
+    {!preview&&!error&&<p role="status"><Loader2 className="animate-spin"/>Preparing invoice…</p>}
+    {preview&&<><div className="od-paper"><img className="pos-invoice-preview" src={preview} alt={`Invoice for order ${orderNumber}`}/></div>
+      {!customerReachable&&<p className="pos-hint">Telegram ID or linked handle required.</p>}
+      {busy&&<p role="status" className="pos-hint">{progress}</p>}
+      {error&&<p role="alert" className="pos-message pos-message--error">{error}</p>}
+      {sent.admin&&<p role="status" className="pos-hint"><a href="https://t.me/primenetworkphbot" target="_blank" rel="noopener noreferrer" className="pos-text-action">Open PRIME bot chat</a></p>}
+
+      <div aria-label="Invoice delivery actions" style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:5}}>
+      <a className="pos-text-action" href={preview} download={`PRIME-Invoice-${orderNumber}.png`}><Download/>Save Image</a>
+
+        {(['customer','admin'] as const).map(target=><button key={target} type="button" className="pos-primary pos-wide" onClick={()=>void send(target)} disabled={busy||sent[target]||uncertain[target]||(target==='customer'&&!customerReachable)}>{busy&&recipient===target?<Loader2 className="animate-spin"/>:<Send/>}{sent[target]?`Sent · ${target==='admin'?'Admin':'Customer'}`:busy&&recipient===target?'Sending invoice…':`${target==='admin'?'Send to Admin':'Send to Customer'}`}</button>)}
+      </div>
+    </>}
+    </> : <>
     <h2>Customer invoice</h2><p className="pos-hint">Order {orderNumber}</p>
     {!preview&&error&&<p role="alert" className="pos-message pos-message--error">{error}</p>}
     {!preview&&!error&&<p role="status"><Loader2 className="animate-spin"/>Preparing invoice…</p>}
@@ -75,6 +92,7 @@ export default function PosInvoiceDialog({orderNumber,paymentMethodId,onClose}:{
       <div aria-label="Invoice delivery actions" style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:6}}>
         {(['customer','admin'] as const).map(target=><button key={target} type="button" className="pos-primary pos-wide" onClick={()=>void send(target)} disabled={busy||sent[target]||uncertain[target]||(target==='customer'&&!customerReachable)}>{busy&&recipient===target?<Loader2 className="animate-spin"/>:<Send/>}{sent[target]?`Invoice sent to ${target}`:busy&&recipient===target?'Sending invoice…':`Send invoice to ${target}`}</button>)}
       </div>
+    </>}
     </>}
   </section></div>;
 }

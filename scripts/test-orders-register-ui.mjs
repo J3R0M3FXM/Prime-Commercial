@@ -74,7 +74,7 @@ await act(async()=>document.querySelector('[aria-label="Payment receipt viewer"]
 assert.ok(button('Retry Receipt'));await act(async()=>button('Retry Receipt').click());assert.equal(receiptLoads,3);
 await act(async()=>document.querySelector('[aria-label="Close receipt viewer"]').click());
 await act(async()=>button('Modify').click());
-const editor=[...document.querySelectorAll('details')].find(details=>details.querySelector('summary')?.textContent.includes('Edit Items and Charges'));
+const editor=[...document.querySelectorAll('details')].find(details=>details.querySelector('summary')?.textContent.includes('Modify Order'));
 assert.equal(editor.open,true,'Modify reveals the order edit draft');
 await act(async()=>document.querySelector('[aria-label="Edit Coffee"]').click());assert.ok(document.querySelector('[aria-label="Close item editor"]'));
 await act(async()=>document.querySelector('[aria-label="Close item editor"]').click());
